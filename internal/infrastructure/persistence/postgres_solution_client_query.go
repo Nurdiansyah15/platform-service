@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	domainerr "platform-service/internal/domain/errors"
@@ -17,12 +15,10 @@ import (
 // PostgresSolutionClientQuery implements port.SolutionClientQueryReadModel.
 type PostgresSolutionClientQuery struct {
 	db *sql.DB
-	// typeMap dipakai untuk scan kolom TEXT[] (database/sql tidak mendukung array).
-	typeMap *pgtype.Map
 }
 
 func NewPostgresSolutionClientQuery(db *sql.DB) *PostgresSolutionClientQuery {
-	return &PostgresSolutionClientQuery{db: db, typeMap: pgtype.NewMap()}
+	return &PostgresSolutionClientQuery{db: db}
 }
 
 var solutionClientSortable = map[string]string{"name": "name", "created_at": "created_at", "last_used_at": "last_used_at"}
@@ -45,7 +41,7 @@ func (r *PostgresSolutionClientQuery) List(ctx context.Context, q port.SolutionC
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodeClientQueryFailed, err)
 	}
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(`
-		SELECT id, solution_id, name, client_id, scopes, status, last_used_at, created_at, updated_at, revoked_at
+		SELECT id, solution_id, name, client_id, to_jsonb(scopes), status, last_used_at, created_at, updated_at, revoked_at
 		FROM solution_clients %s ORDER BY %s %s, id LIMIT %d OFFSET %d`,
 		w.sql(), sortColumn, sortType, limit, offset), w.args...)
 	if err != nil {
@@ -56,7 +52,7 @@ func (r *PostgresSolutionClientQuery) List(ctx context.Context, q port.SolutionC
 	items := make([]dto.SolutionClientResponse, 0, limit)
 	for rows.Next() {
 		var it dto.SolutionClientResponse
-		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Name, &it.ClientID, r.typeMap.SQLScanner(&it.Scopes), &it.Status,
+		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Name, &it.ClientID, jsonStrings{&it.Scopes}, &it.Status,
 			&it.LastUsedAt, &it.CreatedAt, &it.UpdatedAt, &it.RevokedAt); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeClientQueryFailed, err)
 		}

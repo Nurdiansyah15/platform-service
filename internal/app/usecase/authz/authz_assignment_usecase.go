@@ -77,7 +77,13 @@ func (uc *AuthzUseCase) precheckBulk(ctx context.Context, actor *principal.Princ
 			return err
 		}
 	}
-	return uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values))
+	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
+		return err
+	}
+	if req.Operation != dto.BulkOperationAssign {
+		return nil
+	}
+	return uc.ensureCanGrant(ctx, actor, companyID, r, roleScopes, values)
 }
 
 func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal, companyID, userID string, r *roleentity.Role, req dto.BulkRoleAssignmentRequest) (string, error) {
@@ -241,6 +247,9 @@ func (uc *AuthzUseCase) assign(ctx context.Context, actor *principal.Principal, 
 		return nil, false, err
 	}
 	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
+		return nil, false, err
+	}
+	if err := uc.ensureCanGrant(ctx, actor, companyID, r, roleScopes, values); err != nil {
 		return nil, false, err
 	}
 

@@ -6,6 +6,12 @@ type RoleHolder struct {
 	UserID    string
 }
 
+// SolutionGrant — satu grant beserta solution pemiliknya.
+type SolutionGrant struct {
+	SolutionID string
+	Grant      Grant
+}
+
 // UserGrant — satu grant beserta pemegangnya.
 type UserGrant struct {
 	UserID   string

@@ -79,7 +79,7 @@ func (uc *PermissionUseCase) Sync(ctx context.Context, actor *principal.Principa
 		if d, err = d.WithGroup(p.Group); err != nil {
 			return nil, mapPermissionDomainError(err)
 		}
-		catalog = append(catalog, d)
+		catalog = append(catalog, d.WithAllowedScopes(p.AllowedScopes))
 	}
 	if err := service.ValidateCatalogRefs(catalog, groups); err != nil {
 		return nil, mapPermissionDomainError(err)
@@ -99,6 +99,13 @@ func (uc *PermissionUseCase) Sync(ctx context.Context, actor *principal.Principa
 		}
 		now := uc.now()
 		if resp.ScopeTypes, err = uc.syncScopeTypes(ctx, solutionID, scopeTypes, now); err != nil {
+			return err
+		}
+		storedScopes, err := uc.deps.ScopeTypes.ListBySolution(ctx, solutionID)
+		if err != nil {
+			return err
+		}
+		if err := service.ValidateSyncAllowedScopes(catalog, storedScopes); err != nil {
 			return err
 		}
 		groupIDs, groupCounts, err := uc.syncGroups(ctx, solutionID, groups, now)
@@ -298,6 +305,10 @@ func (uc *PermissionUseCase) Create(ctx context.Context, solutionID string, req 
 	if d, err = service.ResolveManualRefs(d, groups); err != nil {
 		return nil, mapPermissionDomainError(err)
 	}
+	d = d.WithAllowedScopes(req.AllowedScopes)
+	if err := uc.ensureAllowedScopes(ctx, solutionID, d.AllowedScopes, nil); err != nil {
+		return nil, mapPermissionDomainError(err)
+	}
 	p := entity.NewManualPermission(solutionID, d, uc.now())
 	if err := uc.deps.Permissions.Save(ctx, p); err != nil {
 		var de *domainerr.DomainError
@@ -330,7 +341,7 @@ func (uc *PermissionUseCase) Get(ctx context.Context, actor *principal.Principal
 	return toPermissionResponse(p, groups), nil
 }
 
-// Update mengubah permission manual (nama, deskripsi, grup, status). Permission hasil
+// Update mengubah permission manual (nama, deskripsi, grup, level yang diizinkan, status). Permission hasil
 // sync read-only (409) karena dikelola kode solution.
 //
 // Required — auth: user (platform admin) | scope: -
@@ -369,6 +380,15 @@ func (uc *PermissionUseCase) Update(ctx context.Context, permissionID string, re
 		return nil, mapPermissionDomainError(err)
 	}
 
+	if req.AllowedScopes == nil {
+		d = d.WithAllowedScopes(p.AllowedScopes)
+	} else {
+		d = d.WithAllowedScopes(*req.AllowedScopes)
+		if err := uc.ensureAllowedScopes(ctx, p.SolutionID, d.AllowedScopes, p.AllowedScopes); err != nil {
+			return nil, mapPermissionDomainError(err)
+		}
+	}
+
 	now := uc.now()
 	changed := p.Edit(d, now)
 	if req.Status != nil {
@@ -384,6 +404,15 @@ func (uc *PermissionUseCase) Update(ctx context.Context, permissionID string, re
 		}
 	}
 	return toPermissionResponse(p, groups), nil
+}
+
+// ensureAllowedScopes — allowed_scopes permission manual merujuk scope type solution.
+func (uc *PermissionUseCase) ensureAllowedScopes(ctx context.Context, solutionID string, allowed, current []string) error {
+	scopeTypes, err := uc.deps.ScopeTypes.ListBySolution(ctx, solutionID)
+	if err != nil {
+		return err
+	}
+	return service.ValidateManualAllowedScopes(allowed, scopeTypes, current)
 }
 
 // CreateGroup membuat permission group manual. Code yang sudah dipakai (manual atau hasil

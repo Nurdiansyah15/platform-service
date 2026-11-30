@@ -35,7 +35,7 @@ func mapPermissionDomainError(err error) error {
 		constant.CodeGroupParentUnknown, constant.CodeGroupParentInvalid, constant.CodeGroupTooDeep,
 		constant.CodeScopeTypeCodeInvalid, constant.CodeScopeTypeReserved, constant.CodeScopeTypeNameInvalid,
 		constant.CodeScopeTypeParentInvalid, constant.CodeScopeTypeDuplicate,
-		constant.CodePermissionStatusInvalid:
+		constant.CodePermissionStatusInvalid, constant.CodePermissionScopeUnknown:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)
@@ -61,7 +61,7 @@ func isNotFound(err error) bool {
 func toPermissionResponse(p *entity.Permission, groups []*entity.Group) *dto.PermissionResponse {
 	resp := &dto.PermissionResponse{
 		ID: p.ID, SolutionID: p.SolutionID, Code: p.Code.Value(), Name: p.Name, Description: p.Description,
-		Status: p.Status.String(), Source: p.Source.String(), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		Status: p.Status.String(), Source: p.Source.String(), AllowedScopes: append([]string{}, p.AllowedScopes...), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}
 	if p.GroupID != nil {
 		resp.Group = groupRef(groups, *p.GroupID)

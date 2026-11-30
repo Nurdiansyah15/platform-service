@@ -51,6 +51,7 @@ type RecoveryDeps struct {
 	Admin       *authzservice.CompanyAdminPolicy
 	Console     authzservice.ConsoleSolution
 	Assignments authzrepo.RoleAssignmentRepository
+	Grants      authzrepo.AssignedGrantReader
 	Solutions   solutionrepo.SolutionRepository
 
 	ConsoleURL string
@@ -187,7 +188,7 @@ func (uc *RecoveryUseCase) Reset(ctx context.Context, req dto.ResetPasswordReque
 			u.MarkEmailVerified(now)
 		case entity.DeliveryLink:
 			// Keadaan dapat berubah sejak link diterbitkan, mis. user bergabung ke company lain.
-			ok, err := uc.linkTargetAllowed(ctx, u, *tok.CompanyID, tok.AllowPrivileged)
+			ok, err := uc.linkTargetAllowed(ctx, u, *tok.CompanyID, issuerFrom(tok))
 			if err != nil {
 				return err
 			}
@@ -305,8 +306,8 @@ func (uc *RecoveryUseCase) VerifyEmail(ctx context.Context, req dto.VerifyEmailR
 // admin, atau email ke pemilik akun. Password tidak pernah diketahui admin.
 //
 // Platform admin tidak pernah boleh menjadi target. Untuk link berlaku juga: target bukan member
-// company lain, dan pemegang role console hanya oleh pemegang seluruh permission platform (token
-// service tidak bisa).
+// company lain, pemegang role console hanya oleh pemegang seluruh permission platform (token
+// service tidak bisa), dan pelaku lain wajib memegang semua hak target.
 //
 // Required — auth: user (platform admin / member dengan permission member.manage) atau service | scope: users:write
 func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Principal, companyID, userID string,
@@ -352,11 +353,11 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 			return uc.sendToken(ctx, u, entity.PurposePasswordReset, sol, locale)
 		}
 
-		privileged, err := uc.canResetPrivileged(ctx, actor, companyID)
+		by, err := uc.issuerOf(ctx, actor, companyID)
 		if err != nil {
 			return err
 		}
-		ok, err := uc.linkTargetAllowed(ctx, u, companyID, privileged)
+		ok, err := uc.linkTargetAllowed(ctx, u, companyID, by)
 		if err != nil {
 			return err
 		}
@@ -368,7 +369,8 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 			return err
 		}
 		t := entity.NewUserToken(u.ID, entity.PurposePasswordReset, hash, uc.deps.LinkTTL, uc.now())
-		t.DeliveredVia, t.CompanyID, t.AllowPrivileged = entity.DeliveryLink, &companyID, privileged
+		t.DeliveredVia, t.CompanyID = entity.DeliveryLink, &companyID
+		setIssuer(t, by)
 		if sol != nil {
 			t.SolutionID = &sol.ID
 		}
@@ -417,25 +419,53 @@ func (uc *RecoveryUseCase) companyTarget(ctx context.Context, actor *principal.P
 	return u, nil
 }
 
-// canResetPrivileged — pelaku boleh me-reset pemegang role console di company.
-func (uc *RecoveryUseCase) canResetPrivileged(ctx context.Context, actor *principal.Principal, companyID string) (bool, error) {
+// issuer — pihak yang mengendalikan akun lewat link atau perubahan identifier.
+type issuer struct {
+	// privileged — platform admin atau pemegang seluruh permission platform.
+	privileged bool
+	// userID kosong = token service milik solutionID.
+	userID, solutionID string
+}
+
+func (uc *RecoveryUseCase) issuerOf(ctx context.Context, actor *principal.Principal, companyID string) (issuer, error) {
 	if actor.IsService() {
-		return false, nil
+		return issuer{solutionID: actor.SolutionID}, nil
 	}
+	by := issuer{userID: actor.UserID}
 	consoleID, err := uc.deps.Console.ConsoleSolutionID(ctx)
 	if err != nil {
-		return false, err
+		return by, err
 	}
 	err = uc.deps.Admin.EnsurePlatformRoleControl(ctx, accessorOf(actor), companyID, consoleID, authzservice.CompanyScope(companyID))
 	if isDomainCode(err, authzconstant.CodeAdminPermissionDenied) {
-		return false, nil
+		return by, nil
 	}
-	return err == nil, err
+	by.privileged = err == nil
+	return by, err
 }
 
-// linkTargetAllowed — akun hanya milik company ini dan (kecuali privileged) tidak memegang role
-// console. Diperiksa saat link diterbitkan dan saat dipakai.
-func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User, companyID string, privileged bool) (bool, error) {
+// setIssuer menyimpan penerbit di token link, agar haknya diperiksa lagi saat link dipakai.
+func setIssuer(t *entity.UserToken, by issuer) {
+	t.AllowPrivileged = by.privileged
+	if by.userID != "" {
+		t.IssuedByUserID = &by.userID
+	}
+}
+
+func issuerFrom(t *entity.UserToken) issuer {
+	by := issuer{privileged: t.AllowPrivileged}
+	if t.IssuedByUserID != nil {
+		by.userID = *t.IssuedByUserID
+	} else if t.SolutionID != nil {
+		by.solutionID = *t.SolutionID
+	}
+	return by
+}
+
+// linkTargetAllowed — akun hanya milik company ini dan, kecuali penerbitnya privileged, tidak
+// memegang role console maupun hak yang tidak dipegang penerbit (mengambil alih akun setara dengan
+// memberi hak itu ke diri sendiri). Diperiksa saat link diterbitkan dan saat dipakai.
+func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User, companyID string, by issuer) (bool, error) {
 	if u.IsPlatformAdmin {
 		return false, nil
 	}
@@ -453,7 +483,7 @@ func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User
 	if err != nil || shared {
 		return false, err
 	}
-	if privileged {
+	if by.privileged {
 		return true, nil
 	}
 	consoleID, err := uc.deps.Console.ConsoleSolutionID(ctx)
@@ -461,7 +491,38 @@ func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User
 		return false, err
 	}
 	roles, err := uc.deps.Assignments.ListByMember(ctx, companyID, u.ID, consoleID)
-	return len(roles) == 0, err
+	if err != nil || len(roles) > 0 {
+		return false, err
+	}
+	return uc.coversHeldGrants(ctx, u.ID, companyID, by)
+}
+
+// coversHeldGrants — penerbit memegang seluruh hak target di company. Token service dianggap
+// memegang seluruh hak solution-nya sendiri; user penerbit harus masih member active.
+func (uc *RecoveryUseCase) coversHeldGrants(ctx context.Context, targetID, companyID string, by issuer) (bool, error) {
+	held, err := uc.deps.Grants.AssignedGrants(ctx, companyID, targetID)
+	if err != nil || len(held) == 0 {
+		return err == nil, err
+	}
+	if by.userID == "" {
+		for _, h := range held {
+			if h.SolutionID != by.solutionID {
+				return false, nil
+			}
+		}
+		return true, nil
+	}
+	m, err := uc.deps.Members.Find(ctx, companyID, by.userID)
+	if err != nil {
+		if isDomainCode(err, orgconstant.CodeMemberNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !m.IsActive() {
+		return false, nil
+	}
+	return uc.deps.Admin.CoversGrants(ctx, by.userID, companyID, held)
 }
 
 // sendToken membuat token dan menaruh email-nya ke antrean (di dalam transaksi, baris user terkunci).

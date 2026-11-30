@@ -55,6 +55,11 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 13 | Permission hilang dari sync menjadi `deprecated` | Role lama tidak rusak |
 | 14 | Permission role dipasang dengan code dan replace-all | Idempotent, mudah dipakai solution |
 | L6 | Scope berada di `role_permissions`, nilainya di assignment (2026-11-24) | Satu role dapat memuat permission dengan level berbeda |
+| C2 | Token user hanya memberi hak yang ia pegang, kecuali pemegang seluruh permission platform (2026-12-01) | `role.assign`/`role.manage` saja tidak lagi cukup untuk menaikkan hak sendiri |
+| C2 | Link reset, aktivasi, dan ubah identifier menuntut seluruh hak target (2026-12-01) | Tanpa itu anti eskalasi dapat diputari dengan mengambil alih akun |
+| C2 | Array Postgres dibaca lewat `to_jsonb`, bukan `pgtype.Map` bersama (2026-12-01) | `pgtype.Map` tidak aman dipakai antar goroutine |
+| C2 | Pengisian permission role diperiksa pada level company (2026-12-01) | Role dapat dipegang orang lain di cabang mana pun |
+| C2 | `allowed_scopes` tidak mengubah role yang sudah ada (2026-12-01) | Perubahan katalog tidak mencabut hak diam-diam |
 | A2 | Role sistem solution di-sync replace-all; role yang masih dipakai tidak dapat dihapus (2026-11-30) | User tidak kehilangan hak karena deploy |
 | A2 | `grant_to_company_admin` dipilih solution dan hanya di-backfill sekali (2026-11-30) | Pencabutan manual tidak dibatalkan sync berikutnya |
 | A2 | `permission-holders` memakai `Evaluate` yang sama dengan authz check (2026-11-30) | Hasil keduanya selalu sejalan |

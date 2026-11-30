@@ -18,6 +18,8 @@ import (
 //     (agar role lama tidak rusak)
 //   - scope_type (kosong = company) harus company, branch, atau scope type custom solution;
 //     scope type deprecated hanya boleh bila permission itu sudah terpasang dengan scope tsb
+//   - scope_type harus termasuk allowed_scopes permission (kosong = semua), termasuk untuk yang
+//     sudah terpasang
 //
 // catalog = seluruh permission solution; scopeTypes = scope type custom solution (semua
 // status); current = permission ID → scope_type yang sudah terpasang.
@@ -59,6 +61,9 @@ func ResolvePermissions(in []entity.PermissionInput, catalog []*permentity.Permi
 			if !ok || (!st.IsActive() && !keptDeprecated) {
 				return nil, domainerr.New(constant.CodeRolePermissionScopeInvalid)
 			}
+		}
+		if !p.AllowsScope(scope) {
+			return nil, domainerr.New(constant.CodeRolePermissionScopeNotAllowed)
 		}
 		out = append(out, entity.PermissionGrant{PermissionID: p.ID, Code: code, ScopeType: scope})
 	}

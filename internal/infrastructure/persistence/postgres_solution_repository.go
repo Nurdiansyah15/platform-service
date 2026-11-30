@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/solution/constant"
 	"platform-service/internal/domain/solution/entity"
@@ -16,16 +14,14 @@ import (
 // PostgresSolutionRepository implements repository.SolutionRepository.
 type PostgresSolutionRepository struct {
 	db *sql.DB
-	// typeMap dipakai untuk scan kolom TEXT[] (database/sql tidak mendukung array).
-	typeMap *pgtype.Map
 }
 
 func NewPostgresSolutionRepository(db *sql.DB) *PostgresSolutionRepository {
-	return &PostgresSolutionRepository{db: db, typeMap: pgtype.NewMap()}
+	return &PostgresSolutionRepository{db: db}
 }
 
 const solutionColumns = `id, code, name, description, status, permission_catalog_version,
-	launch_url, icon_url, redirect_uris, created_at, updated_at, role_catalog_version`
+	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version`
 
 func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solution) error {
 	const q = `
@@ -118,7 +114,7 @@ func (r *PostgresSolutionRepository) scanSolution(row interface{ Scan(dest ...an
 		code, status string
 	)
 	if err := row.Scan(&s.ID, &code, &s.Name, &s.Description, &status, &s.PermissionCatalogVersion,
-		&s.LaunchURL, &s.IconURL, r.typeMap.SQLScanner(&s.RedirectURIs), &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion); err != nil {
+		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion); err != nil {
 		return nil, err
 	}
 	var err error

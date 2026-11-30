@@ -746,6 +746,7 @@ func TestRoleAssignment_BranchAdminScope(t *testing.T) {
 	post := func(body map[string]any) int {
 		return testSrv.POST(assignPath(f.companyID, ownerID), body, staffH).Code
 	}
+	f.assign(t, f.kacab, "branch", f.b1) // pemberi wajib memegang hak yang diberikan
 	assert.Equal(t, 201, post(assignBody(f.kacab, "branch", f.b1)), "role ber-scope branch di cabangnya")
 	assert.Equal(t, 403, post(assignBody(f.kacab, "branch", b2)), "cabang lain")
 	assert.Equal(t, 403, post(map[string]any{"role_id": f.hrAdmin}), "role ber-scope company butuh level company")

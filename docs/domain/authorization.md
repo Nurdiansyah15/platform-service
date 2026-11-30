@@ -32,6 +32,11 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 
 **Permission group** boleh bertingkat maksimal tiga level tanpa siklus. Satu permission hanya masuk satu group, yaitu group modul pemilik datanya.
 
+**`allowed_scopes`** (opsional, per permission) membatasi level tempat permission boleh dipasang di role: `company`, `branch`, atau scope type solution. Kosong berarti semua level.
+
+- Katalog sync hanya boleh merujuk scope type yang ada setelah sync; scope type manual boleh walau `deprecated`, agar admin platform tidak menggagalkan deploy. Permission manual hanya boleh menambahkan scope type aktif. Selain itu 422 (`DOMAIN_PERMISSION_SCOPE_UNKNOWN`).
+- Ditegakkan saat permission role disimpan, termasuk sync role sistem: 422 `DOMAIN_ROLE_PERMISSION_SCOPE_NOT_ALLOWED`. Role yang terlanjur melanggar tetap berlaku sampai disimpan lagi.
+
 **Scope type** `company` dan `branch` selalu tersedia dan tidak disimpan. Scope custom memiliki induk `company` atau `branch`; nilainya milik solution dan tidak disimpan sebagai data master di platform.
 
 ## Role
@@ -65,6 +70,22 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 - `scope_labels` opsional, hanya untuk tampilan.
 
 Pemberi role membutuhkan `role.assign`. Level branch cukup bila **seluruh** permission role ber-scope branch; selain itu dibutuhkan level company. Role milik console memiliki [batasan tambahan](organization.md#permission-platform).
+
+### Anti eskalasi
+
+Token user hanya boleh memberikan hak yang ia pegang sendiri (`CompanyAdminPolicy.EnsureCanGrant`); melanggar berarti 403 `DOMAIN_AUTHZ_GRANT_NOT_HELD`.
+
+| Operasi | Yang diperiksa |
+|---|---|
+| Memberi role (satuan, bulk, ganti seluruhnya) | Setiap permission role, pada scope assignment itu |
+| Mengisi permission custom role | Permission yang ditambah atau berubah level, pada level **company**. Menyempitkan dari company, mengurangi, dan yang tidak berubah tidak diperiksa |
+| Mencabut role | Cukup `role.assign` (role console tetap mengikuti batasan tambahan) |
+
+- Mengambil alih akun setara dengan memberi hak: link reset, aktivasi, dan perubahan identifier member mewajibkan pelaku memegang seluruh hak target ([detail](authentication.md#pemulihan-akun)).
+- Dikecualikan: platform admin, token service, dan pemegang seluruh permission platform pada scope pemberian.
+- Permission `deprecated` yang masih terpasang ikut diperiksa karena tetap memberi hak.
+- Scope custom hanya tercakup grant level company atau grant dengan nilai yang sama: platform tidak mengetahui induk cabangnya.
+- Token service tidak dibatasi, sehingga solution wajib memeriksa sendiri hak pengguna yang memicu pemberian role.
 
 **Bulk** (`POST .../role-assignments/bulk`): satu role untuk maks 200 user. Role, scope, dan izin diperiksa di depan; setelah itu tiap user diproses dalam transaksi sendiri dengan status `assigned`, `revoked`, `unchanged`, atau `failed` beserta `error_code`. `revoke` tanpa `scope_values` mencabut role itu di semua scope.
 

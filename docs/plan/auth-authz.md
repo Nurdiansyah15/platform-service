@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, B1–B4, dan C1 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, B1–B4, C1, dan C2 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -67,7 +67,7 @@ Login dan sesi per solution, JWT RS256 + JWKS, refresh ber-rotasi, SSO PKCE, swi
 4. ~~Event company tidak terkirim ke solution tanpa subscription~~ — bukan celah, melainkan aturan spec yang dipertahankan (K9).
 5. Reset dan ganti password tidak mencabut sesi.
 6. Gin mempercayai semua proxy, sehingga `ClientIP()` dapat dipalsukan. Rate limit per IP tidak berguna sebelum ini diperbaiki.
-7. Pemegang `role.assign` dapat memberi role solution yang lebih kuat dari miliknya.
+7. Pemegang `role.assign` dapat memberi role solution yang lebih kuat dari miliknya. *(ditutup C2)*
 
 ## 3. Keputusan rancangan
 
@@ -286,11 +286,17 @@ Migrasi: `create_audit_logs`.
 
 ### C2 — Pengetatan role
 
-- [ ] **Anti eskalasi.** Token user hanya boleh memberi role, atau mengisi permission role, yang permission-nya juga ia pegang pada scope yang mencakup. Pemegang seluruh permission platform dikecualikan, dan token service tetap bebas. Mencabut hanya perlu `role.assign`.
-- [ ] Menambah permission ke role custom diperiksa pada level company, karena role itu mungkin sudah dipegang orang lain di branch mana pun.
-- [ ] **`allowed_scopes`** opsional per permission di sync dan CRUD manual (kosong = semua). Ditegakkan `ResolvePermissions`. Permission yang sudah terpasang di luar batas tidak diubah, tetapi ditolak saat role disimpan lagi. Contoh: `settings:manage` hanya `company`, `cash_drawer:open` hanya `branch` atau scope custom `register`.
+Selesai 2026-12-01.
 
-Migrasi: `add_permission_allowed_scopes`.
+- [x] **Anti eskalasi.** Token user hanya boleh memberi role, atau mengisi permission role, yang permission-nya juga ia pegang pada scope yang mencakup. Pemegang seluruh permission platform dikecualikan, dan token service tetap bebas. Mencabut hanya perlu `role.assign`.
+- [x] Menambah permission ke role custom diperiksa pada level company, karena role itu mungkin sudah dipegang orang lain di branch mana pun.
+- [x] **`allowed_scopes`** opsional per permission di sync dan CRUD manual (kosong = semua). Ditegakkan `ResolvePermissions`. Permission yang sudah terpasang di luar batas tidak diubah, tetapi ditolak saat role disimpan lagi. Contoh: `settings:manage` hanya `company`, `cash_drawer:open` hanya `branch` atau scope custom `register`.
+
+- [x] Yang diperiksa saat mengisi role hanya permission yang ditambah atau berubah level; menyempitkan dari company dan mengurangi tetap boleh. Scope custom dianggap tercakup hanya oleh grant level company atau bernilai sama, karena induk cabangnya tidak diketahui platform.
+
+- [x] Link reset, aktivasi, dan ubah identifier oleh company mewajibkan pelaku memegang seluruh hak target, diperiksa lagi saat link dipakai. Token service hanya untuk hak solution-nya sendiri.
+
+Migrasi: `add_permission_allowed_scopes`, `add_user_token_issuer`.
 
 ### C3 — Kenyamanan & mobile
 

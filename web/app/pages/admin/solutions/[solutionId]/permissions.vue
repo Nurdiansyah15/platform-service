@@ -184,6 +184,13 @@ const columns: TableColumn<PermissionResponse>[] = [
       : h('span', { class: 'text-muted' }, '—'),
   },
   {
+    id: 'allowed_scopes',
+    header: 'Boleh di',
+    cell: ({ row }) => row.original.allowed_scopes.length
+      ? h('span', row.original.allowed_scopes.map(s => scopeTypes.nameOf(s)).join(', '))
+      : h('span', { class: 'text-muted' }, 'Semua level'),
+  },
+  {
     accessorKey: 'source',
     header: 'Sumber',
     cell: ({ row }) => h(UBadge, row.original.source === 'manual'
@@ -285,6 +292,7 @@ const columns: TableColumn<PermissionResponse>[] = [
       :solution-id="ctx.solutionId.value"
       :permission="editing"
       :groups="groups"
+      :scope-types="scopeTypes.items.value"
       @saved="onSaved"
     />
     <ScopeTypeFormModal

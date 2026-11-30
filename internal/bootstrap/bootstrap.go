@@ -484,6 +484,7 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 		Admin:              authzservice.NewCompanyAdminPolicy(persistence.NewPostgresGrantReader(p.DB), console),
 		Console:            console,
 		Assignments:        persistence.NewPostgresRoleAssignmentRepository(p.DB),
+		Grants:             persistence.NewPostgresGrantReader(p.DB),
 		Solutions:          solutionRepo,
 		ConsoleURL:         cfg.Auth.ConsoleURL,
 		EmailTTL:           cfg.Auth.ResetTokenTTL,

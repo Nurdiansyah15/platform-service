@@ -297,6 +297,21 @@ func (uc *AuthzUseCase) ensureCanAssign(ctx context.Context, actor *principal.Pr
 	return nil
 }
 
+// ensureCanGrant — anti eskalasi saat memberi role: setiap permission role wajib dipegang pemberi
+// pada scope assignment. Tidak berlaku saat mencabut.
+func (uc *AuthzUseCase) ensureCanGrant(ctx context.Context, actor *principal.Principal, companyID string, r *roleentity.Role,
+	roleScopes []string, values map[string]string) error {
+	grants, err := uc.deps.RolePermissions.Grants(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+	perms := make([]authzservice.PermissionAt, 0, len(grants))
+	for _, g := range grants {
+		perms = append(perms, authzservice.PermissionAt{Code: g.Code, Scope: authzservice.AssignmentScope(companyID, g.ScopeType, values)})
+	}
+	return uc.deps.Admin.EnsureCanGrant(ctx, accessorOf(actor), companyID, r.SolutionID, assignScope(companyID, roleScopes, values), perms)
+}
+
 func (uc *AuthzUseCase) isActiveMember(ctx context.Context, companyID, userID string) (bool, error) {
 	m, err := uc.deps.Members.Find(ctx, companyID, userID)
 	if err != nil {

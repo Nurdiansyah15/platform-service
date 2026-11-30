@@ -736,6 +736,14 @@ definitions:
     type: object
   dto.CreatePermissionRequest:
     properties:
+      allowed_scopes:
+        description: |-
+          AllowedScopes — level tempat permission boleh dipasang di role: company, branch, atau scope
+          type custom solution (opsional; kosong = semua level).
+        items:
+          type: string
+        maxItems: 50
+        type: array
       code:
         maxLength: 150
         type: string
@@ -750,6 +758,7 @@ definitions:
         maxLength: 255
         type: string
     required:
+    - allowed_scopes
     - code
     - name
     type: object
@@ -1258,6 +1267,14 @@ definitions:
     type: object
   dto.PermissionDefinition:
     properties:
+      allowed_scopes:
+        description: |-
+          AllowedScopes — level tempat permission boleh dipasang di role: company, branch, atau scope
+          type custom solution (opsional; kosong = semua level).
+        items:
+          type: string
+        maxItems: 50
+        type: array
       code:
         maxLength: 150
         type: string
@@ -1271,6 +1288,7 @@ definitions:
         maxLength: 255
         type: string
     required:
+    - allowed_scopes
     - code
     - name
     type: object
@@ -1355,6 +1373,12 @@ definitions:
     type: object
   dto.PermissionResponse:
     properties:
+      allowed_scopes:
+        description: AllowedScopes — level tempat permission boleh dipasang di role;
+          kosong = semua level.
+        items:
+          type: string
+        type: array
       code:
         type: string
       created_at:
@@ -2190,6 +2214,12 @@ definitions:
     type: object
   dto.UpdatePermissionRequest:
     properties:
+      allowed_scopes:
+        description: AllowedScopes — level yang diizinkan; [] = semua level.
+        items:
+          type: string
+        maxItems: 50
+        type: array
       description:
         maxLength: 1000
         type: string
@@ -2206,6 +2236,8 @@ definitions:
         - active
         - deprecated
         type: string
+    required:
+    - allowed_scopes
     type: object
   dto.UpdateRoleRequest:
     properties:

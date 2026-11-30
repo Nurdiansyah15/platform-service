@@ -20,6 +20,7 @@ import (
 	"platform-service/internal/domain/role/entity"
 	"platform-service/internal/domain/role/event"
 	rolerepo "platform-service/internal/domain/role/repository"
+	roleservice "platform-service/internal/domain/role/service"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
@@ -143,7 +144,7 @@ func (uc *RoleUseCase) ReplaceGlobalPermissions(ctx context.Context, roleID stri
 	if !r.IsGlobal() {
 		return nil, mapRoleDomainError(domainerr.New(constant.CodeRoleNotFound))
 	}
-	return uc.replacePermissions(ctx, r, req.Permissions)
+	return uc.replacePermissions(ctx, r, req.Permissions, nil)
 }
 
 // ── Role custom company ───────────────────────────────────────────────────────
@@ -230,7 +231,8 @@ func (uc *RoleUseCase) DeleteForCompany(ctx context.Context, actor *principal.Pr
 }
 
 // ReplaceCompanyRolePermissions mengganti permission custom role milik company. Role global
-// atau milik company lain → 404.
+// atau milik company lain → 404. Permission yang ditambah atau diperluas wajib dipegang pelaku
+// di level company, karena role itu mungkin dipegang orang lain di cabang mana pun.
 //
 // Required — auth: user (platform admin / member dengan permission role.manage) atau service milik solution | scope: roles:write
 func (uc *RoleUseCase) ReplaceCompanyRolePermissions(ctx context.Context, actor *principal.Principal, companyID, roleID string, req dto.ReplaceRolePermissionsRequest) ([]dto.RolePermissionResponse, error) {
@@ -247,7 +249,9 @@ func (uc *RoleUseCase) ReplaceCompanyRolePermissions(ctx context.Context, actor 
 	if err := uc.ensureRoleManage(ctx, actor, companyID, r.SolutionID); err != nil {
 		return nil, err
 	}
-	return uc.replacePermissions(ctx, r, req.Permissions)
+	return uc.replacePermissions(ctx, r, req.Permissions, func(ctx context.Context, added []entity.PermissionGrant) error {
+		return uc.ensureCanGrant(ctx, actor, companyID, r.SolutionID, added)
+	})
 }
 
 // ── Helper ───────────────────────────────────────────────────────────────────
@@ -308,6 +312,16 @@ func (uc *RoleUseCase) ensureRoleManage(ctx context.Context, actor *principal.Pr
 		return mapRoleDomainError(err)
 	}
 	return nil
+}
+
+// ensureCanGrant — anti eskalasi saat mengisi permission role (EnsureCanGrant level company).
+func (uc *RoleUseCase) ensureCanGrant(ctx context.Context, actor *principal.Principal, companyID, solutionID string, added []entity.PermissionGrant) error {
+	scope := authzservice.CompanyScope(companyID)
+	perms := make([]authzservice.PermissionAt, 0, len(added))
+	for _, g := range added {
+		perms = append(perms, authzservice.PermissionAt{Code: g.Code, Scope: scope})
+	}
+	return uc.deps.Admin.EnsureCanGrant(ctx, accessorOf(actor), companyID, solutionID, scope, perms)
 }
 
 // ownedRole — custom role milik company (role global / company lain → 404).
@@ -397,7 +411,8 @@ func (uc *RoleUseCase) create(ctx context.Context, p entity.NewRoleParams) (*dto
 	return &resp, nil
 }
 
-func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, items []dto.RolePermissionInput) ([]dto.RolePermissionResponse, error) {
+func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, items []dto.RolePermissionInput,
+	authorize func(ctx context.Context, added []entity.PermissionGrant) error) ([]dto.RolePermissionResponse, error) {
 	if err := r.EnsureEditable(); err != nil {
 		return nil, mapRoleDomainError(err)
 	}
@@ -412,6 +427,11 @@ func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, i
 		grants, current, err := uc.resolvePermissions(ctx, r, in)
 		if err != nil {
 			return err
+		}
+		if authorize != nil {
+			if err := authorize(ctx, roleservice.Escalations(current, grants)); err != nil {
+				return err
+			}
 		}
 		return uc.applyPermissions(ctx, r, grants, current)
 	})

@@ -262,6 +262,43 @@ func (r *PostgresGrantReader) Grants(ctx context.Context, companyID, userID, sol
 	return out, nil
 }
 
+// AssignedGrants implements repository.AssignedGrantReader.
+func (r *PostgresGrantReader) AssignedGrants(ctx context.Context, companyID, userID string) ([]entity.SolutionGrant, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
+		SELECT solution_id, code, perm, scope_type, scope_id FROM (
+			SELECT r.solution_id, r.code, p.code AS perm, rp.scope_type,
+				CASE rp.scope_type WHEN 'company' THEN ura.company_id::text
+					ELSE ura.scope_values ->> rp.scope_type END AS scope_id
+			FROM user_role_assignments ura
+			JOIN roles r ON r.id = ura.role_id AND r.deleted_at IS NULL
+				AND (r.company_id IS NULL OR r.company_id = ura.company_id)
+			JOIN role_permissions rp ON rp.role_id = r.id
+			JOIN permissions p ON p.id = rp.permission_id
+			WHERE ura.company_id = $1 AND ura.user_id = $2) g
+		WHERE scope_id IS NOT NULL`, companyID, userID)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeAuthzQueryFailed, err)
+	}
+	defer rows.Close()
+
+	var out []entity.SolutionGrant
+	for rows.Next() {
+		var (
+			g         entity.SolutionGrant
+			scopeType string
+		)
+		if err := rows.Scan(&g.SolutionID, &g.Grant.RoleCode, &g.Grant.PermissionCode, &scopeType, &g.Grant.Scope.ID); err != nil {
+			return nil, domainerr.Wrap(constant.CodeAuthzQueryFailed, err)
+		}
+		g.Grant.Scope.Type = valueobject.ScopeType(scopeType)
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeAuthzQueryFailed, err)
+	}
+	return out, nil
+}
+
 // PermissionGrants implements repository.PermissionGrantReader.
 func (r *PostgresGrantReader) PermissionGrants(ctx context.Context, companyID, solutionID, permission string) ([]entity.UserGrant, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `

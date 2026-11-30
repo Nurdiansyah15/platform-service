@@ -33,7 +33,9 @@ type UserToken struct {
 	Email        *string // alamat tujuan (delivery email)
 	CompanyID    *string // company penerbit link
 	SolutionID   *string // tombol kembali setelah selesai
-	// AllowPrivileged — penerbit link boleh me-reset pemegang role console.
+	// IssuedByUserID — user penerbit link; nil = token service milik SolutionID.
+	IssuedByUserID *string
+	// AllowPrivileged — penerbit link boleh me-reset pemegang hak apa pun, termasuk role console.
 	AllowPrivileged bool
 	ExpiresAt       time.Time
 	CreatedAt       time.Time

@@ -161,6 +161,29 @@ func (r *PostgresRolePermissionRepository) Current(ctx context.Context, roleID s
 	return out, nil
 }
 
+func (r *PostgresRolePermissionRepository) Grants(ctx context.Context, roleID string) ([]entity.PermissionGrant, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
+		SELECT p.id, p.code, rp.scope_type FROM role_permissions rp
+		JOIN permissions p ON p.id = rp.permission_id
+		WHERE rp.role_id = $1 ORDER BY p.code`, roleID)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []entity.PermissionGrant
+	for rows.Next() {
+		var g entity.PermissionGrant
+		if err := rows.Scan(&g.PermissionID, &g.Code, &g.ScopeType); err != nil {
+			return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+		}
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+	}
+	return out, nil
+}
+
 func (r *PostgresRolePermissionRepository) ScopeTypes(ctx context.Context, roleID string) ([]string, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx,
 		`SELECT DISTINCT scope_type FROM role_permissions WHERE role_id = $1 ORDER BY scope_type`, roleID)

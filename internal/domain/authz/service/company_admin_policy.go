@@ -62,7 +62,7 @@ func BranchScope(companyID, branchID string) entity.CheckScope {
 
 // EnsurePlatformRoleControl mencegah eskalasi hak: role milik solution console (berisi
 // permission platform) hanya boleh dibuat / diubah / di-assign / dicabut oleh pemegang
-// SELURUH permission platform pada scope tersebut. Role solution lain tidak dibatasi.
+// SELURUH permission platform pada scope tersebut. Role solution lain dibatasi EnsureCanGrant.
 func (p *CompanyAdminPolicy) EnsurePlatformRoleControl(ctx context.Context, a orgservice.Accessor, companyID, roleSolutionID string, scope entity.CheckScope) error {
 	if a.IsPlatformAdmin || a.ServiceSolutionID != "" {
 		return nil
@@ -74,14 +74,12 @@ func (p *CompanyAdminPolicy) EnsurePlatformRoleControl(ctx context.Context, a or
 	if roleSolutionID != consoleID {
 		return nil
 	}
-	grants, err := p.grants.Grants(ctx, companyID, a.UserID, consoleID)
+	full, err := p.holdsAllPlatformPermissions(ctx, a.UserID, companyID, consoleID, scope)
 	if err != nil {
 		return err
 	}
-	for _, perm := range constant.PlatformPermissions {
-		if ok, _ := Evaluate(grants, perm.Code, scope); !ok {
-			return domainerr.New(constant.CodeAdminPermissionDenied)
-		}
+	if !full {
+		return domainerr.New(constant.CodeAdminPermissionDenied)
 	}
 	return nil
 }

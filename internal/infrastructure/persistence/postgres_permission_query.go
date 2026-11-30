@@ -59,7 +59,7 @@ func (r *PostgresPermissionQuery) List(ctx context.Context, q port.PermissionLis
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodePermissionQueryFailed, err)
 	}
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(`
-		SELECT p.id, p.solution_id, p.code, p.name, p.description, p.status, p.source, p.created_at, p.updated_at,
+		SELECT p.id, p.solution_id, p.code, p.name, p.description, p.status, p.source, to_jsonb(p.allowed_scopes), p.created_at, p.updated_at,
 			g.code, g.name, g.sort_order, `+groupParentsSQL+`
 		%s %s ORDER BY %s %s, p.id LIMIT %d OFFSET %d`,
 		from, w.sql(), sortColumn, sortType, limit, offset), w.args...)
@@ -75,7 +75,7 @@ func (r *PostgresPermissionQuery) List(ctx context.Context, q port.PermissionLis
 			group nullableGroupRef
 		)
 		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Code, &it.Name, &it.Description, &it.Status, &it.Source,
-			&it.CreatedAt, &it.UpdatedAt, &group.code, &group.name, &group.sortOrder, &group.parents); err != nil {
+			jsonStrings{&it.AllowedScopes}, &it.CreatedAt, &it.UpdatedAt, &group.code, &group.name, &group.sortOrder, &group.parents); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodePermissionQueryFailed, err)
 		}
 		var err error

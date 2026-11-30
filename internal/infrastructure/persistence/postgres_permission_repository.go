@@ -20,22 +20,25 @@ func NewPostgresPermissionRepository(db *sql.DB) *PostgresPermissionRepository {
 	return &PostgresPermissionRepository{db: db}
 }
 
-const permissionColumns = `id, solution_id, code, name, description, status, source, group_id, created_at, updated_at`
+const permissionColumns = `id, solution_id, code, name, description, status, source, group_id,
+	to_jsonb(allowed_scopes), created_at, updated_at`
 
 func (r *PostgresPermissionRepository) Save(ctx context.Context, p *entity.Permission) error {
 	const q = `
-		INSERT INTO permissions (` + permissionColumns + `)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO permissions (id, solution_id, code, name, description, status, source, group_id, allowed_scopes,
+			created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9::text[], '{}'), $10, $11)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
 			status = EXCLUDED.status,
-			group_id = EXCLUDED.group_id
+			group_id = EXCLUDED.group_id,
+			allowed_scopes = EXCLUDED.allowed_scopes
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		p.ID, p.SolutionID, p.Code.Value(), p.Name, p.Description, p.Status.String(), p.Source.String(), p.GroupID,
-		p.CreatedAt, p.UpdatedAt,
+		p.AllowedScopes, p.CreatedAt, p.UpdatedAt,
 	).Scan(&p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -89,7 +92,7 @@ func scanPermission(row interface{ Scan(dest ...any) error }) (*entity.Permissio
 		code, status, source string
 	)
 	if err := row.Scan(&p.ID, &p.SolutionID, &code, &p.Name, &p.Description, &status, &source, &p.GroupID,
-		&p.CreatedAt, &p.UpdatedAt); err != nil {
+		jsonStrings{&p.AllowedScopes}, &p.CreatedAt, &p.UpdatedAt); err != nil {
 		return nil, domainerr.Wrap(constant.CodePermissionQueryFailed, err)
 	}
 	var err error

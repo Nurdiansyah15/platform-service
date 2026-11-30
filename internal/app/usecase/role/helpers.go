@@ -29,12 +29,13 @@ func mapRoleDomainError(err error) error {
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeRoleSystemImmutable, constant.CodeRoleCompanyNotSubscribed,
-		authzconstant.CodeAdminPermissionDenied, constant.CodeRoleSyncForbidden:
+		authzconstant.CodeAdminPermissionDenied, authzconstant.CodeGrantNotHeld, constant.CodeRoleSyncForbidden:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeRoleCodeDuplicate, constant.CodeRoleScopeInUse, constant.CodeRoleSourceConflict, constant.CodeRoleInUse:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeRoleCodeInvalid, constant.CodeRoleNameInvalid, constant.CodeRolePermissionUnknown,
 		constant.CodeRolePermissionDuplicate, constant.CodeRolePermissionDeprecated, constant.CodeRolePermissionScopeInvalid,
+		constant.CodeRolePermissionScopeNotAllowed,
 		constant.CodeRoleCodeRepeated, constant.CodeRoleCompanyAdminGrantInvalid, permconstant.CodeCatalogVersionInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:

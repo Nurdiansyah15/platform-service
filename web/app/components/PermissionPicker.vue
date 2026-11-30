@@ -45,14 +45,30 @@ function rowsOf(g: Group): Row[] {
   ]
 }
 
+/** Pilihan scope permission: dibatasi allowed_scopes; scope terpasang di luar batas tetap tampil. */
+function optionsFor(p: PermissionResponse) {
+  const allowed = p.allowed_scopes ?? []
+  if (!allowed.length) return props.scopeOptions
+  const current = selected.value[p.code]
+  return props.scopeOptions
+    .filter(o => allowed.includes(o.value) || o.value === current)
+    .map(o => allowed.includes(o.value) ? o : { ...o, label: `${o.label} (tidak diizinkan)` })
+}
+
+function defaultFor(p: PermissionResponse) {
+  const allowed = p.allowed_scopes ?? []
+  return props.scopeOptions.find(o => !allowed.length || allowed.includes(o.value))?.value ?? defaultScope.value
+}
+
 function isOn(code: string) {
   return code in selected.value
 }
 
-function toggle(code: string, on: boolean) {
+function toggle(p: PermissionResponse, on: boolean) {
+  const code = p.code
   if (props.readonly) return
   const next = { ...selected.value }
-  if (on) next[code] = next[code] ?? defaultScope.value
+  if (on) next[code] = next[code] ?? defaultFor(p)
   else delete next[code]
   selected.value = next
 }
@@ -77,7 +93,7 @@ function toggleGroup(g: Group) {
   const next = { ...selected.value }
   for (const p of items) {
     if (all) delete next[p.code]
-    else next[p.code] = next[p.code] ?? defaultScope.value
+    else next[p.code] = next[p.code] ?? defaultFor(p)
   }
   selected.value = next
 }
@@ -146,7 +162,7 @@ function scopeLabel(value: string) {
                 v-if="!readonly"
                 :model-value="isOn(row.item.code)"
                 class="mt-0.5"
-                @update:model-value="(v: boolean | 'indeterminate') => toggle(row.item.code, v === true)"
+                @update:model-value="(v: boolean | 'indeterminate') => toggle(row.item, v === true)"
               />
               <UIcon v-else name="i-lucide-check" class="mt-0.5 size-4 text-primary" />
               <span class="min-w-0 flex-1">
@@ -160,7 +176,7 @@ function scopeLabel(value: string) {
               <USelect
                 v-if="!readonly"
                 :model-value="selected[row.item.code]"
-                :items="scopeOptions"
+                :items="optionsFor(row.item)"
                 size="xs"
                 class="w-40"
                 @update:model-value="(v: string) => setScope(row.item.code, v)"

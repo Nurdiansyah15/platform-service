@@ -21,11 +21,11 @@ func (uc *RecoveryUseCase) IssueActivation(ctx context.Context, actor *principal
 	if u.HasPassword() || !u.IsActive() {
 		return nil, domainerr.New(constant.CodeResetTargetProtected)
 	}
-	privileged, err := uc.canResetPrivileged(ctx, actor, companyID)
+	by, err := uc.issuerOf(ctx, actor, companyID)
 	if err != nil {
 		return nil, err
 	}
-	ok, err := uc.linkTargetAllowed(ctx, u, companyID, privileged)
+	ok, err := uc.linkTargetAllowed(ctx, u, companyID, by)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,8 @@ func (uc *RecoveryUseCase) IssueActivation(ctx context.Context, actor *principal
 		return nil, err
 	}
 	t := entity.NewUserToken(u.ID, entity.PurposeActivation, hash, uc.deps.InvitationTTL, uc.now())
-	t.DeliveredVia, t.CompanyID, t.AllowPrivileged = entity.DeliveryLink, &companyID, privileged
+	t.DeliveredVia, t.CompanyID = entity.DeliveryLink, &companyID
+	setIssuer(t, by)
 	if sol != nil {
 		t.SolutionID = &sol.ID
 	}

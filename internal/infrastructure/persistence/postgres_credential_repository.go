@@ -67,7 +67,8 @@ func NewPostgresUserTokenRepository(db *sql.DB) *PostgresUserTokenRepository {
 	return &PostgresUserTokenRepository{db: db}
 }
 
-const userTokenColumns = `id, user_id, purpose, token_hash, delivered_via, email, company_id, solution_id, allow_privileged, expires_at, created_at`
+const userTokenColumns = `id, user_id, purpose, token_hash, delivered_via, email, company_id, solution_id, issued_by_user_id, allow_privileged,
+	expires_at, created_at`
 
 func (r *PostgresUserTokenRepository) Create(ctx context.Context, t *entity.UserToken) error {
 	exec := execFromContext(ctx, r.db)
@@ -77,8 +78,8 @@ func (r *PostgresUserTokenRepository) Create(ctx context.Context, t *entity.User
 		return domainerr.Wrap(constant.CodeUserPersistenceFailed, err)
 	}
 	if _, err := exec.ExecContext(ctx, `
-		INSERT INTO user_tokens (`+userTokenColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		t.ID, t.UserID, t.Purpose, t.TokenHash, t.DeliveredVia, t.Email, t.CompanyID, t.SolutionID, t.AllowPrivileged,
+		INSERT INTO user_tokens (`+userTokenColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		t.ID, t.UserID, t.Purpose, t.TokenHash, t.DeliveredVia, t.Email, t.CompanyID, t.SolutionID, t.IssuedByUserID, t.AllowPrivileged,
 		t.ExpiresAt, t.CreatedAt); err != nil {
 		return domainerr.Wrap(constant.CodeUserPersistenceFailed, err)
 	}
@@ -106,7 +107,7 @@ func (r *PostgresUserTokenRepository) InvalidateAll(ctx context.Context, userID 
 func (r *PostgresUserTokenRepository) one(ctx context.Context, q string, args ...any) (*entity.UserToken, error) {
 	var t entity.UserToken
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).Scan(&t.ID, &t.UserID, &t.Purpose, &t.TokenHash,
-		&t.DeliveredVia, &t.Email, &t.CompanyID, &t.SolutionID, &t.AllowPrivileged, &t.ExpiresAt, &t.CreatedAt)
+		&t.DeliveredVia, &t.Email, &t.CompanyID, &t.SolutionID, &t.IssuedByUserID, &t.AllowPrivileged, &t.ExpiresAt, &t.CreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeUserTokenInvalid)

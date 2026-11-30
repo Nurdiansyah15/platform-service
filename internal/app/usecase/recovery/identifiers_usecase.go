@@ -41,11 +41,11 @@ func (uc *RecoveryUseCase) CompanyUpdateIdentifiers(ctx context.Context, actor *
 		if err != nil {
 			return err
 		}
-		privileged, err := uc.canResetPrivileged(ctx, actor, companyID)
+		by, err := uc.issuerOf(ctx, actor, companyID)
 		if err != nil {
 			return err
 		}
-		ok, err := uc.linkTargetAllowed(ctx, u, companyID, privileged)
+		ok, err := uc.linkTargetAllowed(ctx, u, companyID, by)
 		if err != nil {
 			return err
 		}

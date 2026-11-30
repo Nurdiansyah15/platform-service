@@ -39,6 +39,12 @@ type GrantReader interface {
 	Grants(ctx context.Context, companyID, userID, solutionID string) ([]entity.Grant, error)
 }
 
+// AssignedGrantReader membaca seluruh hak user di company dari semua solution, tanpa melihat
+// status company (hak company yang sedang suspended kembali saat company diaktifkan).
+type AssignedGrantReader interface {
+	AssignedGrants(ctx context.Context, companyID, userID string) ([]entity.SolutionGrant, error)
+}
+
 // PermissionGrantReader membaca grant satu permission milik semua member active company untuk
 // satu solution, urut nama & ID user. Aturannya sama dengan GrantReader.
 type PermissionGrantReader interface {

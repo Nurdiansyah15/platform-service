@@ -469,6 +469,8 @@ export interface PermissionResponse {
   source: 'sync' | 'manual'
   /** null = tanpa grup (UI mengelompokkan by prefix code). */
   group: PermissionGroupRef | null
+  /** Level tempat permission boleh dipasang di role; kosong = semua level. */
+  allowed_scopes: string[]
   created_at: string
   updated_at: string
 }
@@ -486,6 +488,7 @@ export interface CreatePermissionRequest {
   name: string
   description?: string | null
   group?: string | null
+  allowed_scopes?: string[]
 }
 
 /** Hanya permission manual. description / group '' = dikosongkan; status deprecated = hapus. */
@@ -493,6 +496,8 @@ export interface UpdatePermissionRequest {
   name?: string
   description?: string
   group?: string
+  /** [] = semua level. */
+  allowed_scopes?: string[]
   status?: 'active' | 'deprecated'
 }
 
@@ -567,7 +572,7 @@ export interface SyncPermissionsRequest {
   version: string
   scope_types?: { code: string; name: string; description?: string | null; parent?: 'company' | 'branch' }[]
   groups?: { code: string; name: string; description?: string | null }[]
-  permissions: { code: string; name: string; description?: string | null; group?: string | null }[]
+  permissions: { code: string; name: string; description?: string | null; group?: string | null; allowed_scopes?: string[] }[]
 }
 
 export interface SyncCounts {

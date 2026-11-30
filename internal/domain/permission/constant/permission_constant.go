@@ -28,7 +28,9 @@ const (
 	CodePermissionCodeTaken      domainerr.Code = "DOMAIN_PERMISSION_CODE_TAKEN"
 	CodePermissionSourceConflict domainerr.Code = "DOMAIN_PERMISSION_SOURCE_CONFLICT"
 	CodePermissionSyncManaged    domainerr.Code = "DOMAIN_PERMISSION_SYNC_MANAGED"
-	CodePermissionStatusInvalid  domainerr.Code = "DOMAIN_PERMISSION_STATUS_INVALID"
+	// CodePermissionScopeUnknown — allowed_scopes memuat scope type yang tidak dikenal / deprecated.
+	CodePermissionScopeUnknown  domainerr.Code = "DOMAIN_PERMISSION_SCOPE_UNKNOWN"
+	CodePermissionStatusInvalid domainerr.Code = "DOMAIN_PERMISSION_STATUS_INVALID"
 
 	// Group manual (dibuat platform admin) vs group hasil sync.
 	CodeGroupNotFound       domainerr.Code = "DOMAIN_PERMISSION_GROUP_NOT_FOUND"

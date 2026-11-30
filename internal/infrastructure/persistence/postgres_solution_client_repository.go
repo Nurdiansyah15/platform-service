@@ -6,8 +6,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/solutionclient/constant"
 	"platform-service/internal/domain/solutionclient/entity"
@@ -17,15 +15,13 @@ import (
 // PostgresSolutionClientRepository implements repository.SolutionClientRepository.
 type PostgresSolutionClientRepository struct {
 	db *sql.DB
-	// typeMap dipakai untuk scan kolom TEXT[] (database/sql tidak mendukung array).
-	typeMap *pgtype.Map
 }
 
 func NewPostgresSolutionClientRepository(db *sql.DB) *PostgresSolutionClientRepository {
-	return &PostgresSolutionClientRepository{db: db, typeMap: pgtype.NewMap()}
+	return &PostgresSolutionClientRepository{db: db}
 }
 
-const solutionClientColumns = `id, solution_id, name, client_id, client_secret_hash, scopes, status,
+const solutionClientColumns = `id, solution_id, name, client_id, client_secret_hash, to_jsonb(scopes), status,
 	last_used_at, created_at, updated_at, revoked_at`
 
 func (r *PostgresSolutionClientRepository) Save(ctx context.Context, c *entity.SolutionClient) error {
@@ -75,7 +71,7 @@ func (r *PostgresSolutionClientRepository) findOne(ctx context.Context, q string
 		status string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).Scan(
-		&c.ID, &c.SolutionID, &c.Name, &c.ClientID, &c.ClientSecretHash, r.typeMap.SQLScanner(&scopes), &status,
+		&c.ID, &c.SolutionID, &c.Name, &c.ClientID, &c.ClientSecretHash, jsonStrings{&scopes}, &status,
 		&c.LastUsedAt, &c.CreatedAt, &c.UpdatedAt, &c.RevokedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

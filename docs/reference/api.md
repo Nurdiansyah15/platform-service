@@ -207,7 +207,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/companies/{companyId}/users/{userId}/role-assignments` |  | Member, atau service `roles:write` |  |
 | POST | `/companies/{companyId}/users/{userId}/role-assignments` | ✓ | Member dengan `role.assign`, atau service `roles:write` |  |
 | PUT | `/companies/{companyId}/users/{userId}/role-assignments` |  | Member dengan `role.assign`, atau service `roles:write` | Ganti seluruh role user pada satu solution |
-| POST | `/companies/{companyId}/role-assignments/bulk` |  | Member dengan `role.assign`, atau service `roles:write` | Satu role, maks 200 user |
+| POST | `/companies/{companyId}/role-assignments/bulk` |  | Member dengan `role.assign`, atau service `roles:write` | Satu role, maks 200 user; [anti eskalasi](../domain/authorization.md#anti-eskalasi) berlaku untuk semua pemberian |
 | DELETE | `/role-assignments/{assignmentId}` |  | Member dengan `role.assign`, atau service `roles:write` |  |
 | GET | `/companies/{companyId}/users/{userId}/effective-permissions` |  | Member, atau service `authz:check` |  |
 | GET | `/companies/{companyId}/permission-holders` |  | Member, atau service `authz:check` | Pemegang permission pada scope |

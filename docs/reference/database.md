@@ -196,6 +196,7 @@ Token sekali pakai; hanya hash yang disimpan.
 | `email` | `VARCHAR(255)` | Alamat tujuan; wajib bila `email` |
 | `company_id` | `UUID` | Penerbit link; wajib bila `link` |
 | `solution_id` | `UUID` | NULL REFERENCES solutions (id) |
+| `issued_by_user_id` | `UUID` | NULL REFERENCES users (id); user penerbit link (NULL = token service milik `solution_id`, atau token email) |
 | `allow_privileged` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
 | `expires_at`, `used_at`, `created_at` | `TIMESTAMPTZ` | |
 
@@ -591,6 +592,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `source` | `VARCHAR(10)` | NOT NULL DEFAULT 'sync' |
 | `group_id` | `UUID` | NULL |
+| `allowed_scopes` | `TEXT[]` | NOT NULL DEFAULT '{}' (kosong = semua level) |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -598,6 +600,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `uq_permissions_id_solution`: `UNIQUE (id, solution_id)`
 - `ck_permissions_status`: `CHECK (status IN ('active', 'deprecated'))`
 - `ck_permissions_source`: `CHECK (source IN ('sync', 'manual'))`
+- `ck_permissions_allowed_scopes`: `CHECK (array_position(allowed_scopes, NULL) IS NULL)`
 - `fk_permissions_group`: `FOREIGN KEY (group_id, solution_id) REFERENCES permission_groups (id, solution_id)`
 - index `idx_permissions_group`: `(group_id)`
 

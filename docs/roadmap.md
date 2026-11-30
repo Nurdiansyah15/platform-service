@@ -429,6 +429,7 @@ Pola sama: usecase + handler + handler test wajib.
 
 ### L2 — Company & Organization
 - [x] Permission platform (katalog solution console + role sistem `company_admin`, backfill di seeder): `company.manage`, `member.manage`, `branch.manage`, `role.manage`, `role.assign` ditegakkan untuk token user di endpoint tulis; anti eskalasi role console
+- [x] Anti eskalasi pemberian role dan `allowed_scopes` permission (2026-12-01, [plan C2](plan/auth-authz.md#c2--pengetatan-role))
 - [x] `POST /companies/{companyId}/users` — buat akun user (ber-password) sekaligus member
 - [x] `PATCH /companies/{companyId}` (status khusus platform admin)
 - [x] `PATCH /companies/{companyId}/members/{userId}`, `DELETE /companies/{companyId}/members/{userId}` (status `inactive` + hapus role assignment)

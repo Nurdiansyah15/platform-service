@@ -25,6 +25,8 @@ type RoleRepository interface {
 type RolePermissionRepository interface {
 	// Current mengembalikan permission ID → scope_type yang terpasang pada role.
 	Current(ctx context.Context, roleID string) (map[string]string, error)
+	// Grants mengembalikan permission role beserta code & scope_type-nya (termasuk deprecated).
+	Grants(ctx context.Context, roleID string) ([]entity.PermissionGrant, error)
 	// ScopeTypes mengembalikan scope_type unik yang dipakai permission role (terurut).
 	ScopeTypes(ctx context.Context, roleID string) ([]string, error)
 	// ReplaceAll mengganti seluruh permission role (panggil di dalam transaksi).

@@ -95,9 +95,10 @@ Link selalu menuju `CONSOLE_URL` (tidak pernah dari request) dan membawa token d
 | Baru diundang, akunnya tidak dibuat company ini | 403 | 403 |
 | Member (`active`, `suspended`, atau undangan yang belum kedaluwarsa) di company lain | 403 | Boleh |
 | Pemegang role console | Hanya pemegang seluruh permission platform; token service 403 | Boleh |
+| Memegang hak yang tidak dipegang pelaku (solution mana pun, pada scope-nya) | Hanya platform admin dan pemegang seluruh permission platform. Token service dianggap memegang hak solution-nya sendiri saja | Boleh |
 | Email belum terverifikasi | Boleh | 422 |
 
-Aturan untuk link **diperiksa lagi saat dipakai**: link hangus bila pemilik akun bergabung ke company lain, dikeluarkan, atau naik menjadi pemegang role console/platform admin. Reset memegang kunci baris user, sehingga membership baru menunggu.
+Aturan untuk link **diperiksa lagi saat dipakai**: link hangus bila pemilik akun bergabung ke company lain, dikeluarkan, naik menjadi pemegang role console/platform admin, atau memegang hak yang tidak (lagi) dipegang penerbit. Penerbit disimpan di `user_tokens.issued_by_user_id`; link dari platform admin atau pemegang seluruh permission platform tidak hangus karena hak target bertambah. Aturan yang sama berlaku untuk tautan aktivasi dan perubahan identifier. Reset memegang kunci baris user, sehingga membership baru menunggu.
 
 **Email** dikirim worker dari `email_outbox` (isi terenkripsi, dihapus setelah selesai), maksimal 6 percobaan. Email kedaluwarsa tidak dikirim. Tanpa `SMTP_HOST` di luar production, email ditulis ke log worker. `MAIL_ENABLED=false` mematikan email; link dari admin tetap bisa.
 

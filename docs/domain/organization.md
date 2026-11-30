@@ -84,7 +84,7 @@ Member aktif boleh membaca data company. Untuk **menulis**, token user memerluka
 
 - Platform admin dan token service dibebaskan dari pemeriksaan ini. Untuk token service, izin bisnis user ditegakkan oleh backend solution.
 - `branch.manage` level branch cukup untuk mengubah atau menghapus branch itu; membuat branch membutuhkan level company.
-- **Anti eskalasi:** role milik solution console hanya boleh dikelola atau diberikan oleh pemegang seluruh permission platform pada scope tersebut.
+- **Anti eskalasi:** role milik solution console hanya boleh dikelola atau diberikan oleh pemegang seluruh permission platform pada scope tersebut. Role solution lain mengikuti [anti eskalasi](authorization.md#anti-eskalasi).
 - Katalog permission dan role sistem `company_admin` dipasang seeder `console-solution`.
 
 ## Catatan tambahan

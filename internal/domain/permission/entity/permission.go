@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,9 +23,12 @@ type Permission struct {
 	// Source — sync (dikelola sync katalog, read-only di platform) atau manual.
 	Source valueobject.PermissionSource
 	// GroupID — permission group (nil = tanpa grup; UI mengelompokkan by prefix code).
-	GroupID   *string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	GroupID *string
+	// AllowedScopes — level (scope_type) tempat permission boleh dipasang di role, terurut.
+	// Kosong = semua level.
+	AllowedScopes []string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Definition adalah satu permission dalam katalog yang dikirim solution.
@@ -36,6 +40,8 @@ type Definition struct {
 	// setelah group tersinkron.
 	GroupCode string
 	GroupID   *string
+	// AllowedScopes — lihat Permission.AllowedScopes.
+	AllowedScopes []string
 }
 
 func NewDefinition(code, name string, description *string) (Definition, error) {
@@ -64,13 +70,26 @@ func (d Definition) WithGroup(groupCode *string) (Definition, error) {
 	return d, nil
 }
 
+// WithAllowedScopes mengisi level yang diizinkan (tanpa duplikat, terurut). Keberadaan scope type
+// dicek lewat service.ValidateSyncAllowedScopes / ValidateManualAllowedScopes.
+func (d Definition) WithAllowedScopes(scopes []string) Definition {
+	d.AllowedScopes = make([]string, 0, len(scopes))
+	for _, s := range scopes {
+		d.AllowedScopes = append(d.AllowedScopes, strings.TrimSpace(s))
+	}
+	slices.Sort(d.AllowedScopes)
+	d.AllowedScopes = slices.Compact(d.AllowedScopes)
+	return d
+}
+
 // NewPermission membuat permission hasil sync katalog.
 func NewPermission(solutionID string, d Definition, now time.Time) *Permission {
 	now = now.UTC()
 	return &Permission{
 		ID: uuid.NewString(), SolutionID: solutionID, Code: d.Code, Name: d.Name, Description: d.Description,
 		Status: valueobject.StatusActive, Source: valueobject.SourceSync, GroupID: d.GroupID,
-		CreatedAt: now, UpdatedAt: now,
+		AllowedScopes: d.AllowedScopes,
+		CreatedAt:     now, UpdatedAt: now,
 	}
 }
 
@@ -94,10 +113,11 @@ func (p *Permission) EnsureManual() error {
 // Edit mengubah atribut permission manual (code & status tidak berubah). Mengembalikan
 // apakah ada perubahan.
 func (p *Permission) Edit(d Definition, now time.Time) bool {
-	if p.Name == d.Name && equalOptional(p.Description, d.Description) && equalOptional(p.GroupID, d.GroupID) {
+	if p.Name == d.Name && equalOptional(p.Description, d.Description) && equalOptional(p.GroupID, d.GroupID) &&
+		slices.Equal(p.AllowedScopes, d.AllowedScopes) {
 		return false
 	}
-	p.Name, p.Description, p.GroupID = d.Name, d.Description, d.GroupID
+	p.Name, p.Description, p.GroupID, p.AllowedScopes = d.Name, d.Description, d.GroupID, d.AllowedScopes
 	p.UpdatedAt = now.UTC()
 	return true
 }
@@ -112,6 +132,11 @@ func (p *Permission) SetStatus(s valueobject.PermissionStatus, now time.Time) bo
 	return true
 }
 
+// AllowsScope — permission boleh dipasang di role pada scopeType.
+func (p *Permission) AllowsScope(scopeType string) bool {
+	return len(p.AllowedScopes) == 0 || slices.Contains(p.AllowedScopes, scopeType)
+}
+
 func (p *Permission) IsActive() bool { return p.Status == valueobject.StatusActive }
 
 // Apply menyesuaikan permission dengan definisi katalog. Mengembalikan apakah ada
@@ -121,8 +146,9 @@ func (p *Permission) Apply(d Definition, now time.Time) (changed, reactivated bo
 		p.Status = valueobject.StatusActive
 		changed, reactivated = true, true
 	}
-	if p.Name != d.Name || !equalOptional(p.Description, d.Description) || !equalOptional(p.GroupID, d.GroupID) {
-		p.Name, p.Description, p.GroupID = d.Name, d.Description, d.GroupID
+	if p.Name != d.Name || !equalOptional(p.Description, d.Description) || !equalOptional(p.GroupID, d.GroupID) ||
+		!slices.Equal(p.AllowedScopes, d.AllowedScopes) {
+		p.Name, p.Description, p.GroupID, p.AllowedScopes = d.Name, d.Description, d.GroupID, d.AllowedScopes
 		changed = true
 	}
 	if changed {

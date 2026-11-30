@@ -10732,10 +10732,19 @@
         "dto.CreatePermissionRequest": {
             "type": "object",
             "required": [
+                "allowed_scopes",
                 "code",
                 "name"
             ],
             "properties": {
+                "allowed_scopes": {
+                    "description": "AllowedScopes — level tempat permission boleh dipasang di role: company, branch, atau scope\ntype custom solution (opsional; kosong = semua level).",
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "code": {
                     "type": "string",
                     "maxLength": 150
@@ -11470,10 +11479,19 @@
         "dto.PermissionDefinition": {
             "type": "object",
             "required": [
+                "allowed_scopes",
                 "code",
                 "name"
             ],
             "properties": {
+                "allowed_scopes": {
+                    "description": "AllowedScopes — level tempat permission boleh dipasang di role: company, branch, atau scope\ntype custom solution (opsional; kosong = semua level).",
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "code": {
                     "type": "string",
                     "maxLength": 150
@@ -11607,6 +11625,13 @@
         "dto.PermissionResponse": {
             "type": "object",
             "properties": {
+                "allowed_scopes": {
+                    "description": "AllowedScopes — level tempat permission boleh dipasang di role; kosong = semua level.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "code": {
                     "type": "string"
                 },
@@ -12793,7 +12818,18 @@
         },
         "dto.UpdatePermissionRequest": {
             "type": "object",
+            "required": [
+                "allowed_scopes"
+            ],
             "properties": {
+                "allowed_scopes": {
+                    "description": "AllowedScopes — level yang diizinkan; [] = semua level.",
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "description": {
                     "type": "string",
                     "maxLength": 1000

@@ -18,10 +18,12 @@ const (
 	CodeCheckSolutionUnavailable  domainerr.Code = "DOMAIN_AUTHZ_CHECK_SOLUTION_UNAVAILABLE"
 	// CodeSolutionRequired — token user wajib memilih solution_id (token service memakai solution client).
 	CodeSolutionRequired domainerr.Code = "DOMAIN_AUTHZ_SOLUTION_REQUIRED"
+	// CodeLastCompanyAdmin — company_admin aktif terakhir tidak boleh dicabut / dikeluarkan.
+	CodeLastCompanyAdmin domainerr.Code = "DOMAIN_AUTHZ_LAST_COMPANY_ADMIN"
+	// CodeGrantNotHeld — pemberi tidak memegang permission yang akan diberikan pada scope itu.
+	CodeGrantNotHeld domainerr.Code = "DOMAIN_AUTHZ_GRANT_NOT_HELD"
 	// CodeAdminPermissionDenied — token user tidak punya permission platform untuk
 	// operasi administrasi company (mis. branch.manage).
-	// CodeLastCompanyAdmin — company_admin aktif terakhir tidak boleh dicabut / dikeluarkan.
-	CodeLastCompanyAdmin       domainerr.Code = "DOMAIN_AUTHZ_LAST_COMPANY_ADMIN"
 	CodeAdminPermissionDenied  domainerr.Code = "DOMAIN_AUTHZ_ADMIN_PERMISSION_DENIED"
 	CodeAuthzPersistenceFailed domainerr.Code = "DOMAIN_AUTHZ_PERSISTENCE_FAILED"
 	CodeAuthzQueryFailed       domainerr.Code = "DOMAIN_AUTHZ_QUERY_FAILED"
