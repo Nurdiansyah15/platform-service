@@ -45,6 +45,9 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/auth/refresh` | ✓ | Publik (refresh token) | Rotasi refresh token |
 | POST | `/auth/token-exchange` |  | Publik (authorization code) | Tukar kode SSO |
 | POST | `/auth/logout` | ✓ | User | Ikut mencabut sesi turunan |
+| POST | `/auth/logout-all` |  | User | Mencabut semua sesi, termasuk sesi ini |
+| GET | `/auth/sessions` |  | User | Sesi aktif milik sendiri |
+| DELETE | `/auth/sessions/{sessionId}` |  | User | Milik sendiri; ikut mencabut turunan SSO |
 | GET | `/auth/me` | ✓ | User | User dan sesi |
 | GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih |
 | POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru |

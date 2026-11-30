@@ -14,7 +14,7 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 
 | Grup | Ditulis saat ini | Terdaftar, belum ditulis |
 |---|---|---|
-| User | `user.updated`, `user.status_changed` | — |
+| User | `user.updated`, `user.status_changed`, `user.sessions_revoked` | — |
 | Company | `company.created`, `.updated` | `company.deleted` |
 | Member | `company_member.added`, `.updated`, `.removed` | — |
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
@@ -65,6 +65,7 @@ Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](.
 | Event | Field penting di `data` |
 |---|---|
 | `user.*` | `user_id`, `email`, `name`, `status`, `is_platform_admin`, `updated_at` |
+| `user.sessions_revoked` | `user_id`, `session_ids`, `reason`, `revoked_at` |
 | `company.*` | `id`, `slug`, `name`, `status`, `timezone`, `updated_at` |
 | `company_member.*` | `company_id`, `user_id`, `status`, `joined_at` |
 | `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `timezone`, `updated_at` |

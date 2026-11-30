@@ -10,7 +10,7 @@ Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau
 |---|---|
 | Fase 0–16 | ✅ Selesai |
 | Fase 17 (licensing) | Belum |
-| L1 — Identity & Session | 3 selesai, 2 belum |
+| L1 — Identity & Session | ✅ Selesai |
 | L2 — Company & Organization | 8 selesai, 1 belum |
 | L3 — Catalog | 1 selesai, 3 belum |
 | L4 — Subscription | 0 selesai, 3 belum |
@@ -416,10 +416,11 @@ Rincian:
 Pola sama: usecase + handler + handler test wajib.
 
 ### L1 — Identity & Session
-- [ ] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}`, `POST /auth/logout-all`
+- [x] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}`, `POST /auth/logout-all`
 - [x] `GET /users/me`, `PATCH /users/me` (ganti password wajib `current_password`)
 - [x] `GET /users`, `GET /users/{userId}` (+ keanggotaan company), `PATCH /users/{userId}`, `PATCH /users/{userId}/status`
-- [ ] Deteksi pemakaian ulang refresh token
+- [x] Deteksi pemakaian ulang refresh token
+- [x] Trusted proxy, rate limit, lockout, dan pencabutan sesi saat password berubah (2026-11-30, [plan B1](plan/auth-authz.md#b1--keamanan-login--sesi))
 - [x] SSO console → solution (authorization code + PKCE): `POST /auth/authorize` (hanya sesi console), `POST /auth/token-exchange` (sesi baru ber-`parent_session_id`; logout console mencabut sesi turunan), `GET /auth/apps` (launcher / menu apps); solution: `launch_url`, `icon_url`, `redirect_uris`
 
 ### L2 — Company & Organization

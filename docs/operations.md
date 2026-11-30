@@ -51,6 +51,10 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME` | `25`, `5`, `5m` | Pool |
 | `ACCESS_TOKEN_TTL` | `15m` | |
 | `REFRESH_TOKEN_TTL` | `720h` | |
+| `TRUSTED_PROXIES` | kosong | IP/CIDR reverse proxy, dipisah koma. **Wajib** bila API di belakang proxy |
+| `LOCKOUT_MAX_ATTEMPTS`, `LOCKOUT_DURATION` | `5`, `15m` | [Lockout](domain/authentication.md#perlindungan-login) |
+| `RATE_LIMIT_WINDOW` | `1m` | |
+| `RATE_LIMIT_LOGIN_PER_IDENTIFIER`, `RATE_LIMIT_LOGIN_PER_IP`, `RATE_LIMIT_TOKEN_PER_IP` | `10`, `60`, `600` | Per jendela; `0` = tidak dibatasi |
 | `KEYSTORE_DIR` | `data/keys` | Private key JWT |
 | `WEBHOOK_SECRET_KEY` | kosong | AES-256 base64 (32 byte); **wajib** di production |
 | `WEBHOOK_POLL_INTERVAL`, `WEBHOOK_TIMEOUT`, `WEBHOOK_BATCH_SIZE` | `2s`, `10s`, `50` | Worker |
@@ -83,6 +87,7 @@ Sebelum production:
 
 - [ ] `APP_ENV=production`
 - [ ] `ISSUER_URL` berupa URL HTTPS publik
+- [ ] `TRUSTED_PROXIES` diisi bila API di belakang reverse proxy atau load balancer, dan hanya memuat alamat proxy itu
 - [ ] `WEBHOOK_SECRET_KEY` diisi dan disimpan aman; menggantinya membuat secret webhook lama tidak dapat didekripsi
 - [ ] `KEYSTORE_DIR` di volume persisten yang tercadangkan dan dipakai bersama semua replika API
 - [ ] `CORS_ALLOW_ORIGINS` tidak memakai `*`

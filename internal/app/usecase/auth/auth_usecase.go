@@ -2,14 +2,18 @@ package auth
 
 import (
 	"context"
+	"strings"
 	"time"
 
+	"platform-service/internal/app/apperror"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/session"
 	"platform-service/internal/app/usecase/user"
 	"platform-service/internal/domain/authsession/constant"
 	"platform-service/internal/domain/authsession/entity"
+	"platform-service/internal/domain/authsession/event"
 	sessionrepo "platform-service/internal/domain/authsession/repository"
 	domainerr "platform-service/internal/domain/errors"
 	orgrepo "platform-service/internal/domain/organization/repository"
@@ -32,10 +36,22 @@ type AuthDeps struct {
 	Hasher          port.PasswordHasher
 	Tokens          port.TokenIssuer
 	RefreshTokenTTL time.Duration
+	SessionQuery    port.SessionQueryReadModel
+	// Revoker mencabut sesi + turunannya dan menulis event user.sessions_revoked.
+	Revoker *session.Revoker
+	// Guard mengunci login setelah beberapa kegagalan; Limiter membatasi login per identifier.
+	Guard       port.LoginGuard
+	Limiter     port.RateLimiter
+	LoginLimit  int // 0 = tidak dibatasi
+	LoginWindow time.Duration
 	// ConsoleSolutionCode — solution console platform; hanya sesinya yang boleh
 	// menerbitkan authorization code SSO ke solution lain.
 	ConsoleSolutionCode string
 }
+
+// refreshReuseGrace — refresh token lama yang dipakai lagi dalam rentang ini dianggap refresh
+// bersamaan, bukan pencurian.
+const refreshReuseGrace = 30 * time.Second
 
 type AuthUseCase struct {
 	deps AuthDeps
@@ -62,16 +78,39 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 		return nil, err
 	}
 
-	u, err := uc.deps.Users.FindByEmail(ctx, req.Email)
-	if err != nil {
-		if !isNotFound(err) {
+	identifier := strings.ToLower(strings.TrimSpace(req.Email))
+	if uc.deps.LoginLimit > 0 {
+		allowed, retryAfter, err := uc.deps.Limiter.Allow(ctx, "login:"+identifier, uc.deps.LoginLimit, uc.deps.LoginWindow)
+		if err != nil {
 			return nil, mapAuthDomainError(err)
 		}
-		uc.deps.Hasher.Verify(uc.dummyHash, req.Password)
+		if !allowed {
+			return nil, apperror.TooManyRequests(retryAfter)
+		}
+	}
+
+	u, err := uc.deps.Users.FindByEmail(ctx, req.Email)
+	if err != nil && !isNotFound(err) {
+		return nil, mapAuthDomainError(err)
+	}
+	// Akun ada / tidak ada, terkunci / tidak: langkah dan waktu responsnya sama.
+	guardKey, hash := port.IdentifierGuardKey(identifier), uc.dummyHash
+	if err == nil {
+		guardKey = port.UserGuardKey(u.ID)
+		if u.HasPassword() {
+			hash = *u.PasswordHash
+		}
+	}
+	known := err == nil && u.HasPassword()
+	unlocked, err := uc.deps.Guard.Reserve(ctx, guardKey)
+	if err != nil {
+		return nil, mapAuthDomainError(err)
+	}
+	if matched := uc.deps.Hasher.Verify(hash, req.Password); !matched || !known || !unlocked {
 		return nil, mapAuthDomainError(domainerr.New(constant.CodeInvalidCredentials))
 	}
-	if !u.HasPassword() || !uc.deps.Hasher.Verify(*u.PasswordHash, req.Password) {
-		return nil, mapAuthDomainError(domainerr.New(constant.CodeInvalidCredentials))
+	if err := uc.deps.Guard.Clear(ctx, guardKey); err != nil {
+		return nil, mapAuthDomainError(err)
 	}
 	// Status dicek setelah password benar agar tidak membocorkan status akun.
 	if !u.IsActive() {
@@ -84,9 +123,24 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
-	return uc.startSession(ctx, sessionStart{
-		UserID: u.ID, Solution: sol, CompanyID: companyID, Client: client,
+	var resp *dto.AuthTokenResponse
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		// Password yang diganti setelah diperiksa di atas membatalkan login ini; baris user
+		// dikunci agar pencabutan sesi oleh penggantian password tidak melewatkan sesi ini.
+		current, err := uc.deps.Users.FindByIDForShare(ctx, u.ID)
+		if err != nil {
+			return err
+		}
+		if !current.HasPassword() || *current.PasswordHash != hash {
+			return domainerr.New(constant.CodeInvalidCredentials)
+		}
+		resp, err = uc.startSession(ctx, sessionStart{UserID: u.ID, Solution: sol, CompanyID: companyID, Client: client})
+		return err
 	})
+	if err != nil {
+		return nil, asAppError(err)
+	}
+	return resp, nil
 }
 
 // sessionStart — parameter pembuatan sesi baru (login password atau tukar kode SSO).
@@ -160,9 +214,13 @@ func (uc *AuthUseCase) Refresh(ctx context.Context, req dto.RefreshTokenRequest)
 func (uc *AuthUseCase) refreshOnce(ctx context.Context, req dto.RefreshTokenRequest) (*dto.AuthTokenResponse, error) {
 	invalid := domainerr.New(constant.CodeRefreshTokenInvalid)
 
-	session, err := uc.deps.Sessions.FindByRefreshTokenHash(ctx, hashRefreshToken(req.RefreshToken))
+	tokenHash := hashRefreshToken(req.RefreshToken)
+	session, err := uc.deps.Sessions.FindByRefreshTokenHash(ctx, tokenHash)
 	if err != nil {
 		if isNotFound(err) {
+			if err := uc.detectReuse(ctx, tokenHash); err != nil {
+				return nil, err
+			}
 			return nil, invalid
 		}
 		return nil, err
@@ -209,17 +267,8 @@ func (uc *AuthUseCase) refreshOnce(ctx context.Context, req dto.RefreshTokenRequ
 //
 // Required — auth: user | scope: -
 func (uc *AuthUseCase) Logout(ctx context.Context, actor *principal.Principal) error {
-	session, err := uc.deps.Sessions.FindByID(ctx, actor.SessionID)
-	if err != nil {
-		return mapAuthDomainError(err)
-	}
-	now := uc.now()
-	session.Revoke(now)
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Sessions.SaveRevocation(ctx, session); err != nil {
-			return err
-		}
-		return uc.deps.Sessions.RevokeChildren(ctx, session.ID, now)
+	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		return uc.deps.Revoker.Session(ctx, actor.UserID, actor.SessionID, event.ReasonLogout, uc.now())
 	})
 	if err != nil {
 		return mapAuthDomainError(err)

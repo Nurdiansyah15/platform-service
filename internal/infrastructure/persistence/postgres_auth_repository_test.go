@@ -97,8 +97,8 @@ func TestPostgresAuthSessionRepository(t *testing.T) {
 		testhelper.AssertDomainError(t, repo.SaveRotation(ctx, moved, prevMoved, &staleCompany), sessionconstant.CodeSessionRotationConflict)
 
 		// Revoke.
-		got.Revoke(now)
-		require.NoError(t, repo.SaveRevocation(ctx, got))
+		_, err = repo.RevokeTree(ctx, got.ID, now)
+		require.NoError(t, err)
 		revoked, err := repo.FindByID(ctx, s.ID)
 		require.NoError(t, err)
 		testhelper.AssertDomainError(t, revoked.EnsureUsable(now), sessionconstant.CodeSessionRevoked)

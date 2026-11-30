@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -24,11 +25,12 @@ func (m DeploymentMode) Valid() bool {
 }
 
 type Config struct {
-	App      AppConfig
-	Database DatabaseConfig
-	Auth     AuthConfig
-	CORS     CORSConfig
-	Webhook  WebhookConfig
+	App       AppConfig
+	Database  DatabaseConfig
+	Auth      AuthConfig
+	CORS      CORSConfig
+	Webhook   WebhookConfig
+	RateLimit RateLimitConfig
 }
 
 // WebhookConfig mengatur enkripsi secret & worker pengiriman webhook.
@@ -57,6 +59,9 @@ type AppConfig struct {
 	// AllowPrivateHTTPAppURLs — izinkan launch_url / redirect_uris solution memakai http ke IP
 	// privat (mis. 192.168.x.x) untuk pengembangan via LAN. Production wajib false (https).
 	AllowPrivateHTTPAppURLs bool
+	// TrustedProxies — IP / CIDR reverse proxy yang header X-Forwarded-For-nya dipercaya.
+	// Kosong = tidak ada: IP klien diambil dari koneksi langsung.
+	TrustedProxies []string
 }
 
 type DatabaseConfig struct {
@@ -90,6 +95,21 @@ type AuthConfig struct {
 	KeyStoreDir string
 	// ConsoleSolutionCode — code solution console platform (identity provider SSO).
 	ConsoleSolutionCode string
+	// LockoutMaxAttempts & LockoutDuration — kunci pemeriksaan password per akun.
+	LockoutMaxAttempts int
+	LockoutDuration    time.Duration
+}
+
+// RateLimitConfig — batas per jendela; 0 = tidak dibatasi.
+type RateLimitConfig struct {
+	Window time.Duration
+	// LoginPerIdentifier — percobaan login per email / identifier.
+	LoginPerIdentifier int
+	// LoginPerIP — login. Cukup longgar untuk satu kantor di balik NAT atau backend solution
+	// yang meneruskan login.
+	LoginPerIP int
+	// TokenPerIP — refresh, token-exchange, dan /oauth/token.
+	TokenPerIP int
 }
 
 type CORSConfig struct {
@@ -108,6 +128,7 @@ func Load() (*Config, error) {
 			LocalesDir:              getEnv("LOCALES_DIR", "locales"),
 			DeploymentMode:          DeploymentMode(getEnv("DEPLOYMENT_MODE", string(DeploymentCloud))),
 			IssuerURL:               getEnv("ISSUER_URL", "http://localhost:8080"),
+			TrustedProxies:          splitCSV(getEnv("TRUSTED_PROXIES", "")),
 			AllowPrivateHTTPAppURLs: getEnv("ALLOW_PRIVATE_HTTP_APP_URLS", "false") == "true",
 		},
 		Database: DatabaseConfig{
@@ -152,6 +173,25 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	if cfg.Auth.LockoutMaxAttempts, err = parseInt("LOCKOUT_MAX_ATTEMPTS", 5); err != nil {
+		return nil, err
+	}
+	if cfg.Auth.LockoutDuration, err = parseDuration("LOCKOUT_DURATION", "15m"); err != nil {
+		return nil, err
+	}
+	if cfg.RateLimit.Window, err = parseDuration("RATE_LIMIT_WINDOW", "1m"); err != nil {
+		return nil, err
+	}
+	if cfg.RateLimit.LoginPerIdentifier, err = parseInt("RATE_LIMIT_LOGIN_PER_IDENTIFIER", 10); err != nil {
+		return nil, err
+	}
+	if cfg.RateLimit.LoginPerIP, err = parseInt("RATE_LIMIT_LOGIN_PER_IP", 60); err != nil {
+		return nil, err
+	}
+	if cfg.RateLimit.TokenPerIP, err = parseInt("RATE_LIMIT_TOKEN_PER_IP", 600); err != nil {
+		return nil, err
+	}
+
 	if cfg.Webhook.PollInterval, err = parseDuration("WEBHOOK_POLL_INTERVAL", "2s"); err != nil {
 		return nil, err
 	}
@@ -175,6 +215,20 @@ func (c *Config) Validate() error {
 	}
 	if c.App.IssuerURL == "" {
 		return fmt.Errorf("config: ISSUER_URL wajib diisi")
+	}
+	for _, p := range c.App.TrustedProxies {
+		if _, err := netip.ParsePrefix(p); err == nil {
+			continue
+		}
+		if _, err := netip.ParseAddr(p); err != nil {
+			return fmt.Errorf("config: TRUSTED_PROXIES tidak valid: %q", p)
+		}
+	}
+	if c.Auth.LockoutMaxAttempts < 1 || c.Auth.LockoutDuration <= 0 {
+		return fmt.Errorf("config: LOCKOUT_MAX_ATTEMPTS dan LOCKOUT_DURATION harus lebih dari 0")
+	}
+	if c.RateLimit.Window < time.Second {
+		return fmt.Errorf("config: RATE_LIMIT_WINDOW minimal 1s")
 	}
 	if c.App.Env == "production" && (c.Webhook.SecretKey == "" || c.Webhook.SecretKey == devWebhookSecretKey) {
 		return fmt.Errorf("config: WEBHOOK_SECRET_KEY wajib diisi di production")

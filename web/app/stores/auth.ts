@@ -71,8 +71,9 @@ export const useAuthStore = defineStore('auth', () => {
         await Promise.all([loadMe(), loadCompanies()]).catch(() => {})
       }
       return true
-    } catch {
-      clear()
+    } catch (err) {
+      // Hanya 401 yang berarti sesi berakhir; 429 / gangguan server bersifat sementara.
+      if ((err as { status?: number }).status === 401) clear()
       return false
     }
   }

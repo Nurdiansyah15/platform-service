@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -65,6 +66,11 @@ func Handle(c *gin.Context, err error) {
 		respond.Error(c, http.StatusUnprocessableEntity, string(appErr.CodeUnprocessable), ParseValidationErrors(locale, validationErrors))
 		c.Abort()
 		return
+	}
+
+	var limited *appErr.AppError
+	if errors.As(err, &limited) && limited.Code == appErr.CodeTooManyRequests {
+		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(limited.RetryAfter.Seconds()))))
 	}
 
 	httpErr := mapError(err)
@@ -130,6 +136,7 @@ var statusByCode = map[appErr.Code]int{
 	appErr.CodeNotFound:            http.StatusNotFound,
 	appErr.CodeRouteNotFound:       http.StatusNotFound,
 	appErr.CodeConflict:            http.StatusConflict,
+	appErr.CodeTooManyRequests:     http.StatusTooManyRequests,
 	appErr.CodeServiceUnavailable:  http.StatusServiceUnavailable,
 	appErr.CodeUpstreamUnavailable: http.StatusBadGateway,
 }

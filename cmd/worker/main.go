@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"platform-service/internal/app/port"
 	"platform-service/internal/bootstrap"
 	"platform-service/internal/config"
 	"platform-service/internal/infrastructure/database"
@@ -43,6 +44,9 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Terpisah dari siklus webhook agar keduanya tidak saling menahan.
+	go runCleaner(ctx, bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
+
 	appLogger.Info("webhook worker berjalan",
 		slog.Duration("poll_interval", cfg.Webhook.PollInterval),
 		slog.Int("batch_size", cfg.Webhook.BatchSize))
@@ -65,6 +69,26 @@ func main() {
 		select {
 		case <-ctx.Done():
 			appLogger.Info("menghentikan worker...")
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// cleanInterval — jeda pembersihan penghitung rate limit, lockout, dan riwayat refresh token.
+const cleanInterval = 10 * time.Minute
+
+func runCleaner(ctx context.Context, cleaner port.AuthDataCleaner, log *slog.Logger) {
+	ticker := time.NewTicker(cleanInterval)
+	defer ticker.Stop()
+	for {
+		if n, err := cleaner.Clean(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			log.Error("pembersihan data auth gagal", slog.Any("error", err))
+		} else if n > 0 {
+			log.Info("pembersihan data auth", slog.Int64("rows", n))
+		}
+		select {
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}

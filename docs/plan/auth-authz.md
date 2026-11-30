@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1 dan A2 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, dan B1 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -160,19 +160,21 @@ Keduanya memakai pemeriksaan dan event yang sama dengan `AssignRole`/`RevokeAssi
 
 ### B1 — Keamanan login & sesi
 
-- [ ] **Trusted proxy.** `TRUSTED_PROXIES` → `SetTrustedProxies`, default tidak mempercayai siapa pun. Dikerjakan sebelum rate limit.
-- [ ] **Rate limit.** Port `RateLimiter`, implementasi PostgreSQL dengan upsert atomik (fixed window), ditulis di luar transaksi bisnis. Berlaku di login, refresh, token-exchange, `/oauth/token`, dan endpoint B2/C3. Respons 429 + `Retry-After`. Default 10 per menit; kunci per IP **dan** per identifier/client (disimpan sebagai hash). Solution yang meneruskan login lewat backend berbagi satu IP, sehingga batas IP-nya dapat diatur terpisah lewat config.
-- [ ] **Lockout.** 5 kegagalan → terkunci 15 menit. Penghitung naik atomik dan tersimpan walau login gagal. Selama terkunci, respons **sama** dengan kredensial salah, password benar pun ditolak, dan percobaan baru tidak memperpanjang kunci. Login berhasil atau reset password menghapusnya. Berlaku juga pada pemeriksaan `current_password`.
-- [ ] **Reuse refresh token.** Hash token lama disimpan di `auth_refresh_token_history`. Dipakai lagi lebih dari 30 detik setelah rotasi → sesi dan turunannya dicabut, lalu 401 seperti biasa. Dalam 30 detik → 401 tanpa pencabutan (dua tab refresh bersamaan). Switch company ikut mencatat.
-- [ ] **Cabut sesi saat password berubah.** Ganti sendiri: semua sesi lain dicabut, kecuali sesi ini dan induknya. Reset (token atau admin): semua sesi.
-- [ ] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}` (milik sendiri; lainnya 404), `POST /auth/logout-all`. Pencabutan selalu mencakup sesi turunan.
-- [ ] Event `user.sessions_revoked` (`user_id`, `session_ids`, `reason`) agar solution dapat mengakhiri sesi lokal dan token perangkatnya. Daftarkan di `webhook/constant.EventTypes`. Mengikuti routing event user, jadi hanya sampai ke solution yang dilanggan.
-- [ ] Worker membersihkan counter kedaluwarsa dan riwayat token dari sesi yang sudah berakhir.
+Selesai 2026-11-30. Berbeda dari rencana: lockout di tabel `login_guards` (bukan kolom `users`) dan dicatat sebelum password diperiksa; batas per IP lebih longgar dari 10/menit karena IP sering dipakai bersama; `/oauth/token` dibatasi per IP saja, karena batas per client memungkinkan orang lain memblokir client.
+
+- [x] **Trusted proxy.** `TRUSTED_PROXIES` → `SetTrustedProxies`, default tidak mempercayai siapa pun. Dikerjakan sebelum rate limit.
+- [x] **Rate limit.** Port `RateLimiter`, implementasi PostgreSQL dengan upsert atomik (fixed window), ditulis di luar transaksi bisnis. Berlaku di login, refresh, token-exchange, `/oauth/token`, dan endpoint B2/C3. Respons 429 + `Retry-After`. Default 10 per menit; kunci per IP **dan** per identifier/client (disimpan sebagai hash). Solution yang meneruskan login lewat backend berbagi satu IP, sehingga batas IP-nya dapat diatur terpisah lewat config.
+- [x] **Lockout.** 5 kegagalan → terkunci 15 menit. Penghitung naik atomik dan tersimpan walau login gagal. Selama terkunci, respons **sama** dengan kredensial salah, password benar pun ditolak, dan percobaan baru tidak memperpanjang kunci. Login berhasil atau reset password menghapusnya. Berlaku juga pada pemeriksaan `current_password`.
+- [x] **Reuse refresh token.** Hash token lama disimpan di `auth_refresh_token_history`. Dipakai lagi lebih dari 30 detik setelah rotasi → sesi dan turunannya dicabut, lalu 401 seperti biasa. Dalam 30 detik → 401 tanpa pencabutan (dua tab refresh bersamaan). Switch company ikut mencatat.
+- [x] **Cabut sesi saat password berubah.** Ganti sendiri: semua sesi lain dicabut, kecuali sesi ini dan induknya. Reset (token atau admin): semua sesi.
+- [x] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}` (milik sendiri; lainnya 404), `POST /auth/logout-all`. Pencabutan selalu mencakup sesi turunan.
+- [x] Event `user.sessions_revoked` (`user_id`, `session_ids`, `reason`) agar solution dapat mengakhiri sesi lokal dan token perangkatnya. Daftarkan di `webhook/constant.EventTypes`. Mengikuti routing event user, jadi hanya sampai ke solution yang dilanggan.
+- [x] Worker membersihkan counter kedaluwarsa dan riwayat token dari sesi yang sudah berakhir.
 
 | Migrasi | Isi |
 |---|---|
 | `create_rate_limit_counters` | `key_hash`, `window_start`, `count`, `expires_at` |
-| `add_user_lockout` | `users.failed_login_count`, `users.locked_until` |
+| `create_login_guards` | `key_hash`, `failed_count`, `locked_until`, `updated_at` |
 | `create_auth_refresh_token_history` | `token_hash` PK, `session_id`, `rotated_at` |
 
 ### B2 — Email & reset password

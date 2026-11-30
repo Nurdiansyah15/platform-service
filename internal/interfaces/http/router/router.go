@@ -39,7 +39,9 @@ type Deps struct {
 	Logger        *slog.Logger
 	Authenticator port.TokenAuthenticator
 	// Origins — origin solution yang diizinkan CORS di luar CORS_ALLOW_ORIGINS (boleh nil).
-	Origins  port.OriginAllowlist
+	Origins port.OriginAllowlist
+	// Limiter — rate limit per IP di endpoint auth publik.
+	Limiter  port.RateLimiter
 	Handlers Handlers
 }
 
@@ -51,12 +53,23 @@ type Routes struct {
 	Authenticated *gin.RouterGroup
 	// Deployment menyediakan guard LicenseManaged / OnPremOnly / CloudOnly.
 	Deployment *middleware.DeploymentGuard
+	// LoginLimit & TokenLimit — rate limit per IP (login; refresh & tukar kode). OAuthLimit sama
+	// dengan TokenLimit, tetapi respons 429-nya berformat OAuth.
+	LoginLimit, TokenLimit, OAuthLimit gin.HandlerFunc
 }
 
 // Setup membangun engine Gin lengkap. Dipakai cmd/app dan testhelper — jangan
 // mendaftarkan route di tempat lain.
 func Setup(d Deps) *gin.Engine {
 	r := gin.New()
+	// Tanpa TRUSTED_PROXIES, X-Forwarded-For diabaikan agar IP klien tidak bisa dipalsukan.
+	// Nilainya sudah divalidasi config.Validate.
+	if err := r.SetTrustedProxies(d.Config.App.TrustedProxies); err != nil {
+		panic("router: TRUSTED_PROXIES tidak valid: " + err.Error())
+	}
+	if len(d.Config.App.TrustedProxies) == 0 && d.Config.App.Env == "production" {
+		d.Logger.Warn("TRUSTED_PROXIES kosong: di belakang reverse proxy, semua klien berbagi satu IP dan rate limit")
+	}
 	r.Use(
 		middleware.RequestID(),
 		middleware.CORS(d.Config.CORS.AllowOrigins, d.Origins),
@@ -69,7 +82,11 @@ func Setup(d Deps) *gin.Engine {
 	RegisterSystemRoutes(r, d.Handlers.System)
 
 	v1 := r.Group("/api/v1")
+	limits := d.Config.RateLimit
 	routes := Routes{
+		LoginLimit:    middleware.IPRateLimit(d.Limiter, "login", limits.LoginPerIP, limits.Window, nil),
+		TokenLimit:    middleware.IPRateLimit(d.Limiter, "token", limits.TokenPerIP, limits.Window, nil),
+		OAuthLimit:    middleware.IPRateLimit(d.Limiter, "oauth", limits.TokenPerIP, limits.Window, api.WriteOAuthRateLimited),
 		V1:            v1,
 		Authenticated: v1.Group("", middleware.Authenticate(d.Authenticator)),
 		Deployment:    middleware.NewDeploymentGuard(d.Config.App.DeploymentMode),

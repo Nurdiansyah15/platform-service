@@ -50,6 +50,8 @@ type serverOptions struct {
 	authenticator  port.TokenAuthenticator
 	corsOrigins    []string
 	privateHTTP    bool
+	rateLimit      *config.RateLimitConfig
+	trustedProxies []string
 }
 
 type Option func(*serverOptions)
@@ -69,6 +71,16 @@ func WithAuthenticator(a port.TokenAuthenticator) Option {
 // solution yang diizinkan otomatis.
 func WithCORSOrigins(origins ...string) Option {
 	return func(o *serverOptions) { o.corsOrigins = origins }
+}
+
+// WithRateLimit mengaktifkan rate limit dengan batas tertentu.
+func WithRateLimit(rl config.RateLimitConfig) Option {
+	return func(o *serverOptions) { o.rateLimit = &rl }
+}
+
+// WithTrustedProxies mengisi TRUSTED_PROXIES.
+func WithTrustedProxies(p ...string) Option {
+	return func(o *serverOptions) { o.trustedProxies = p }
 }
 
 // WithAllowPrivateHTTPAppURLs mengizinkan URL aplikasi solution http ke IP privat (LAN).
@@ -119,6 +131,10 @@ func newTestServer(db *sql.DB, fake *FakeAuthenticator, ks *keystore.MemoryKeySt
 		cfg.CORS.AllowOrigins = o.corsOrigins
 	}
 	cfg.App.AllowPrivateHTTPAppURLs = o.privateHTTP
+	if o.rateLimit != nil {
+		cfg.RateLimit = *o.rateLimit
+	}
+	cfg.App.TrustedProxies = o.trustedProxies
 	app, err := bootstrap.New(context.Background(), bootstrap.Options{
 		Config:             cfg,
 		DB:                 db,
@@ -152,8 +168,12 @@ func TestConfig(mode config.DeploymentMode) *config.Config {
 			AccessTokenTTL:      15 * time.Minute,
 			RefreshTokenTTL:     720 * time.Hour,
 			ConsoleSolutionCode: TestConsoleSolutionCode,
+			LockoutMaxAttempts:  5,
+			LockoutDuration:     15 * time.Minute,
 		},
-		CORS: config.CORSConfig{AllowOrigins: []string{"*"}},
+		// Rate limit mati secara default; aktifkan lewat WithRateLimit.
+		RateLimit: config.RateLimitConfig{Window: time.Minute},
+		CORS:      config.CORSConfig{AllowOrigins: []string{"*"}},
 		Webhook: config.WebhookConfig{
 			SecretKey:        TestWebhookSecretKey,
 			AllowInsecureURL: true,
@@ -187,6 +207,23 @@ func LocalesDir() string {
 		log.Fatal("testhelper: tidak bisa menentukan lokasi file")
 	}
 	return filepath.Join(filepath.Dir(thisFile), "..", "..", "locales")
+}
+
+// POSTFrom mengirim POST JSON dengan alamat koneksi tertentu (RemoteAddr).
+func (s *TestServer) POSTFrom(remoteAddr, path string, body any, headers ...map[string]string) *httptest.ResponseRecorder {
+	b, err := json.Marshal(body)
+	if err != nil {
+		panic("testhelper: marshal request body: " + err.Error())
+	}
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b))
+	req.RemoteAddr = remoteAddr
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range mergeHeaders(headers) {
+		req.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	s.Engine.ServeHTTP(w, req)
+	return w
 }
 
 func (s *TestServer) do(method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {

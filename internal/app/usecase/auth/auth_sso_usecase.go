@@ -135,7 +135,8 @@ func (uc *AuthUseCase) ExchangeCode(ctx context.Context, req dto.TokenExchangeRe
 
 		// Kondisi bisa berubah sejak authorize: sesi console di-logout, user / solution
 		// dinonaktifkan, atau user keluar dari company.
-		parent, err := uc.deps.Sessions.FindByID(ctx, ac.ParentSessionID)
+		// Dikunci agar pencabutan sesi console tidak melewatkan sesi yang dibuat di sini.
+		parent, err := uc.deps.Sessions.FindByIDForShare(ctx, ac.ParentSessionID)
 		if err != nil || parent.EnsureUsable(uc.now()) != nil {
 			return invalid
 		}

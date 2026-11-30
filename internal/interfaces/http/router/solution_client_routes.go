@@ -7,7 +7,7 @@ import (
 
 // RegisterSolutionClientRoutes — Solution Clients (spec §3.17) & OAuth token (spec §3.16).
 func RegisterSolutionClientRoutes(r Routes, h *api.SolutionClientHandler) {
-	r.V1.POST("/oauth/token", h.Token)
+	r.V1.POST("/oauth/token", r.OAuthLimit, h.Token)
 
 	admin := r.Authenticated.Group("", middleware.RequirePlatformAdmin())
 	admin.GET("/solutions/:solutionId/clients", h.List)

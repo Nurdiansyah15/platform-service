@@ -26,7 +26,7 @@ func NewAuthHandler(useCase *auth.AuthUseCase) *AuthHandler {
 //	@Produce	json
 //	@Param		body		body		dto.LoginRequest	true	"Kredensial + code solution tujuan"
 //	@Success	200			{object}	respond.SuccessBody{data=dto.AuthTokenResponse}
-//	@Failure	401,403,422	{object}	respond.ErrorBody
+//	@Failure	401,403,422,429	{object}	respond.ErrorBody
 //	@Router		/api/v1/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
@@ -53,7 +53,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 //	@Produce	json
 //	@Param		body	body		dto.RefreshTokenRequest	true	"Refresh token"
 //	@Success	200		{object}	respond.SuccessBody{data=dto.AuthTokenResponse}
-//	@Failure	401,422	{object}	respond.ErrorBody
+//	@Failure	401,422,429	{object}	respond.ErrorBody
 //	@Router		/api/v1/auth/refresh [post]
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	var req dto.RefreshTokenRequest
@@ -191,7 +191,7 @@ func (h *AuthHandler) Authorize(c *gin.Context) {
 //	@Produce		json
 //	@Param			body		body		dto.TokenExchangeRequest	true	"Code, code_verifier, redirect_uri"
 //	@Success		200			{object}	respond.SuccessBody{data=dto.AuthTokenResponse}
-//	@Failure		400,422		{object}	respond.ErrorBody
+//	@Failure		400,422,429	{object}	respond.ErrorBody
 //	@Router			/api/v1/auth/token-exchange [post]
 func (h *AuthHandler) TokenExchange(c *gin.Context) {
 	var req dto.TokenExchangeRequest
@@ -229,4 +229,74 @@ func (h *AuthHandler) Apps(c *gin.Context) {
 		return
 	}
 	respond.OK(c, "apps", items)
+}
+
+// ListSessions godoc
+//
+//	@Summary		List active sessions
+//	@Description	Sesi aktif milik user di semua solution, terbaru lebih dulu.
+//	@Tags			Auth
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			page	query		int	false	"Halaman"
+//	@Param			limit	query		int	false	"Jumlah per halaman (default 20, maks 100)"
+//	@Success		200		{object}	respond.SuccessBody{data=[]dto.ActiveSessionResponse,meta=dto.Meta}
+//	@Failure		401,403	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/sessions [get]
+func (h *AuthHandler) ListSessions(c *gin.Context) {
+	var req dto.ListSessionQuery
+	if err := c.ShouldBindQuery(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	items, meta, err := h.useCase.ListSessions(c.Request.Context(), actor, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.SuccessWithMeta(c, 200, "sessions", items, meta)
+}
+
+// RevokeSession godoc
+//
+//	@Summary		Revoke a session
+//	@Description	Mencabut satu sesi milik sendiri beserta sesi turunan SSO-nya. Sesi orang lain → 404.
+//	@Tags			Auth
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			sessionId		path		string	true	"Session ID"
+//	@Success		200				{object}	respond.SuccessBody
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/sessions/{sessionId} [delete]
+func (h *AuthHandler) RevokeSession(c *gin.Context) {
+	var param dto.SessionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	if err := h.useCase.RevokeSession(c.Request.Context(), actor, param.SessionID); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "session revoked", nil)
+}
+
+// LogoutAll godoc
+//
+//	@Summary	Logout dari semua sesi, termasuk sesi ini
+//	@Tags		Auth
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Success	200		{object}	respond.SuccessBody
+//	@Failure	401,403	{object}	respond.ErrorBody
+//	@Router		/api/v1/auth/logout-all [post]
+func (h *AuthHandler) LogoutAll(c *gin.Context) {
+	actor, _ := middleware.PrincipalFrom(c)
+	if err := h.useCase.LogoutAll(c.Request.Context(), actor); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "logged out from all sessions", nil)
 }

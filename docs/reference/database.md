@@ -163,6 +163,45 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 - index `idx_auth_sessions_active`: `(user_id, solution_id) WHERE revoked_at IS NULL`
 - index `idx_auth_sessions_parent`: `(parent_session_id) WHERE parent_session_id IS NOT NULL`
 
+### `auth_refresh_token_history`
+
+Hash refresh token yang sudah dirotasi, untuk mendeteksi pemakaian ulang.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `token_hash` | `TEXT` | PRIMARY KEY |
+| `session_id` | `UUID` | NOT NULL REFERENCES auth_sessions (id) ON DELETE CASCADE |
+| `rotated_at` | `TIMESTAMPTZ` | NOT NULL |
+
+- index `idx_auth_refresh_token_history_session_id`: `(session_id)`
+- index `idx_auth_refresh_token_history_rotated_at`: `(rotated_at)`
+
+### `login_guards`
+
+Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari identifier yang tidak terdaftar.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `key_hash` | `CHAR(64)` | PRIMARY KEY |
+| `failed_count` | `INTEGER` | NOT NULL |
+| `locked_until` | `TIMESTAMPTZ` | NULL |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL |
+
+- index `idx_login_guards_updated_at`: `(updated_at)`
+
+### `rate_limit_counters`
+
+`UNLOGGED`: isinya boleh hilang saat crash.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `key_hash` | `CHAR(64)` | PK `(key_hash, window_start)` |
+| `window_start` | `TIMESTAMPTZ` | NOT NULL |
+| `count` | `INTEGER` | NOT NULL |
+| `expires_at` | `TIMESTAMPTZ` | NOT NULL |
+
+- index `idx_rate_limit_counters_expires_at`: `(expires_at)`
+
 ### `solution_clients`
 
 | Kolom | Tipe | Constraint |

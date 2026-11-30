@@ -79,3 +79,25 @@ func TestLoad_WebhookSecretKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, cfg.Webhook.AllowInsecureURL, "production wajib https")
 }
+
+func TestLoad_AuthProtection(t *testing.T) {
+	t.Chdir(t.TempDir())
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.Empty(t, cfg.App.TrustedProxies, "default tidak mempercayai proxy mana pun")
+	assert.Equal(t, 5, cfg.Auth.LockoutMaxAttempts)
+	assert.Equal(t, 10, cfg.RateLimit.LoginPerIdentifier)
+
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.1, 172.16.0.0/12")
+	cfg, err = config.Load()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"10.0.0.1", "172.16.0.0/12"}, cfg.App.TrustedProxies)
+
+	for key, bad := range map[string]string{"TRUSTED_PROXIES": "bukan-ip", "LOCKOUT_MAX_ATTEMPTS": "0", "RATE_LIMIT_WINDOW": "10ms"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, bad)
+			_, err := config.Load()
+			assert.Error(t, err)
+		})
+	}
+}

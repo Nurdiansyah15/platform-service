@@ -40,7 +40,32 @@ Aturan keamanan:
 - Refresh token acak 256 bit, hanya disimpan sebagai hash SHA-256, dan dirotasi secara compare-and-swap. Masa berlakunya diperpanjang setiap rotasi (default 720 jam).
 - Refresh ditolak bila sesi dicabut atau kedaluwarsa, atau user maupun solution tidak aktif.
 - Bila member atau company pada `cid` tidak lagi `active`, sesi **dilepas dari company** (`company_id` NULL): access token lama ditolak 401, dan refresh menghasilkan token tanpa `cid`. Menjadi member lagi tidak menghidupkan token lama yang sudah dilepas.
-- Deteksi pemakaian ulang refresh token lama **belum ada**.
+- **Pemakaian ulang refresh token.** Token lama yang dipakai lagi lebih dari 30 detik setelah rotasi dianggap dicuri: sesi dan turunannya dicabut. Dalam 30 detik hanya permintaan itu yang ditolak (dua tab refresh bersamaan).
+- **Password berubah mencabut sesi.** Ganti sendiri: semua sesi lain, kecuali sesi ini dan induknya. Reset admin: semua sesi. Login dan tukar kode SSO mengunci baris user atau sesi induk, sehingga permintaan yang sedang berjalan tidak lolos dari pencabutan.
+- `POST /auth/logout-all`, `GET /auth/sessions`, dan `DELETE /auth/sessions/{id}` mengelola sesi sendiri. Setiap pencabutan menulis `user.sessions_revoked`.
+
+## Perlindungan login
+
+**Lockout.** Setelah `LOCKOUT_MAX_ATTEMPTS` percobaan tanpa keberhasilan (default 5), pemeriksaan password terkunci selama `LOCKOUT_DURATION` (15 menit).
+
+- Percobaan dicatat **sebelum** password diperiksa, sehingga tebakan paralel tidak dapat melampaui batas.
+- Respons saat terkunci sama dengan password salah, dan percobaan selama terkunci tidak memperpanjang kunci.
+- Identifier yang tidak terdaftar memiliki penghitung sendiri, agar langkah dan waktu responsnya sama.
+- Berlaku juga untuk `current_password`. Login berhasil dan reset admin menghapusnya; kegagalan yang lebih lama dari `LOCKOUT_DURATION` tidak dihitung.
+
+**Rate limit** (PostgreSQL, fixed window `RATE_LIMIT_WINDOW`), respons 429 dengan `Retry-After`:
+
+| Batas | Default per menit | Berlaku di |
+|---|---|---|
+| Per identifier | 10 | `/auth/login` |
+| Per IP | 60 | `/auth/login` |
+| Per IP | 600 | `/auth/refresh` dan `/auth/token-exchange` (bersama), `/oauth/token` (terpisah) |
+
+Batas IP sengaja longgar, karena satu kantor di balik NAT atau backend solution yang meneruskan login berbagi satu IP. IPv6 dihitung per `/64`. Nilai `0` mematikan batas.
+
+`X-Forwarded-For` hanya dipercaya dari `TRUSTED_PROXIES`. **Di belakang reverse proxy variabel ini wajib diisi**; bila tidak, semua klien berbagi satu IP dan satu penghitung.
+
+Worker membersihkan penghitung kedaluwarsa dan riwayat token setiap 10 menit.
 
 ## SSO console ke solution
 

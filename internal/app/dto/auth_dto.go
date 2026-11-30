@@ -105,3 +105,27 @@ type AppResponse struct {
 	// IsCurrent — solution token yang sedang dipakai (aud).
 	IsCurrent bool `json:"is_current"`
 }
+
+type ListSessionQuery struct {
+	PaginationParams
+}
+
+type SessionIDParam struct {
+	SessionID string `uri:"sessionId" binding:"required,uuid"`
+}
+
+// ActiveSessionResponse — satu sesi aktif milik user.
+type ActiveSessionResponse struct {
+	ID        string          `json:"id"`
+	Solution  SolutionSummary `json:"solution"`
+	CompanyID *string         `json:"company_id"`
+	// ParentSessionID — sesi console asal bila sesi dibuat lewat SSO.
+	ParentSessionID *string    `json:"parent_session_id"`
+	UserAgent       *string    `json:"user_agent"`
+	IPAddress       *string    `json:"ip_address"`
+	CreatedAt       time.Time  `json:"created_at"`
+	LastUsedAt      *time.Time `json:"last_used_at"`
+	ExpiresAt       time.Time  `json:"expires_at"`
+	// IsCurrent — sesi token yang sedang dipakai.
+	IsCurrent bool `json:"is_current"`
+}

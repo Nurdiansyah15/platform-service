@@ -25,6 +25,7 @@ import (
 	"platform-service/internal/app/usecase/permission"
 	"platform-service/internal/app/usecase/plan"
 	"platform-service/internal/app/usecase/role"
+	"platform-service/internal/app/usecase/session"
 	"platform-service/internal/app/usecase/signingkey"
 	"platform-service/internal/app/usecase/solution"
 	"platform-service/internal/app/usecase/solutionclient"
@@ -146,6 +147,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	consoleLocator := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	adminPolicy := authzservice.NewCompanyAdminPolicy(grantReader, consoleLocator)
 	outbox := persistence.NewPostgresEventOutbox()
+	revoker := session.NewRevoker(sessionRepo, outbox)
+	rateLimiter := persistence.NewPostgresRateLimiter(opts.DB)
+	loginGuard := persistence.NewPostgresLoginGuard(opts.DB, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration)
 	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, consoleLocator, subscriptionRepo, outbox)
 
 	webhookCipher, err := crypto.NewAESCipher(cfg.Webhook.SecretKey)
@@ -175,8 +179,15 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 	userUC := user.NewUserUseCase(user.UserDeps{
 		Repo: userRepo, Hasher: hasher, Tx: transactor, Outbox: outbox, Query: persistence.NewPostgresUserQuery(opts.DB),
+		Revoker: revoker, Guard: loginGuard,
 	})
 	authUC, err := auth.NewAuthUseCase(auth.AuthDeps{
+		SessionQuery:        persistence.NewPostgresSessionQuery(opts.DB),
+		Revoker:             revoker,
+		Guard:               loginGuard,
+		Limiter:             rateLimiter,
+		LoginLimit:          cfg.RateLimit.LoginPerIdentifier,
+		LoginWindow:         cfg.RateLimit.Window,
 		Tx:                  transactor,
 		Users:               userRepo,
 		Solutions:           solutionRepo,
@@ -355,6 +366,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Logger:        opts.Logger,
 		Authenticator: authn,
 		Origins:       originAllowlist,
+		Limiter:       rateLimiter,
 		Handlers: router.Handlers{
 			System:   api.NewSystemHandler(systemUC),
 			Solution: api.NewSolutionHandler(solutionUC),
@@ -380,6 +392,11 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 
 	return &App{Engine: engine, TokenIssuer: tokenIssuer, Users: userUC}, nil
+}
+
+// NewAuthDataCleaner merangkai pembersih data keamanan untuk cmd/worker (dan test).
+func NewAuthDataCleaner(cfg *config.Config, db *sql.DB) port.AuthDataCleaner {
+	return persistence.NewPostgresAuthDataCleaner(db, cfg.Auth.LockoutDuration, cfg.Auth.RefreshTokenTTL)
 }
 
 // NewDispatcher merangkai dispatcher webhook untuk cmd/worker (dan test).

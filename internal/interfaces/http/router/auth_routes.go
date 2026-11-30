@@ -8,12 +8,15 @@ import (
 // RegisterAuthRoutes — Authentication & Identity (spec §3.1).
 func RegisterAuthRoutes(r Routes, h *api.AuthHandler) {
 	public := r.V1.Group("/auth")
-	public.POST("/login", h.Login)
-	public.POST("/refresh", h.Refresh)
-	public.POST("/token-exchange", h.TokenExchange)
+	public.POST("/login", r.LoginLimit, h.Login)
+	public.POST("/refresh", r.TokenLimit, h.Refresh)
+	public.POST("/token-exchange", r.TokenLimit, h.TokenExchange)
 
 	protected := r.Authenticated.Group("/auth", middleware.RequireUser())
 	protected.POST("/logout", h.Logout)
+	protected.POST("/logout-all", h.LogoutAll)
+	protected.GET("/sessions", h.ListSessions)
+	protected.DELETE("/sessions/:sessionId", h.RevokeSession)
 	protected.GET("/me", h.Me)
 	protected.GET("/companies", h.Companies)
 	protected.POST("/switch-company", h.SwitchCompany)

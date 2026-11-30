@@ -53,9 +53,14 @@ func (r *PostgresAuthSessionRepository) FindByRefreshTokenHash(ctx context.Conte
 
 func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *entity.AuthSession, previousHash string, previousCompanyID *string) error {
 	const q = `
-		UPDATE auth_sessions
-		SET refresh_token_hash = $2, expires_at = $3, last_used_at = $4, company_id = $6
-		WHERE id = $1 AND refresh_token_hash = $5 AND company_id IS NOT DISTINCT FROM $7::uuid AND revoked_at IS NULL`
+		WITH rotated AS (
+			UPDATE auth_sessions
+			SET refresh_token_hash = $2, expires_at = $3, last_used_at = $4, company_id = $6
+			WHERE id = $1 AND refresh_token_hash = $5 AND company_id IS NOT DISTINCT FROM $7::uuid AND revoked_at IS NULL
+			RETURNING id, last_used_at
+		)
+		INSERT INTO auth_refresh_token_history (token_hash, session_id, rotated_at)
+		SELECT $5, id, last_used_at FROM rotated`
 
 	res, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RefreshTokenHash, s.ExpiresAt, s.LastUsedAt, previousHash, s.CompanyID, previousCompanyID)
 	if err != nil {
@@ -81,20 +86,75 @@ func (r *PostgresAuthSessionRepository) DetachCompany(ctx context.Context, compa
 	return nil
 }
 
-func (r *PostgresAuthSessionRepository) SaveRevocation(ctx context.Context, s *entity.AuthSession) error {
-	const q = `UPDATE auth_sessions SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`
-	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RevokedAt); err != nil {
-		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
+func (r *PostgresAuthSessionRepository) FindRotatedToken(ctx context.Context, hash string) (*entity.RotatedToken, error) {
+	var t entity.RotatedToken
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT h.session_id, s.user_id, h.rotated_at
+		FROM auth_refresh_token_history h JOIN auth_sessions s ON s.id = h.session_id
+		WHERE h.token_hash = $1`, hash).Scan(&t.SessionID, &t.UserID, &t.RotatedAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, domainerr.Wrap(constant.CodeSessionQueryFailed, err)
 	}
-	return nil
+	return &t, nil
 }
 
-func (r *PostgresAuthSessionRepository) RevokeChildren(ctx context.Context, parentID string, now time.Time) error {
-	const q = `UPDATE auth_sessions SET revoked_at = $2 WHERE parent_session_id = $1 AND revoked_at IS NULL`
-	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, parentID, now.UTC()); err != nil {
-		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
+func (r *PostgresAuthSessionRepository) FindByIDForShare(ctx context.Context, id string) (*entity.AuthSession, error) {
+	return r.findOne(ctx, `SELECT `+authSessionColumns+` FROM auth_sessions WHERE id = $1 FOR SHARE`, id)
+}
+
+func (r *PostgresAuthSessionRepository) RevokeTree(ctx context.Context, sessionID string, now time.Time) ([]string, error) {
+	// Dua statement: pencabutan induk menunggu tukar kode SSO yang sedang berjalan (kunci baris
+	// induk), lalu statement kedua melihat turunan yang baru dibuatnya.
+	ids, err := r.revoke(ctx, `UPDATE auth_sessions SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL RETURNING id`, sessionID, now.UTC())
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	children, err := r.revoke(ctx, `UPDATE auth_sessions SET revoked_at = $2 WHERE parent_session_id = $1 AND revoked_at IS NULL RETURNING id`, sessionID, now.UTC())
+	if err != nil {
+		return nil, err
+	}
+	return append(ids, children...), nil
+}
+
+func (r *PostgresAuthSessionRepository) RevokeByUser(ctx context.Context, userID, keepSessionID string, now time.Time) ([]string, error) {
+	const q = `
+		UPDATE auth_sessions SET revoked_at = $2
+		WHERE user_id = $1 AND revoked_at IS NULL AND id::text <> $3
+		  AND id IS DISTINCT FROM (SELECT k.parent_session_id FROM auth_sessions k WHERE k.id::text = $3)
+		RETURNING id`
+	var ids []string
+	// Diulang dengan alasan yang sama seperti RevokeTree.
+	for range 2 {
+		got, err := r.revoke(ctx, q, userID, now.UTC(), keepSessionID)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, got...)
+	}
+	return ids, nil
+}
+
+func (r *PostgresAuthSessionRepository) revoke(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
+	}
+	return ids, nil
 }
 
 func (r *PostgresAuthSessionRepository) findOne(ctx context.Context, q string, args ...any) (*entity.AuthSession, error) {

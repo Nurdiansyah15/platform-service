@@ -18,7 +18,7 @@ func CORS(allowOrigins []string, dynamic port.OriginAllowlist) gin.HandlerFunc {
 	cfg := cors.Config{
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Request-Id", "Accept-Language"},
-		ExposeHeaders:    []string{"Content-Length", "X-Request-Id", "X-Client-Request-Id"},
+		ExposeHeaders:    []string{"Content-Length", "X-Request-Id", "X-Client-Request-Id", "Retry-After"},
 		AllowCredentials: !allowAll,
 		MaxAge:           12 * time.Hour,
 	}

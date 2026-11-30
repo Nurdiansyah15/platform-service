@@ -7,6 +7,8 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/session"
+	sessionevent "platform-service/internal/domain/authsession/event"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
 	"platform-service/internal/domain/user/entity"
@@ -18,10 +20,13 @@ import (
 type UserDeps struct {
 	Repo   userrepo.UserRepository
 	Hasher port.PasswordHasher
-	// Tx, Outbox, dan Query tidak dipakai seeder (EnsurePlatformAdmin).
+	// Tx, Outbox, Query, Revoker, dan Guard tidak dipakai seeder (EnsurePlatformAdmin).
 	Tx     port.Transactor
 	Outbox port.EventOutbox
 	Query  port.UserQueryReadModel
+	// Revoker mencabut sesi saat password berubah; Guard = lockout pemeriksaan password.
+	Revoker *session.Revoker
+	Guard   port.LoginGuard
 }
 
 type UserUseCase struct {
@@ -137,7 +142,21 @@ func (uc *UserUseCase) Update(ctx context.Context, actor *principal.Principal, i
 	if err := uc.setPassword(u, req.Password, now); err != nil {
 		return nil, mapUserDomainError(err)
 	}
-	return uc.save(ctx, u, event.TypeUserUpdated)
+	// Admin yang mengganti password-nya sendiri tetap masuk di sesi ini.
+	keep := ""
+	if id == actor.UserID {
+		keep = actor.SessionID
+	}
+	resp, err := uc.save(ctx, u, event.TypeUserUpdated, uc.revocation(req.Password, keep, sessionevent.ReasonPasswordReset))
+	if err != nil {
+		return nil, err
+	}
+	if req.Password != nil {
+		if err := uc.deps.Guard.Clear(ctx, port.UserGuardKey(u.ID)); err != nil {
+			return nil, mapUserDomainError(err)
+		}
+	}
+	return resp, nil
 }
 
 // ChangeStatus mengubah status user. User yang tidak active langsung tidak bisa memakai
@@ -161,7 +180,7 @@ func (uc *UserUseCase) ChangeStatus(ctx context.Context, actor *principal.Princi
 		resp := ToUserResponse(u)
 		return &resp, nil
 	}
-	return uc.save(ctx, u, event.TypeUserStatusChanged)
+	return uc.save(ctx, u, event.TypeUserStatusChanged, nil)
 }
 
 // Me mengambil data user yang sedang login.
@@ -186,9 +205,8 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 		return nil, mapUserDomainError(err)
 	}
 	if req.Password != nil {
-		// User tanpa password (diundang) belum bisa login, jadi selalu punya password di sini.
-		if req.CurrentPassword == nil || !u.HasPassword() || !uc.deps.Hasher.Verify(*u.PasswordHash, *req.CurrentPassword) {
-			return nil, mapUserDomainError(domainerr.New(constant.CodeUserCurrentPasswordInvalid))
+		if err := uc.verifyCurrentPassword(ctx, u, req.CurrentPassword); err != nil {
+			return nil, mapUserDomainError(err)
 		}
 	}
 	now := uc.now()
@@ -198,7 +216,7 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 	if err := uc.setPassword(u, req.Password, now); err != nil {
 		return nil, mapUserDomainError(err)
 	}
-	return uc.save(ctx, u, event.TypeUserUpdated)
+	return uc.save(ctx, u, event.TypeUserUpdated, uc.revocation(req.Password, actor.SessionID, sessionevent.ReasonPasswordChanged))
 }
 
 func (uc *UserUseCase) setPassword(u *entity.User, password *string, now time.Time) error {
@@ -210,11 +228,48 @@ func (uc *UserUseCase) setPassword(u *entity.User, password *string, now time.Ti
 	return nil
 }
 
-// save menyimpan user dan menulis event outbox di transaksi yang sama.
-func (uc *UserUseCase) save(ctx context.Context, u *entity.User, eventType string) (*dto.UserResponse, error) {
+// verifyCurrentPassword memeriksa password lama dengan lockout yang sama dengan login.
+func (uc *UserUseCase) verifyCurrentPassword(ctx context.Context, u *entity.User, current *string) error {
+	invalid := domainerr.New(constant.CodeUserCurrentPasswordInvalid)
+	// User tanpa password (diundang) belum bisa login, jadi selalu punya password di sini.
+	if current == nil || !u.HasPassword() {
+		return invalid
+	}
+	key := port.UserGuardKey(u.ID)
+	unlocked, err := uc.deps.Guard.Reserve(ctx, key)
+	if err != nil {
+		return err
+	}
+	if matched := uc.deps.Hasher.Verify(*u.PasswordHash, *current); !matched || !unlocked {
+		return invalid
+	}
+	return uc.deps.Guard.Clear(ctx, key)
+}
+
+// sessionRevocation — pencabutan sesi yang menyertai perubahan password.
+type sessionRevocation struct {
+	KeepSessionID string
+	Reason        string
+}
+
+func (uc *UserUseCase) revocation(password *string, keepSessionID, reason string) *sessionRevocation {
+	if password == nil {
+		return nil
+	}
+	return &sessionRevocation{KeepSessionID: keepSessionID, Reason: reason}
+}
+
+// save menyimpan user, mencabut sesi bila password berubah, dan menulis event outbox di
+// transaksi yang sama.
+func (uc *UserUseCase) save(ctx context.Context, u *entity.User, eventType string, revoke *sessionRevocation) (*dto.UserResponse, error) {
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Repo.Save(ctx, u); err != nil {
 			return err
+		}
+		if revoke != nil {
+			if err := uc.deps.Revoker.User(ctx, u.ID, revoke.KeepSessionID, revoke.Reason, uc.now()); err != nil {
+				return err
+			}
 		}
 		return uc.deps.Outbox.Append(ctx, port.OutboxEvent{
 			EventType: eventType,

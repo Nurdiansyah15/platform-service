@@ -89,6 +89,10 @@ func NewOAuthUnsupportedGrantType() *OAuthError {
 	return &OAuthError{Status: http.StatusBadRequest, Code: "unsupported_grant_type", Description: "only client_credentials is supported"}
 }
 
+func NewOAuthRateLimited() *OAuthError {
+	return &OAuthError{Status: http.StatusTooManyRequests, Code: "temporarily_unavailable", Description: "too many requests; retry later"}
+}
+
 func NewOAuthInvalidScope() *OAuthError {
 	return &OAuthError{Status: http.StatusBadRequest, Code: "invalid_scope", Description: "requested scope is unknown or exceeds the client's scopes"}
 }

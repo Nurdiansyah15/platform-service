@@ -1,6 +1,9 @@
 package apperror
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 type Code string
 
@@ -12,6 +15,7 @@ const (
 	CodeNotFound            Code = "ERR_NOT_FOUND"
 	CodeRouteNotFound       Code = "ERR_ROUTE_NOT_FOUND"
 	CodeConflict            Code = "ERR_CONFLICT"
+	CodeTooManyRequests     Code = "ERR_TOO_MANY_REQUESTS"
 	CodeInternal            Code = "ERR_INTERNAL"
 	CodeServiceUnavailable  Code = "ERR_SERVICE_UNAVAILABLE"
 	CodeUpstreamUnavailable Code = "ERR_UPSTREAM_UNAVAILABLE"
@@ -23,6 +27,7 @@ const (
 
 // Message key lintas domain (key terjemahan di locales/*.json).
 const (
+	MsgRateLimited           = "AUTH_RATE_LIMITED"
 	MsgTokenMissing          = "AUTH_TOKEN_MISSING"
 	MsgTokenInvalid          = "AUTH_TOKEN_INVALID"
 	MsgUserTokenRequired     = "AUTH_USER_TOKEN_REQUIRED"
@@ -37,6 +42,8 @@ type AppError struct {
 	Message string
 	Details any
 	Err     error
+	// RetryAfter — hanya untuk CodeTooManyRequests (header Retry-After).
+	RetryAfter time.Duration
 }
 
 func (e *AppError) Error() string {
@@ -86,6 +93,13 @@ func RouteNotFound() *AppError {
 
 func Conflict(message string, cause ...error) *AppError {
 	return withCause(New(CodeConflict, message, nil), cause)
+}
+
+// TooManyRequests — batas permintaan terlampaui; klien boleh mencoba lagi setelah retryAfter.
+func TooManyRequests(retryAfter time.Duration) *AppError {
+	e := New(CodeTooManyRequests, MsgRateLimited, nil)
+	e.RetryAfter = retryAfter
+	return e
 }
 
 func LicenseManaged() *AppError {

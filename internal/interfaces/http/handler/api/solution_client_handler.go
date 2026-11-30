@@ -239,6 +239,12 @@ func (h *SolutionClientHandler) Token(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// WriteOAuthRateLimited menulis 429 berformat OAuth (tanpa envelope) untuk POST /oauth/token.
+func WriteOAuthRateLimited(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	writeOAuthError(c, dto.NewOAuthRateLimited())
+}
+
 func writeOAuthError(c *gin.Context, e *dto.OAuthError) {
 	if e.Status == http.StatusUnauthorized && e.BasicAuth {
 		c.Header("WWW-Authenticate", `Basic realm="platform"`)

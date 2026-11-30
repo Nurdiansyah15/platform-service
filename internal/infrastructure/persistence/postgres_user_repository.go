@@ -50,6 +50,10 @@ func (r *PostgresUserRepository) FindByID(ctx context.Context, id string) (*enti
 	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
 }
 
+func (r *PostgresUserRepository) FindByIDForShare(ctx context.Context, id string) (*entity.User, error) {
+	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 FOR SHARE`, id)
+}
+
 func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) (*entity.User, error) {
 	normalized, err := valueobject.NewEmail(email)
 	if err != nil {

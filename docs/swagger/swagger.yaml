@@ -1,5 +1,30 @@
 basePath: /
 definitions:
+  dto.ActiveSessionResponse:
+    properties:
+      company_id:
+        type: string
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      ip_address:
+        type: string
+      is_current:
+        description: IsCurrent — sesi token yang sedang dipakai.
+        type: boolean
+      last_used_at:
+        type: string
+      parent_session_id:
+        description: ParentSessionID — sesi console asal bila sesi dibuat lewat SSO.
+        type: string
+      solution:
+        $ref: '#/definitions/dto.SolutionSummary'
+      user_agent:
+        type: string
+    type: object
   dto.AddCompanyMemberRequest:
     properties:
       email:
@@ -2408,6 +2433,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
       summary: Login
       tags:
       - Auth
@@ -2431,6 +2460,28 @@ paths:
       security:
       - BearerAuth: []
       summary: Logout (revoke sesi saat ini)
+      tags:
+      - Auth
+  /api/v1/auth/logout-all:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Logout dari semua sesi, termasuk sesi ini
       tags:
       - Auth
   /api/v1/auth/me:
@@ -2491,7 +2542,90 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
       summary: Refresh token
+      tags:
+      - Auth
+  /api/v1/auth/sessions:
+    get:
+      description: Sesi aktif milik user di semua solution, terbaru lebih dulu.
+      parameters:
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman (default 20, maks 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.ActiveSessionResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List active sessions
+      tags:
+      - Auth
+  /api/v1/auth/sessions/{sessionId}:
+    delete:
+      description: Mencabut satu sesi milik sendiri beserta sesi turunan SSO-nya.
+        Sesi orang lain → 404.
+      parameters:
+      - description: Session ID
+        in: path
+        name: sessionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Revoke a session
       tags:
       - Auth
   /api/v1/auth/switch-company:
@@ -2568,6 +2702,10 @@ paths:
             $ref: '#/definitions/respond.ErrorBody'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/respond.ErrorBody'
       summary: 'SSO: exchange authorization code'

@@ -13,7 +13,7 @@ const (
 
 // EventTypes adalah katalog event (spec §2.9). Endpoint hanya boleh berlangganan event ini.
 var EventTypes = []string{
-	"user.updated", "user.status_changed",
+	"user.updated", "user.status_changed", "user.sessions_revoked",
 	"company.created", "company.updated", "company.deleted",
 	"company_member.added", "company_member.updated", "company_member.removed",
 	"branch.created", "branch.updated", "branch.deleted",
