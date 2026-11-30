@@ -1,0 +1,52 @@
+# Keputusan Desain
+
+Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fase merujuk tahap pengerjaan awal, yang juga disebut di komentar kode.
+
+## Identitas dan akses
+
+| Fase | Keputusan | Alasan atau dampak |
+|---|---|---|
+| — | Company adalah entitas tertinggi, menggantikan tenant | Scope bawaan cukup `company` dan `branch` |
+| 0 | Platform admin ditandai `users.is_platform_admin` | Tidak bergantung pada role milik solution |
+| 3 | Setiap request memvalidasi token ke database | Pencabutan langsung berlaku; biayanya beberapa query per request |
+| 3 | Email tidak terdaftar dan password salah tidak dibedakan | Mencegah enumerasi akun |
+| 4 | Scope token service diiris dengan scope client terkini | Pengurangan scope langsung berlaku |
+| 5 | Semua user login boleh membuat company | Onboarding mandiri |
+| 5 | Endpoint per-company mewajibkan `cid` dan member aktif | Satu token hanya bekerja pada satu company |
+| L1 | Console menjadi identity provider SSO dengan kode + PKCE | Token console tidak pernah berpindah ke solution |
+| L2 | Operasi tulis company memerlukan permission platform (2026-10-30) | Menggantikan keputusan Fase 15 bahwa semua member aktif boleh mengelola |
+| L2 | Role console hanya dikelola pemegang seluruh permission platform | Anti eskalasi hak |
+
+## Katalog, subscription, entitlement
+
+| Fase | Keputusan | Alasan atau dampak |
+|---|---|---|
+| 7 | Kombinasi `value_type`, agregasi, dan metering dibatasi | Menolak benefit yang tidak dapat dihitung |
+| 8 | Harga memakai string NUMERIC tanpa float | Menghindari galat pembulatan |
+| 10 | Maksimal satu subscription live per company per solution | Entitlement tidak ambigu |
+| 10 | Subscription dikelola platform admin | Belum ada integrasi pembayaran |
+| 10 | Snapshot subscription yang dibatalkan dipertahankan | Histori |
+| 11 | `company_usage.last_occurred_at` ditambahkan | Laporan gauge basi tidak menimpa nilai baru |
+| 12 | `-1` berarti unlimited | Tidak perlu tipe nilai tambahan |
+| 12 | `override`: add-on terakhir dipasang menang | Hasil deterministik |
+| — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
+
+## Otorisasi
+
+| Fase | Keputusan | Alasan atau dampak |
+|---|---|---|
+| 13 | Permission hilang dari sync menjadi `deprecated` | Role lama tidak rusak |
+| 14 | Permission role dipasang dengan code dan replace-all | Idempotent, mudah dipakai solution |
+| L6 | Scope berada di `role_permissions`, nilainya di assignment (2026-11-24) | Satu role dapat memuat permission dengan level berbeda |
+| L6 | Katalog memiliki `source` `sync` dan `manual` (2026-11-24) | Sync tidak menimpa entri buatan admin |
+| L6 | Satu permission hanya satu group; group maksimal tiga level (2026-11-24) | Kepemilikan mengikuti modul pemilik data |
+
+## Event dan teknis
+
+| Fase | Keputusan | Alasan atau dampak |
+|---|---|---|
+| 0 | Outbox menolak penulisan di luar transaksi | Event tidak mungkin terpisah dari perubahan data |
+| 2 | Private key diakses lewat port bergaya KMS | Implementasi dapat diganti tanpa mengubah usecase |
+| 16 | Aturan routing dipakai bersama fan-out dan `GET /events` | Keduanya selalu konsisten |
+| 16 | Secret webhook dienkripsi, bukan di-hash | Diperlukan kembali untuk membuat HMAC |
+| — | Migrator internal menggantikan golang-migrate (2026-11-24) | Migrasi dari branch lain dengan timestamp lebih tua tetap dijalankan |

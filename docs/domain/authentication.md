@@ -1,0 +1,113 @@
+# Autentikasi & Token
+
+Tabel: `auth_sessions`, `auth_authorization_codes`, `signing_keys`, `solution_clients` ([skema](../reference/database.md)). Panduan untuk solution: [token](../../web/content/docs/04.token.md), [login](../../web/content/docs/05.login-user.md), [SSO](../../web/content/docs/06.sso-console.md), [token service](../../web/content/docs/08.service-token.md).
+
+## Jenis token
+
+Access token berupa JWT RS256, default berlaku 15 menit (`ACCESS_TOKEN_TTL`). Header memuat `kid`.
+
+| Claim | Token user | Token service |
+|---|---|---|
+| `iss` | `ISSUER_URL` | `ISSUER_URL` |
+| `sub` | `users.id` | `solution_clients.client_id` |
+| `aud` | `solutions.code` | `platform` |
+| `typ` | `user` | `service` |
+| `cid` | Company aktif, boleh kosong | — |
+| `sid` | `auth_sessions.id` | — |
+| `sol` | — | `solutions.id` |
+| `scope` | — | Daftar scope dipisah spasi |
+| `iat`, `exp`, `jti` | Standar JWT | Standar JWT |
+
+Claim hanya titik awal. **Platform memvalidasi ulang setiap request ke database:**
+
+- Token user: sesi aktif, user dan solution `active`, dan `cid` sama dengan sesi. Status platform admin selalu dibaca dari database.
+- Token service: client dan solution `active`, `sol` cocok, dan scope diiris dengan scope client terkini. Pencabutan client atau pengurangan scope karenanya langsung berlaku.
+
+Solution yang memverifikasi JWT secara lokal lewat JWKS tidak melakukan validasi database ini. Di sana, token yang sudah terbit tetap lolos sampai `exp`.
+
+## Sesi user
+
+Satu baris `auth_sessions` mewakili satu login user pada satu solution.
+
+1. `POST /auth/login` memeriksa kredensial dan membuat sesi. Bila hanya ada satu company yang dapat dipilih, `cid` langsung terisi.
+2. `GET /auth/companies` lalu `POST /auth/switch-company` memilih company. Token baru diterbitkan dan access token lama ditolak platform.
+3. `POST /auth/refresh` merotasi refresh token.
+4. `POST /auth/logout` mencabut sesi beserta sesi turunan SSO-nya.
+
+Aturan keamanan:
+
+- Email tidak terdaftar dan password salah menghasilkan pesan yang sama. Status akun diperiksa setelah password benar.
+- Refresh token acak 256 bit, hanya disimpan sebagai hash SHA-256, dan dirotasi secara compare-and-swap. Masa berlakunya diperpanjang setiap rotasi (default 720 jam).
+- Refresh ditolak bila sesi dicabut atau kedaluwarsa, user atau solution tidak aktif, atau membership maupun company aktif sesi tidak lagi `active`.
+- Deteksi pemakaian ulang refresh token lama **belum ada**.
+
+## SSO console ke solution
+
+Memakai authorization code dan PKCE (S256).
+
+```mermaid
+sequenceDiagram
+    participant S as Solution
+    participant C as Console
+    participant A as API
+    S->>C: buka /authorize (code_challenge, state)
+    C->>A: POST /auth/authorize (sesi console)
+    A-->>C: redirect_to + code
+    C-->>S: redirect ke redirect_uri
+    S->>A: POST /auth/token-exchange (code, code_verifier)
+    A-->>S: access token + refresh token
+```
+
+- Hanya sesi solution `CONSOLE_SOLUTION_CODE` yang boleh memanggil authorize.
+- `redirect_uri` harus persis sama dengan salah satu `solutions.redirect_uris`.
+- Kode berlaku 60 detik, sekali pakai, dan disimpan sebagai hash.
+- Saat penukaran, sesi console, user, solution, dan membership diperiksa ulang. Semua kegagalan menghasilkan `INVALID_GRANT` yang sama.
+- Sesi hasil tukar menyimpan `parent_session_id`, sehingga ikut dicabut saat logout console.
+- Company sesi ditentukan berurutan: company yang diminta, company aktif console, lalu satu-satunya company yang dapat dipilih.
+- `GET /auth/apps` menyediakan daftar solution untuk menu aplikasi.
+
+Token console tidak boleh diteruskan ke solution lewat URL.
+
+## Solution client
+
+Kredensial service-to-service untuk OAuth2 client credentials (`POST /oauth/token`, RFC 6749 §4.4).
+
+- `client_id` berupa `cli_` diikuti 24 karakter heksadesimal. Secret acak 256 bit, disimpan sebagai hash SHA-256, dan hanya tampil sekali saat dibuat atau dirotasi.
+- Kredensial dikirim lewat HTTP Basic **atau** body, tidak boleh keduanya. Respons mengikuti format OAuth2 tanpa envelope.
+- Pesan error tidak membedakan client yang tidak ada dan secret yang salah.
+
+| Scope | Akses |
+|---|---|
+| `users:read` | Baca company dan member |
+| `users:write` | Kelola user dan member company |
+| `org:read` | Baca branch |
+| `org:write` | Ubah company, kelola branch |
+| `authz:check` | Authz check dan effective permissions |
+| `roles:write` | Baca dan kelola custom role serta role assignment |
+| `entitlements:read` | Baca subscription dan entitlement |
+| `usage:write` | Laporkan usage |
+| `catalog:sync` | Sinkronisasi katalog permission |
+| `events:read` | Polling event |
+| `license:read` | Disiapkan untuk endpoint lisensi yang belum ada |
+
+## Signing key
+
+- Private key tidak disimpan di database; `signing_keys.private_key_ref` menunjuk ke key store. Implementasi yang tersedia adalah file (`KEYSTORE_DIR`) dan memori (khusus test).
+- Hanya satu key boleh berstatus `active`. API membuatnya saat startup bila belum ada.
+- Status: `active` → `retiring` (masih dipublikasikan) → `retired`. Endpoint rotasi [belum tersedia](../roadmap.md).
+- Public key dipublikasikan di `GET /.well-known/jwks.json` dengan cache 5 menit.
+
+## Detail implementasi
+
+- Rantai pemeriksaan JWT mengunci `alg` ke RS256 dan memeriksa `iss`, `exp`, `iat`, `typ`, serta `aud`, dengan toleransi jam 30 detik.
+- `jwttoken.KeyRing` menyimpan cache signer dan public key per `kid` selama 1 menit, sehingga perubahan status key terlihat paling lambat setelah itu.
+- Format `kid`: `YYYYMMDD-xxxxxxxx`. `FileKeyStore` menyimpan PKCS#8 PEM dengan mode 0600, direferensikan sebagai `file:<uuid>.pem`.
+- `EnsureActiveKey` aman dijalankan banyak instance bersamaan; partial unique index menolak key `active` kedua.
+- Key `retiring` dipertahankan di JWKS sampai semua token yang ditandatanganinya kedaluwarsa, lalu menjadi `retired`.
+- Login untuk email tidak terdaftar tetap menjalankan bcrypt tiruan agar waktu responsnya setara.
+- Secret client dan PKCE dibandingkan secara constant-time.
+- `ResolveUserPrincipal` menjalankan tiga query per request; dapat digabung bila perlu optimasi.
+- Parameter `scope` di `POST /oauth/token` opsional dan harus subset scope client.
+- Merotasi secret client yang sudah dicabut menghasilkan 409.
+- Platform admin dapat login lewat solution aktif mana pun.
+- `cid` kosong di endpoint per-company menghasilkan 403 `AUTH_COMPANY_NOT_SELECTED`.

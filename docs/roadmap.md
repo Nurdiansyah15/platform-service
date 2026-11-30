@@ -1,7 +1,25 @@
-# Roadmap Fase Pengerjaan — Central SaaS Platform Service
+# Roadmap
 
-Sumber kebutuhan: [`central-saas-platform-spec.md`](central-saas-platform-spec.md).
-Konvensi arsitektur & test: [`CLAUDE.md`](../CLAUDE.md) (diadaptasi dari `k-forum-api`).
+Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau ✅; yang belum ditandai `[ ]`.
+
+> Uraian di bawah fase selesai adalah catatan saat dikerjakan. Sebagian sudah diganti keputusan berikutnya: lihat [daftar perubahannya](history.md#sudah-diganti). Perilaku terkini ada di dokumen domain. Target `make` lama kini berawalan `dev-` (mis. `dev-migrate`, `dev-lint`).
+
+## Ringkasan
+
+| Bagian | Status |
+|---|---|
+| Fase 0–16 | ✅ Selesai |
+| Fase 17 (licensing) | Belum |
+| L1 — Identity & Session | 3 selesai, 2 belum |
+| L2 — Company & Organization | 5 selesai, 2 belum |
+| L3 — Catalog | 1 selesai, 3 belum |
+| L4 — Subscription | 0 selesai, 3 belum |
+| L5 — Entitlement & Usage (read) | 0 selesai, 3 belum |
+| L6 — RBAC | 11 selesai, 3 belum |
+| L7 — Service Auth & Keys | 1 selesai, 3 belum |
+| L8 — Webhooks & Events | 0 selesai, 5 belum |
+| L9 — License | 0 selesai, 2 belum |
+| Endpoint pembantu UI console | ✅ Selesai |
 
 ## Aturan Umum
 
@@ -26,6 +44,11 @@ Konvensi arsitektur & test: [`CLAUDE.md`](../CLAUDE.md) (diadaptasi dari `k-foru
 Keputusan desain di luar spec:
 
 - Platform admin diidentifikasi lewat kolom `users.is_platform_admin BOOLEAN NOT NULL DEFAULT FALSE` + middleware `RequirePlatformAdmin`.
+- Dokumentasi diperbarui ([panduan](README.md#memperbarui-dokumentasi)).
+
+## Bug diketahui
+
+- [ ] Laporan usage untuk benefit `usage_reset = billing_period` menghasilkan 500 bila company tidak memiliki subscription usable. Penyebabnya `DOMAIN_SUBSCRIPTION_NOT_FOUND` tidak dipetakan di usecase usage; baru dapat terjadi sejak GATE-SUBSCRIPTION dinonaktifkan.
 
 ---
 
@@ -349,6 +372,18 @@ Keputusan desain di luar spec:
 - Belum: GET/PATCH/DELETE webhook, rotate-secret, test, riwayat & retry manual delivery, `/event-types` (L8); pembersihan event/delivery lama
 
 ### Fase 17 — Licensing (on_prem)
+
+Rancangan lengkap: [licensing](domain/licensing.md).
+
+- [ ] Tabel `installations`, `licenses`, `license_checkins`
+- [ ] `LicenseVerifier`, state license, dan verifikasi berkala
+- [ ] Deteksi jam mundur
+- [ ] `ReadOnlyGuard`
+- [ ] Entitlement dari license
+- [ ] Pembatasan `POST /companies` sesuai license
+
+Rincian:
+
 - Tabel: `installations`, `licenses`, `license_checkins`
 - Domain:
   - `LicenseVerifier` — public key vendor di-embed di binary (`//go:embed`)
@@ -371,7 +406,7 @@ Keputusan desain di luar spec:
   - `grace` → normal + peringatan, `read_only` → tulis ditolak
 
 ### Milestone MVP
-- [ ] 56 endpoint spec §4 + enabler terimplementasi
+- [ ] 56 endpoint spec §4 + enabler terimplementasi (tabel spec §4 berisi 54 endpoint: 49 selesai, 5 endpoint license tersisa)
 - [ ] `go test ./... -count=1` hijau, `make lint` bersih
 
 ---
@@ -384,6 +419,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [ ] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}`, `POST /auth/logout-all`
 - [x] `GET /users/me`, `PATCH /users/me` (ganti password wajib `current_password`)
 - [x] `GET /users`, `GET /users/{userId}` (+ keanggotaan company), `PATCH /users/{userId}`, `PATCH /users/{userId}/status`
+- [ ] Deteksi pemakaian ulang refresh token
 - [x] SSO console → solution (authorization code + PKCE): `POST /auth/authorize` (hanya sesi console), `POST /auth/token-exchange` (sesi baru ber-`parent_session_id`; logout console mencabut sesi turunan), `GET /auth/apps` (launcher / menu apps); solution: `launch_url`, `icon_url`, `redirect_uris`
 
 ### L2 — Company & Organization
@@ -393,6 +429,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `PATCH /companies/{companyId}/members/{userId}`, `DELETE /companies/{companyId}/members/{userId}` (status `inactive` + hapus role assignment)
 - [x] `PATCH/DELETE /branches/{branchId}` (soft delete + hapus assignment ber-scope branch)
 - [ ] `DELETE /companies/{companyId}`, `GET /branches/{branchId}`
+- [ ] Tulis event `company.created` saat company dibuat
 
 ### L3 — Catalog
 - [x] `PATCH /solutions/{solutionId}` (kode tidak bisa diubah; solution sesi sendiri tidak bisa dinonaktifkan)
@@ -403,17 +440,19 @@ Pola sama: usecase + handler + handler test wajib.
 ### L4 — Subscription
 - [ ] `GET/PATCH /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/reactivate`
 - [ ] `PATCH/DELETE /subscriptions/{subscriptionId}/addons/{subscriptionAddonId}`
+- [ ] Proses otomatis `past_due` dan `expired`
 
 ### L5 — Entitlement & Usage (read)
 - [ ] `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`
-- [ ] `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET .../usage/{benefitCode}`
+- [ ] `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`
+- [ ] Nilai entitlement di event `entitlement.changed`
 
 ### L6 — RBAC
 - [x] `GET/PATCH/DELETE /roles/{roleId}` (hapus = soft delete + hapus assignment)
 - [x] `GET/PATCH/DELETE /companies/{companyId}/roles/{roleId}` (+ `GET .../members`: pemegang role)
 - [ ] `GET /companies/{companyId}/roles/{roleId}/permissions` (sementara: `GET /roles/{roleId}/permissions`)
 - [x] `POST /solutions/{solutionId}/permissions`, `GET/PATCH /permissions/{permissionId}` (2026-11-24) — permission `manual` (platform admin), kolom `source` sync|manual; sync tidak menyentuh permission manual dan ditolak 409 bila memuat code-nya; permission sync read-only (PATCH 409); hapus = `status: deprecated`. Test: `catalog_sync_handler_test.go`, `catalog_sync_test.go`
-- [ ] `PUT /solutions/{solutionId}/roles/sync`, `GET /solutions/{solutionId}/catalog-version`
+- [ ] `PUT /solutions/{solutionId}/roles/sync`, `GET /solutions/{solutionId}/catalog-version` — sync role sistem (`is_system = TRUE`) beserta permission-nya; versi katalog tersimpan
 - [x] `GET /companies/{companyId}/users/{userId}/role-assignments`, `DELETE /role-assignments/{assignmentId}`
 - [ ] `PATCH /role-assignments/{assignmentId}` (sementara: cabut lalu assign ulang)
 - [x] `GET /companies/{companyId}/users/{userId}/effective-permissions` (`solution_id` wajib untuk token user)
@@ -426,15 +465,17 @@ Pola sama: usecase + handler + handler test wajib.
   - Test: `catalog_sync_handler_test.go` (grup/scope type, payload lama, validasi, CRUD manual), `authz_handler_test.go` (role campuran company+custom, nilai scope wajib/berlebih, hierarki custom, role diubah setelah assign, batas role.assign cabang), `permission_evaluator_test.go`, `catalog_sync_test.go`, `role/service` ResolvePermissions
 
 ### L7 — Service Auth & Keys
-- [ ] `GET /.well-known/openid-configuration`
-- [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate`
+- [ ] `GET /.well-known/openid-configuration` — issuer, JWKS URI, token endpoint
+- [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate` (key lama menjadi `retiring`)
 - [x] `GET /solutions/{solutionId}/clients`, `GET/PATCH /solution-clients/{clientId}`, `POST /solution-clients/{clientId}/revoke`
+- [ ] Key store production (KMS atau Vault)
 
 ### L8 — Webhooks & Events
 - [ ] `GET /solutions/{solutionId}/webhooks`, `GET/PATCH/DELETE /webhooks/{webhookId}`
 - [ ] `POST /webhooks/{webhookId}/rotate-secret`, `POST /webhooks/{webhookId}/test`
 - [ ] `GET /webhooks/{webhookId}/deliveries`, `POST /webhook-deliveries/{deliveryId}/retry`
 - [ ] `GET /event-types`
+- [ ] Pembersihan event dan delivery lama
 
 ### L9 — License
 - [ ] `GET /license/history`, `POST /license/activate`, `POST /license/checkin`, `GET /license/checkins`
@@ -445,6 +486,7 @@ Pola sama: usecase + handler + handler test wajib.
 ## Item Terbuka
 
 - ~~Policy akses endpoint company-scoped untuk user~~ — diputuskan di Fase 15: tetap "platform admin atau member aktif"; pembatasan administrasi company dilakukan solution/console lewat `authz/check`.
+- [GATE-SUBSCRIPTION](domain/catalog-subscription.md#gate-subscription): kapan diaktifkan kembali.
 - **Implementasi `KeyStore` produksi** (KMS / Vault) — dev & test memakai file lokal / fake.
 
 ### Endpoint pembantu UI console (bukan spec)

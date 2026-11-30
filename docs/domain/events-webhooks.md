@@ -1,0 +1,81 @@
+# Event & Webhook
+
+Tabel: `events`, `webhook_endpoints`, `webhook_deliveries` ([skema](../reference/database.md)).
+
+## Alur
+
+1. Usecase menulis event lewat `EventOutbox.Append` dalam transaksi perubahan data. Pemanggilan di luar transaksi ditolak (`ErrOutboxRequiresTx`).
+2. Worker membuat satu delivery untuk setiap endpoint yang berhak (*fan-out*).
+3. Worker mengklaim delivery yang jatuh tempo, lalu mengirimnya lewat HTTP di luar transaksi.
+
+Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalankan lebih dari satu replika.
+
+## Katalog event
+
+| Grup | Ditulis saat ini | Terdaftar, belum ditulis |
+|---|---|---|
+| User | `user.updated`, `user.status_changed` | — |
+| Company | `company.updated` | `company.created`, `company.deleted` |
+| Member | `company_member.added`, `.updated`, `.removed` | — |
+| Branch | `branch.created`, `.updated`, `.deleted` | — |
+| Subscription | `subscription.created`, `.plan_changed`, `.status_changed` | — |
+| Add-on | `subscription_addon.added` | `subscription_addon.updated`, `.removed` |
+| Entitlement | `entitlement.changed` (tanpa nilai entitlement) | — |
+| Role | `role.created`, `.updated`, `.deleted`, `.permissions_changed` | — |
+| Assignment | `role_assignment.created`, `.deleted` | — |
+| Usage | `usage.limit_reached` | — |
+| Lisensi | — | `license.installed`, `.state_changed`, `.expiring` |
+
+Perubahan katalog permission tidak menghasilkan event.
+
+## Routing
+
+| Event | Dikirim ke solution |
+|---|---|
+| `solution_id` terisi | Solution itu |
+| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`) |
+| Event user (keduanya NULL) | Yang dilanggan company tempat user menjadi member aktif |
+
+- Event user wajib memuat `user_id` di payload.
+- Aturan ini berada di `eventRoutedToSolution` dan dipakai bersama oleh fan-out dan `GET /events`.
+- Routing tetap berbasis subscription walaupun [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) nonaktif.
+
+## Pengiriman
+
+Body memiliki bentuk yang sama dengan item `GET /events`: `id`, `type`, `company_id`, `solution_id`, `occurred_at`, `data`.
+
+| Header | Isi |
+|---|---|
+| `X-Platform-Event-Id` | ID event, dipakai sebagai kunci idempotensi |
+| `X-Platform-Event-Type` | Jenis event |
+| `X-Platform-Timestamp` | Waktu kirim (Unix, detik) |
+| `X-Platform-Signature` | `sha256=` + hex HMAC-SHA256 dari `timestamp.body` |
+
+- Pengiriman bersifat at-least-once dan urutannya tidak dijamin. Penerima harus idempotent.
+- Respons 2xx dianggap sukses. Selain itu dicoba ulang setelah 30 detik × 2^(n−1), maksimal 6 jam. Percobaan ke-8 yang gagal menjadi `dead`.
+- Endpoint hanya menerima event yang terjadi setelah ia dibuat.
+- URL wajib `https` di production. Secret (`whsec_…`) dienkripsi AES-256-GCM dan hanya tampil sekali.
+
+`GET /events` menyediakan polling dan replay untuk token service ber-scope `events:read`. Filternya `since`, `event_type`, dan `company_id`, dengan cursor di `meta.next_cursor` dan `limit` 1–200.
+
+Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](../roadmap.md).
+
+## Payload
+
+| Event | Field penting di `data` |
+|---|---|
+| `user.*` | `user_id`, `email`, `name`, `status`, `is_platform_admin`, `updated_at` |
+| `company.*` | `id`, `slug`, `name`, `status`, `updated_at` |
+| `company_member.*` | `company_id`, `user_id`, `status`, `joined_at` |
+| `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `updated_at` |
+| `subscription.*` | `id`, `company_id`, `solution_id`, `plan_id`, `status`, `previous_plan_id`, `previous_status`, `updated_at` |
+| `subscription_addon.*` | `id`, `subscription_id`, `company_id`, `solution_id`, `addon_id`, `quantity`, `status`, `updated_at` |
+| `entitlement.changed` | `company_id`, `solution_id`, `subscription_id`, `reason`, `occurred_at` |
+| `role.*` | `id`, `solution_id`, `company_id`, `code`, `name`, `is_system`, `updated_at`; `permissions` (`[{code, scope_type}]`) pada `role.permissions_changed` |
+| `role_assignment.*` | `id`, `company_id`, `user_id`, `role_id`, `role_code`, `solution_id`, `scope_values`, `scope_labels`, `created_at` |
+
+- Penerima memakai `updated_at`, bila ada, untuk mengabaikan event yang lebih lama.
+- `entitlement.changed` dipicu perubahan snapshot.
+- Spec awal memuat `company.status_changed`; event itu tidak ada di katalog, dan perubahan status company memakai `company.updated`.
+- Cursor `GET /events` mengikuti urutan `(occurred_at, id)`.
+- Lease klaim delivery default 1 menit. Saat shutdown, worker menyelesaikan siklus yang sedang berjalan.

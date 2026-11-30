@@ -2,8 +2,8 @@
 
 Panduan ini dibaca otomatis oleh Claude Code setiap sesi. Isinya arsitektur, konvensi, dan aturan pengembangan. Diadaptasi dari `k-forum-api`.
 
-- Spec domain & API: `docs/central-saas-platform-spec.md`
-- Roadmap fase: `docs/PHASES.md`
+- Dokumentasi teknis: `docs/README.md` (indeks; domain di `docs/domain/`, API & database di `docs/reference/`, keputusan di `docs/decisions.md`). Rujukan `spec §x` di kode dipetakan di `docs/README.md`.
+- Roadmap: `docs/roadmap.md` (semua fase; yang selesai tetap dicatat dan ditandai `[x]`)
 - Panduan integrasi solution (publik di console `/docs`): `web/content/docs/*.md`; API reference dari `web/public/openapi.json` (disalin `make dev-swagger`). Mengubah perilaku endpoint yang dipakai solution (auth, company/member/branch, role, permission, authz) → perbarui halaman docs terkait di perubahan yang sama.
 
 ---
@@ -80,7 +80,7 @@ Langkah membuat endpoint baru:
    - buat `router/<ctx>_routes.go` berisi `RegisterXxxRoutes(r Routes, h *api.XxxHandler)` dan panggil dari `registerDomainRoutes`,
    - wiring repo → usecase → handler di `internal/bootstrap/bootstrap.go` (`bootstrap.New` → `App`). Tugas startup (mis. `EnsureActiveKey`) juga dijalankan di sana.
 7. Handler test (§9). Endpoint tanpa test = belum selesai.
-8. Centang endpoint di `docs/PHASES.md`.
+8. Perbarui `docs/reference/api.md` (dan dokumen domain / `docs/reference/database.md` bila terkait), lalu tandai `[x]` di `docs/roadmap.md` (jangan dihapus).
 
 ---
 
@@ -241,7 +241,7 @@ Entitlement **selalu** dihitung dari `subscription_benefit_snapshots`, bukan dar
 Perhitungan memakai `entitlement/service.Calculate` + `Resolver` — jangan menghitung ulang di usecase lain. Nilai benefit angka `-1` = unlimited; aritmetika angka pakai `big.Rat` (tanpa float).
 
 ### 8.4 Outbox
-Setiap perubahan yang ada di katalog event (spec §2.9) menulis baris `events` di transaksi yang sama dengan perubahan data, lewat `port.EventOutbox.Append`. Implementasinya menolak (`ErrOutboxRequiresTx`) bila dipanggil di luar `Transactor.WithTx`. Jangan kirim webhook langsung dari usecase.
+Setiap perubahan yang ada di katalog event (`docs/domain/events-webhooks.md`) menulis baris `events` di transaksi yang sama dengan perubahan data, lewat `port.EventOutbox.Append`. Implementasinya menolak (`ErrOutboxRequiresTx`) bila dipanggil di luar `Transactor.WithTx`. Jangan kirim webhook langsung dari usecase.
 - Pengiriman dilakukan `cmd/worker` (`webhook.Dispatcher`, dirangkai `bootstrap.NewDispatcher`). Aturan routing event → solution ada di satu tempat (`eventRoutedToSolution` di `postgres_webhook_repository.go`) dan dipakai fan-out maupun `GET /events` — ubah keduanya bersamaan.
 - Event user (tanpa company & solution) wajib memuat `user_id` di payload agar bisa di-route.
 - Test dispatcher: `testSrv.NewDispatcher()` + `httptest.Server`; endpoint webhook di test lain pakai URL yang langsung menolak koneksi (`http://127.0.0.1:1/...`), jangan domain publik.
@@ -268,7 +268,7 @@ Setiap perubahan yang ada di katalog event (spec §2.9) menulis baris `events` d
 
 ### 8.6 Deployment mode
 - `DEPLOYMENT_MODE` dibaca dari config (`cloud` / `on_prem`).
-- Endpoint yang dikelola license (spec §2.14) dibungkus `routes.Deployment.LicenseManaged()` → 403 `LICENSE_MANAGED` di `on_prem`.
+- Endpoint yang dikelola license (`docs/domain/licensing.md`) dibungkus `routes.Deployment.LicenseManaged()` → 403 `LICENSE_MANAGED` di `on_prem`.
 - Endpoint license/installation dibungkus `routes.Deployment.OnPremOnly()` → 404 di `cloud`.
 - Saat `license_state` `read_only` / `invalid`, operasi tulis data bisnis ditolak.
 
@@ -390,7 +390,7 @@ make dev-migrate-create NAME=create_companies
 - Jangan buat file migrasi manual dengan nomor urut; selalu pakai `make dev-migrate-create`.
 - `NAME` pakai `snake_case` deskriptif.
 - Setiap `up` wajib punya `down` yang benar-benar membalikkan perubahan.
-- Seluruh kolom enum diberi `CHECK (kolom IN (...))` sesuai spec §2.0; index sesuai spec §2.11.
+- Seluruh kolom enum diberi `CHECK (kolom IN (...))`; tabel, enum & index dicatat di `docs/reference/database.md`.
 
 Alasan: nomor urut dari dua branch berbeda bisa bertabrakan.
 

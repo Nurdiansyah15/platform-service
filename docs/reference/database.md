@@ -1,0 +1,604 @@
+# Referensi Database
+
+PostgreSQL 16 (minimal 15, karena memakai `UNIQUE NULLS NOT DISTINCT`). Dokumen ini meringkas hasil akhir `internal/migrations/*.up.sql`; bila berbeda, migrasi yang berlaku.
+
+## Konvensi
+
+- Primary key `UUID` dengan `gen_random_uuid()`; waktu memakai `TIMESTAMPTZ`.
+- Tabel dengan `updated_at` memakai trigger `set_updated_at()`.
+- Setiap kolom enum memiliki `CHECK`. Pengecualian: `role_permissions.scope_type` hanya dicek polanya, karena nilainya dapat berupa scope type custom.
+- Riwayat migrasi disimpan di tabel `migrations` milik migrator dan tidak dicantumkan di bawah.
+
+## Konsistensi solution (composite FK)
+
+`plans`, `addons`, `benefits`, `subscriptions`, `permissions`, `permission_groups`, dan `roles` memiliki `UNIQUE (id, solution_id)`. Tabel relasi menyimpan `solution_id` dan mereferensikan `(xxx_id, solution_id)`, sehingga database menolak relasi lintas solution. Jangan menghapus kolom atau constraint ini.
+
+Yang divalidasi service layer: kepemilikan custom role, kelengkapan dan kepemilikan nilai scope, serta kedalaman dan siklus permission group.
+
+## Soft delete
+
+| Tabel | Mekanisme |
+|---|---|
+| `branches`, `plans`, `addons`, `roles` | `deleted_at`; query default memfilter `deleted_at IS NULL` |
+| `company_members` | `status = 'inactive'` dan hapus role assignment |
+| `subscription_addons` | `status = 'canceled'` dan hapus snapshot add-on |
+| `permissions`, `permission_groups`, `solution_scope_types` | `status = 'deprecated'` |
+| `companies` | Tidak dihapus; `status = 'closed'` |
+
+Data yang di-soft delete tetap utuh untuk histori dan relasi FK. `events` sengaja tanpa FK ke company dan solution, agar event tetap tersimpan walaupun sumbernya berubah.
+
+Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancangannya ada di [licensing](../domain/licensing.md#rancangan-tabel).
+
+## Nilai enum
+
+| Kolom | Nilai |
+|---|---|
+| `users.status` | `active`, `inactive`, `suspended` |
+| `companies.status` | `active`, `suspended`, `closed` |
+| `company_members.status` | `invited`, `active`, `inactive` |
+| `branches.status` | `active`, `inactive` |
+| `solutions.status` | `active`, `inactive` |
+| `plans.billing_cycle`, `addons.billing_cycle`, `subscriptions.billing_cycle` | `monthly`, `yearly` |
+| `benefits.value_type` | `boolean`, `integer`, `decimal`, `string`, `json` |
+| `benefits.aggregation_strategy` | `sum`, `max`, `min`, `override`, `any_true` |
+| `subscriptions.status` | `trialing`, `active`, `past_due`, `canceled`, `expired` |
+| `subscription_addons.status` | `active`, `canceled` |
+| `permissions.status` | `active`, `deprecated` |
+| `benefits.metering` | `none`, `counter`, `gauge` |
+| `benefits.usage_reset` | `never`, `billing_period`, `monthly` |
+| `solution_clients.status` | `active`, `revoked` |
+| `signing_keys.status` | `active`, `retiring`, `retired` |
+| `webhook_endpoints.status` | `active`, `disabled` |
+| `webhook_deliveries.status` | `pending`, `success`, `failed`, `dead` |
+| `permission_groups.status`, `solution_scope_types.status` | `active`, `deprecated` |
+| `permissions.source`, `permission_groups.source`, `solution_scope_types.source` | `sync`, `manual` |
+| `solution_scope_types.parent_type` | `company`, `branch` |
+| `usage_records.mode` | `delta`, `absolute` |
+| `auth_authorization_codes.code_challenge_method` | `S256` |
+
+## Format kode
+
+| Kode | Pola | Maks |
+|---|---|---|
+| Solution, plan, add-on, slug company | `^[a-z0-9]+(-[a-z0-9]+)*$` | 100 |
+| Branch (dinormalisasi huruf besar) | `^[A-Z0-9][A-Z0-9._-]*$` | 100 |
+| Benefit | `^[a-z][a-z0-9_]*$` | 100 |
+| Role, permission group | `^[a-z][a-z0-9_-]*$` | 100 |
+| Permission | `^[a-z][a-z0-9_-]*([.:][a-z0-9_-]+)*$` | 150 |
+| Scope type custom | `^[a-z][a-z0-9_]*$`, bukan `company`/`branch` | 30 |
+| Mata uang | `^[A-Z]{3}$` | 3 |
+
+Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi katalog 50.
+
+## Tabel
+
+### `events`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `event_type` | `VARCHAR(100)` | NOT NULL |
+| `company_id` | `UUID` | NULL |
+| `solution_id` | `UUID` | NULL |
+| `payload` | `JSONB` | NOT NULL |
+| `occurred_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- index `idx_events_occurred_at`: `(occurred_at)`
+- index `idx_events_company_id`: `(company_id, occurred_at)`
+
+### `solutions`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `permission_catalog_version` | `VARCHAR(50)` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `launch_url` | `TEXT` | NULL |
+| `icon_url` | `TEXT` | NULL |
+| `redirect_uris` | `TEXT[]` | NOT NULL DEFAULT '{}' |
+
+- `uq_solutions_code`: `UNIQUE (code)`
+- `ck_solutions_status`: `CHECK (status IN ('active', 'inactive'))`
+
+### `signing_keys`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `kid` | `VARCHAR(100)` | NOT NULL |
+| `algorithm` | `VARCHAR(20)` | NOT NULL DEFAULT 'RS256' |
+| `public_key` | `TEXT` | NOT NULL |
+| `private_key_ref` | `TEXT` | NOT NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `retired_at` | `TIMESTAMPTZ` | NULL |
+
+- `uq_signing_keys_kid`: `UNIQUE (kid)`
+- `ck_signing_keys_status`: `CHECK (status IN ('active', 'retiring', 'retired'))`
+- unique index `uq_signing_keys_single_active`: `(status) WHERE status = 'active'`
+
+### `users`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `email` | `VARCHAR(255)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `password_hash` | `TEXT` | NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `is_platform_admin` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_users_email`: `UNIQUE (email)`
+- `ck_users_email_lowercase`: `CHECK (email = LOWER(email))`
+- `ck_users_status`: `CHECK (status IN ('active', 'inactive', 'suspended'))`
+
+### `auth_sessions`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `company_id` | `UUID` | NULL |
+| `refresh_token_hash` | `TEXT` | NOT NULL |
+| `user_agent` | `TEXT` | NULL |
+| `ip_address` | `INET` | NULL |
+| `expires_at` | `TIMESTAMPTZ` | NOT NULL |
+| `last_used_at` | `TIMESTAMPTZ` | NULL |
+| `revoked_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `parent_session_id` | `UUID` | NULL REFERENCES auth_sessions (id) |
+
+- `uq_auth_sessions_refresh_token_hash`: `UNIQUE (refresh_token_hash)`
+- `fk_auth_sessions_company`: `FOREIGN KEY (company_id) REFERENCES companies (id)`
+- index `idx_auth_sessions_user_id`: `(user_id)`
+- index `idx_auth_sessions_active`: `(user_id, solution_id) WHERE revoked_at IS NULL`
+- index `idx_auth_sessions_parent`: `(parent_session_id) WHERE parent_session_id IS NOT NULL`
+
+### `solution_clients`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `client_id` | `VARCHAR(100)` | NOT NULL |
+| `client_secret_hash` | `TEXT` | NOT NULL |
+| `scopes` | `TEXT[]` | NOT NULL DEFAULT '{}' |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `last_used_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `revoked_at` | `TIMESTAMPTZ` | NULL |
+
+- `uq_solution_clients_client_id`: `UNIQUE (client_id)`
+- `ck_solution_clients_status`: `CHECK (status IN ('active', 'revoked'))`
+- index `idx_solution_clients_solution_id`: `(solution_id)`
+
+### `companies`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `slug` | `VARCHAR(100)` | NOT NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_companies_slug`: `UNIQUE (slug)`
+- `ck_companies_status`: `CHECK (status IN ('active', 'suspended', 'closed'))`
+
+### `company_members`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `joined_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_company_members`: `PRIMARY KEY (company_id, user_id)`
+- `ck_company_members_status`: `CHECK (status IN ('invited', 'active', 'inactive'))`
+- index `idx_company_members_user_id`: `(user_id)`
+
+### `branches`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `deleted_at` | `TIMESTAMPTZ` | NULL |
+
+- `ck_branches_status`: `CHECK (status IN ('active', 'inactive'))`
+- unique index `uq_branches_company_code`: `(company_id, code) WHERE deleted_at IS NULL`
+- index `idx_branches_company_id`: `(company_id)`
+
+### `benefits`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `value_type` | `VARCHAR(30)` | NOT NULL |
+| `aggregation_strategy` | `VARCHAR(30)` | NOT NULL |
+| `unit` | `VARCHAR(50)` | NULL |
+| `metering` | `VARCHAR(30)` | NOT NULL DEFAULT 'none' |
+| `usage_reset` | `VARCHAR(30)` | NOT NULL DEFAULT 'never' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_benefits_solution_code`: `UNIQUE (solution_id, code)`
+- `uq_benefits_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_benefits_value_type`: `CHECK (value_type IN ('boolean', 'integer', 'decimal', 'string', 'json'))`
+- `ck_benefits_aggregation_strategy`: `CHECK (aggregation_strategy IN ('sum', 'max', 'min', 'override', 'any_true'))`
+- `ck_benefits_metering`: `CHECK (metering IN ('none', 'counter', 'gauge'))`
+- `ck_benefits_usage_reset`: `CHECK (usage_reset IN ('never', 'billing_period', 'monthly'))`
+- index `idx_benefits_solution_id`: `(solution_id)`
+
+### `plans`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `price` | `NUMERIC(18,2)` | NOT NULL DEFAULT 0 |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
+| `billing_cycle` | `VARCHAR(30)` | NOT NULL DEFAULT 'monthly' |
+| `is_active` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `deleted_at` | `TIMESTAMPTZ` | NULL |
+
+- `uq_plans_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_plans_billing_cycle`: `CHECK (billing_cycle IN ('monthly', 'yearly'))`
+- `ck_plans_price`: `CHECK (price >= 0)`
+- unique index `uq_plans_solution_code`: `(solution_id, code) WHERE deleted_at IS NULL`
+- index `idx_plans_solution_id`: `(solution_id)`
+
+### `plan_benefits`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `plan_id` | `UUID` | NOT NULL |
+| `benefit_id` | `UUID` | NOT NULL |
+| `solution_id` | `UUID` | NOT NULL |
+| `value` | `JSONB` | NOT NULL |
+
+- `pk_plan_benefits`: `PRIMARY KEY (plan_id, benefit_id)`
+- `fk_plan_benefits_plan`: `FOREIGN KEY (plan_id, solution_id) REFERENCES plans (id, solution_id)`
+- `fk_plan_benefits_benefit`: `FOREIGN KEY (benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+- index `idx_plan_benefits_benefit_id`: `(benefit_id)`
+
+### `addons`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `price` | `NUMERIC(18,2)` | NOT NULL DEFAULT 0 |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
+| `billing_cycle` | `VARCHAR(30)` | NOT NULL DEFAULT 'monthly' |
+| `is_active` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `deleted_at` | `TIMESTAMPTZ` | NULL |
+
+- `uq_addons_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_addons_billing_cycle`: `CHECK (billing_cycle IN ('monthly', 'yearly'))`
+- `ck_addons_price`: `CHECK (price >= 0)`
+- unique index `uq_addons_solution_code`: `(solution_id, code) WHERE deleted_at IS NULL`
+- index `idx_addons_solution_id`: `(solution_id)`
+
+### `addon_benefits`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `addon_id` | `UUID` | NOT NULL |
+| `benefit_id` | `UUID` | NOT NULL |
+| `solution_id` | `UUID` | NOT NULL |
+| `value` | `JSONB` | NOT NULL |
+
+- `pk_addon_benefits`: `PRIMARY KEY (addon_id, benefit_id)`
+- `fk_addon_benefits_addon`: `FOREIGN KEY (addon_id, solution_id) REFERENCES addons (id, solution_id)`
+- `fk_addon_benefits_benefit`: `FOREIGN KEY (benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+- index `idx_addon_benefits_benefit_id`: `(benefit_id)`
+
+### `subscriptions`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `plan_id` | `UUID` | NOT NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `billing_cycle` | `VARCHAR(30)` | NOT NULL |
+| `current_period_start` | `TIMESTAMPTZ` | NULL |
+| `current_period_end` | `TIMESTAMPTZ` | NULL |
+| `price_at_purchase` | `NUMERIC(18,2)` | NOT NULL |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_subscriptions_id_solution`: `UNIQUE (id, solution_id)`
+- `fk_subscriptions_plan`: `FOREIGN KEY (plan_id, solution_id) REFERENCES plans (id, solution_id)`
+- `ck_subscriptions_status`: `CHECK (status IN ('trialing', 'active', 'past_due', 'canceled', 'expired'))`
+- `ck_subscriptions_billing_cycle`: `CHECK (billing_cycle IN ('monthly', 'yearly'))`
+- unique index `uq_subscriptions_live_company_solution`: `(company_id, solution_id) WHERE status IN ('trialing', 'active', 'past_due')`
+- index `idx_subscriptions_company_id`: `(company_id)`
+- index `idx_subscriptions_solution_id`: `(solution_id)`
+
+### `subscription_addons`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `subscription_id` | `UUID` | NOT NULL |
+| `addon_id` | `UUID` | NOT NULL |
+| `solution_id` | `UUID` | NOT NULL |
+| `quantity` | `INTEGER` | NOT NULL DEFAULT 1 |
+| `unit_price_at_purchase` | `NUMERIC(18,2)` | NOT NULL |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_subscription_addons_subscription_addon`: `UNIQUE (subscription_id, addon_id)`
+- `fk_subscription_addons_subscription`: `FOREIGN KEY (subscription_id, solution_id) REFERENCES subscriptions (id, solution_id)`
+- `fk_subscription_addons_addon`: `FOREIGN KEY (addon_id, solution_id) REFERENCES addons (id, solution_id)`
+- `ck_subscription_addons_quantity`: `CHECK (quantity > 0)`
+- `ck_subscription_addons_status`: `CHECK (status IN ('active', 'canceled'))`
+- index `idx_subscription_addons_subscription_id`: `(subscription_id)`
+
+### `subscription_benefit_snapshots`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `subscription_id` | `UUID` | NOT NULL REFERENCES subscriptions (id) |
+| `subscription_addon_id` | `UUID` | NULL REFERENCES subscription_addons (id) |
+| `benefit_id` | `UUID` | NOT NULL REFERENCES benefits (id) |
+| `value` | `JSONB` | NOT NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_sub_benefit_snapshots`: `UNIQUE NULLS NOT DISTINCT (subscription_id, subscription_addon_id, benefit_id)`
+- index `idx_sub_benefit_snapshots_subscription_id`: `(subscription_id)`
+
+### `usage_records`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL |
+| `benefit_id` | `UUID` | NOT NULL |
+| `mode` | `VARCHAR(30)` | NOT NULL |
+| `quantity` | `NUMERIC(18,4)` | NOT NULL |
+| `idempotency_key` | `VARCHAR(150)` | NOT NULL |
+| `reported_by_client_id` | `UUID` | NOT NULL REFERENCES solution_clients (id) |
+| `occurred_at` | `TIMESTAMPTZ` | NOT NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `fk_usage_records_benefit`: `FOREIGN KEY (benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+- `uq_usage_records_idempotency`: `UNIQUE (solution_id, idempotency_key)`
+- `ck_usage_records_mode`: `CHECK (mode IN ('delta', 'absolute'))`
+- index `idx_usage_records_company_benefit`: `(company_id, benefit_id, occurred_at)`
+
+### `company_usage`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL |
+| `benefit_id` | `UUID` | NOT NULL |
+| `period_start` | `TIMESTAMPTZ` | NOT NULL |
+| `period_end` | `TIMESTAMPTZ` | NULL |
+| `used` | `NUMERIC(18,4)` | NOT NULL DEFAULT 0 |
+| `last_occurred_at` | `TIMESTAMPTZ` | NULL |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_company_usage`: `PRIMARY KEY (company_id, benefit_id, period_start)`
+- `fk_company_usage_benefit`: `FOREIGN KEY (benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+
+### `permission_groups`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `parent_id` | `UUID` | NULL |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `sort_order` | `INT` | NOT NULL DEFAULT 0 |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `source` | `VARCHAR(10)` | NOT NULL DEFAULT 'sync' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_permission_groups_solution_code`: `UNIQUE (solution_id, code)`
+- `uq_permission_groups_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_permission_groups_status`: `CHECK (status IN ('active', 'deprecated'))`
+- `ck_permission_groups_source`: `CHECK (source IN ('sync', 'manual'))`
+- `ck_permission_groups_parent_not_self`: `CHECK (parent_id IS NULL OR parent_id <> id)`
+- `fk_permission_groups_parent`: `FOREIGN KEY (parent_id, solution_id) REFERENCES permission_groups (id, solution_id)`
+- index `idx_permission_groups_parent`: `(parent_id)`
+
+### `solution_scope_types`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `code` | `VARCHAR(30)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `parent_type` | `VARCHAR(30)` | NOT NULL DEFAULT 'company' |
+| `sort_order` | `INT` | NOT NULL DEFAULT 0 |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `source` | `VARCHAR(10)` | NOT NULL DEFAULT 'sync' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_solution_scope_types_solution_code`: `UNIQUE (solution_id, code)`
+- `ck_solution_scope_types_code`: `CHECK (code ~ '^[a-z][a-z0-9_]*$' AND code NOT IN ('company', 'branch'))`
+- `ck_solution_scope_types_parent`: `CHECK (parent_type IN ('company', 'branch'))`
+- `ck_solution_scope_types_status`: `CHECK (status IN ('active', 'deprecated'))`
+- `ck_solution_scope_types_source`: `CHECK (source IN ('sync', 'manual'))`
+
+### `permissions`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `code` | `VARCHAR(150)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `source` | `VARCHAR(10)` | NOT NULL DEFAULT 'sync' |
+| `group_id` | `UUID` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_permissions_solution_code`: `UNIQUE (solution_id, code)`
+- `uq_permissions_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_permissions_status`: `CHECK (status IN ('active', 'deprecated'))`
+- `ck_permissions_source`: `CHECK (source IN ('sync', 'manual'))`
+- `fk_permissions_group`: `FOREIGN KEY (group_id, solution_id) REFERENCES permission_groups (id, solution_id)`
+- index `idx_permissions_group`: `(group_id)`
+
+### `roles`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `company_id` | `UUID` | NULL REFERENCES companies (id) |
+| `code` | `VARCHAR(100)` | NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `description` | `TEXT` | NULL |
+| `is_system` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `deleted_at` | `TIMESTAMPTZ` | NULL |
+
+- `uq_roles_id_solution`: `UNIQUE (id, solution_id)`
+- `ck_roles_system_global`: `CHECK (NOT is_system OR company_id IS NULL)`
+- unique index `uq_roles_global_code`: `(solution_id, code) WHERE company_id IS NULL AND deleted_at IS NULL`
+- unique index `uq_roles_company_code`: `(solution_id, company_id, code) WHERE company_id IS NOT NULL AND deleted_at IS NULL`
+- index `idx_roles_solution_id`: `(solution_id)`
+- index `idx_roles_company_solution`: `(company_id, solution_id)`
+
+### `role_permissions`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `role_id` | `UUID` | NOT NULL |
+| `permission_id` | `UUID` | NOT NULL |
+| `solution_id` | `UUID` | NOT NULL |
+| `scope_type` | `VARCHAR(30)` | NOT NULL DEFAULT 'company' |
+
+- `pk_role_permissions`: `PRIMARY KEY (role_id, permission_id)`
+- `fk_role_permissions_role`: `FOREIGN KEY (role_id, solution_id) REFERENCES roles (id, solution_id)`
+- `fk_role_permissions_permission`: `FOREIGN KEY (permission_id, solution_id) REFERENCES permissions (id, solution_id)`
+- `ck_role_permissions_scope_type`: `CHECK (scope_type ~ '^[a-z][a-z0-9_]*$')`
+- index `idx_role_permissions_permission_id`: `(permission_id)`
+
+### `user_role_assignments`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL |
+| `user_id` | `UUID` | NOT NULL |
+| `role_id` | `UUID` | NOT NULL REFERENCES roles (id) |
+| `scope_values` | `JSONB` | NOT NULL DEFAULT '{}' |
+| `scope_labels` | `JSONB` | NOT NULL DEFAULT '{}' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `fk_user_role_assignments_member`: `FOREIGN KEY (company_id, user_id) REFERENCES company_members (company_id, user_id)`
+- `uq_user_role_assignments`: `UNIQUE (user_id, role_id, company_id, scope_values)`
+- `ck_user_role_assignments_scope_values`: `CHECK (jsonb_typeof(scope_values) = 'object')`
+- `ck_user_role_assignments_scope_labels`: `CHECK (jsonb_typeof(scope_labels) = 'object')`
+- index `idx_user_role_assignments_user_company`: `(user_id, company_id)`
+- index `idx_user_role_assignments_role`: `(role_id)`
+- index `idx_user_role_assignments_scope_values`: `USING GIN (scope_values)`
+
+### `webhook_endpoints`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `url` | `TEXT` | NOT NULL |
+| `secret_encrypted` | `TEXT` | NOT NULL |
+| `event_types` | `TEXT[]` | NOT NULL |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `ck_webhook_endpoints_status`: `CHECK (status IN ('active', 'disabled'))`
+- index `idx_webhook_endpoints_solution_id`: `(solution_id)`
+
+### `webhook_deliveries`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `event_id` | `UUID` | NOT NULL REFERENCES events (id) |
+| `webhook_endpoint_id` | `UUID` | NOT NULL REFERENCES webhook_endpoints (id) |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'pending' |
+| `attempt_count` | `INTEGER` | NOT NULL DEFAULT 0 |
+| `next_attempt_at` | `TIMESTAMPTZ` | NULL |
+| `last_response_code` | `INTEGER` | NULL |
+| `last_error` | `TEXT` | NULL |
+| `delivered_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_webhook_deliveries_event_endpoint`: `UNIQUE (event_id, webhook_endpoint_id)`
+- `ck_webhook_deliveries_status`: `CHECK (status IN ('pending', 'success', 'failed', 'dead'))`
+- index `idx_webhook_deliveries_pending`: `(next_attempt_at) WHERE status IN ('pending', 'failed')`
+
+### `auth_authorization_codes`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `code_hash` | `TEXT` | NOT NULL |
+| `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `company_id` | `UUID` | NULL REFERENCES companies (id) |
+| `parent_session_id` | `UUID` | NOT NULL REFERENCES auth_sessions (id) |
+| `redirect_uri` | `TEXT` | NOT NULL |
+| `code_challenge` | `TEXT` | NOT NULL |
+| `code_challenge_method` | `VARCHAR(10)` | NOT NULL |
+| `expires_at` | `TIMESTAMPTZ` | NOT NULL |
+| `used_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_auth_authorization_codes_code_hash`: `UNIQUE (code_hash)`
+- `ck_auth_authorization_codes_method`: `CHECK (code_challenge_method IN ('S256'))`
+- index `idx_auth_authorization_codes_expires_at`: `(expires_at)`
