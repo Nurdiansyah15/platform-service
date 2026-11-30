@@ -82,6 +82,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/companies/{companyId}/summary` |  | Member, atau service `users:read` | Ringkasan jumlah |
 | GET | `/companies/{companyId}/members` | ✓ | Member, atau service `users:read` | Filter `user_ids` (maks 100) |
 | POST | `/companies/{companyId}/users/{userId}/password-reset` |  | Member dengan `member.manage`, atau service `users:write` | Link sekali pakai atau email |
+| PATCH | `/companies/{companyId}/users/{userId}/identifiers` |  | Member dengan `member.manage`, atau service `users:write` | Email, telepon, username |
 | POST | `/companies/{companyId}/members` | ✓ | Member dengan `member.manage`, atau service `users:write` | User yang sudah ada |
 | POST | `/companies/{companyId}/users` |  | Member dengan `member.manage`, atau service `users:write` | Buat user sekaligus member |
 | GET | `/companies/{companyId}/members/{userId}` |  | Member, atau service `users:read` |  |

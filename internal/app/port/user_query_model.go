@@ -9,7 +9,8 @@ import (
 type UserListReadQuery struct {
 	Status          *string
 	IsPlatformAdmin *bool
-	Search          *string // email / name
+	Search          *string // email / name / username
+	SearchPhone     string  // nomor E.164 (cocok persis)
 	dto.PaginationParams
 }
 

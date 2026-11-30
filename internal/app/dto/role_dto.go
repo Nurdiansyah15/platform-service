@@ -68,7 +68,9 @@ type RoleHolderResponse struct {
 	AssignmentID string            `json:"assignment_id"`
 	UserID       string            `json:"user_id"`
 	Name         string            `json:"name"`
-	Email        string            `json:"email"`
+	Email        *string           `json:"email"`
+	Phone        *string           `json:"phone"`
+	Username     *string           `json:"username"`
 	ScopeValues  map[string]string `json:"scope_values"`
 	ScopeLabels  map[string]string `json:"scope_labels"`
 	Scopes       []AssignmentScope `json:"scopes"`

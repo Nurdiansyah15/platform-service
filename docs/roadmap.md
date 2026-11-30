@@ -420,6 +420,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET /users/me`, `PATCH /users/me` (ganti password wajib `current_password`)
 - [x] `GET /users`, `GET /users/{userId}` (+ keanggotaan company), `PATCH /users/{userId}`, `PATCH /users/{userId}/status`
 - [x] Deteksi pemakaian ulang refresh token
+- [x] Identifier login email, telepon, username; email opsional (2026-11-30, [plan B3](plan/auth-authz.md#b3--identifier-login))
 - [x] Email, lupa/reset password, reset oleh company, verifikasi email, kebijakan & riwayat password (2026-11-30, [plan B2](plan/auth-authz.md#b2--email--reset-password))
 - [x] Trusted proxy, rate limit, lockout, dan pencabutan sesi saat password berubah (2026-11-30, [plan B1](plan/auth-authz.md#b1--keamanan-login--sesi))
 - [x] SSO console → solution (authorization code + PKCE): `POST /auth/authorize` (hanya sesi console), `POST /auth/token-exchange` (sesi baru ber-`parent_session_id`; logout console mencabut sesi turunan), `GET /auth/apps` (launcher / menu apps); solution: `launch_url`, `icon_url`, `redirect_uris`

@@ -67,11 +67,19 @@ Batas IP sengaja longgar, karena satu kantor di balik NAT atau backend solution 
 
 Worker membersihkan penghitung kedaluwarsa dan riwayat token setiap 10 menit.
 
+## Identifier login
+
+`POST /auth/login` menerima `identifier` (atau `email`, nama lama; isi salah satu). Jenisnya ditentukan dari bentuknya: mengandung `@` → email; diawali `+`, `(`, atau angka → telepon; selainnya → username. Semua normalisasi dan pencarian lewat `user/service.Identifiers`.
+
+Penghitung rate limit memakai bentuk baku identifier, dan lockout dihitung per **akun**, sehingga variasi penulisan atau berganti identifier tidak menambah kesempatan menebak.
+
+Ganti email sendiri memakai token `email_change`. Alamat yang sudah dimiliki akun lain mendapat respons yang sama tetapi tidak dikirimi apa pun, agar tidak dapat dipakai memeriksa email terdaftar; bentrok yang baru terjadi kemudian ditolak 409 saat konfirmasi.
+
 ## Pemulihan akun
 
 **Kebijakan password** (`user/service.PasswordPolicy`, dipakai lewat `usecase/password.Manager`): minimal `PASSWORD_MIN_LENGTH` (12) karakter, maksimal 72 byte, gabungan huruf dan angka/simbol kecuali frasa ≥ 20 karakter, dan tidak sama dengan password sekarang maupun `PASSWORD_HISTORY_COUNT` (5) terakhir. Hanya berlaku untuk password baru.
 
-**Lupa password.** Request hanya menaruh pekerjaan ke antrean; akun dicari oleh worker. Langkah, respons (202), dan waktunya sama untuk akun yang ada maupun tidak.
+**Lupa password.** Identifier apa pun boleh dipakai; tautan selalu dikirim ke email akun. Request hanya menaruh pekerjaan ke antrean; akun dicari oleh worker. Langkah, respons (202), dan waktunya sama untuk akun yang ada maupun tidak.
 
 **Token** (`user_tokens`): 256 bit, hanya hash yang disimpan, sekali pakai, satu token hidup per tujuan. Token dari email berlaku `RESET_TOKEN_TTL` (30 menit), link dari admin `RESET_LINK_TTL` (24 jam). Semua token dibatalkan saat password atau email berubah. Password yang melanggar aturan tidak menghanguskan token.
 

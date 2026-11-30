@@ -3,11 +3,18 @@ package constant
 import domainerr "platform-service/internal/domain/errors"
 
 const (
-	CodeUserNotFound        domainerr.Code = "DOMAIN_USER_NOT_FOUND"
-	CodeUserEmailDuplicate  domainerr.Code = "DOMAIN_USER_EMAIL_DUPLICATE"
-	CodeUserEmailInvalid    domainerr.Code = "DOMAIN_USER_EMAIL_INVALID"
-	CodeUserNameInvalid     domainerr.Code = "DOMAIN_USER_NAME_INVALID"
-	CodeUserPasswordInvalid domainerr.Code = "DOMAIN_USER_PASSWORD_INVALID"
+	CodeUserNotFound          domainerr.Code = "DOMAIN_USER_NOT_FOUND"
+	CodeUserEmailDuplicate    domainerr.Code = "DOMAIN_USER_EMAIL_DUPLICATE"
+	CodeUserEmailInvalid      domainerr.Code = "DOMAIN_USER_EMAIL_INVALID"
+	CodeUserNameInvalid       domainerr.Code = "DOMAIN_USER_NAME_INVALID"
+	CodeUserPasswordInvalid   domainerr.Code = "DOMAIN_USER_PASSWORD_INVALID"
+	CodeUserPhoneDuplicate    domainerr.Code = "DOMAIN_USER_PHONE_DUPLICATE"
+	CodeUserPhoneInvalid      domainerr.Code = "DOMAIN_USER_PHONE_INVALID"
+	CodeUserUsernameDuplicate domainerr.Code = "DOMAIN_USER_USERNAME_DUPLICATE"
+	CodeUserUsernameInvalid   domainerr.Code = "DOMAIN_USER_USERNAME_INVALID"
+	// CodeUserIdentifierRequired — minimal satu dari email, telepon, username harus terisi.
+	CodeUserIdentifierRequired domainerr.Code = "DOMAIN_USER_IDENTIFIER_REQUIRED"
+	CodeUserEmailMissing       domainerr.Code = "DOMAIN_USER_EMAIL_MISSING"
 	// CodeUserPasswordReused — sama dengan password sekarang / yang baru dipakai.
 	CodeUserPasswordReused domainerr.Code = "DOMAIN_USER_PASSWORD_REUSED"
 	// CodeUserTokenInvalid — satu kode untuk token tidak ada, terpakai, kedaluwarsa, atau tidak berlaku lagi.

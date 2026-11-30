@@ -52,11 +52,12 @@ func mapCompanyDomainError(err error) error {
 	case constant.CodeCompanyAccessDenied, constant.CodeCompanyNotActive, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeCompanySlugDuplicate, constant.CodeMemberAlreadyExists, constant.CodeBranchCodeDuplicate,
-		userconstant.CodeUserEmailDuplicate:
+		userconstant.CodeUserEmailDuplicate, userconstant.CodeUserPhoneDuplicate, userconstant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeCompanyNameInvalid, constant.CodeCompanySlugInvalid, constant.CodeCompanyStatusInvalid,
 		constant.CodeMemberStatusInvalid, constant.CodeMemberUserNotFound, constant.CodeMemberIdentityRequired,
 		constant.CodeTimezoneInvalid, constant.CodeOrgCodeInvalid, constant.CodeOrgNameInvalid, constant.CodeOrgStatusInvalid,
+		userconstant.CodeUserPhoneInvalid, userconstant.CodeUserUsernameInvalid, userconstant.CodeUserIdentifierRequired,
 		userconstant.CodeUserEmailInvalid, userconstant.CodeUserNameInvalid, userconstant.CodeUserPasswordInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:

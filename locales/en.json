@@ -52,7 +52,7 @@
   "DOMAIN_USER_CURRENT_PASSWORD_INVALID": "The current password is incorrect.",
   "DOMAIN_USER_PERSISTENCE_FAILED": "Failed to save user.",
   "DOMAIN_USER_QUERY_FAILED": "Failed to load user.",
-  "DOMAIN_AUTH_INVALID_CREDENTIALS": "Invalid email or password.",
+  "DOMAIN_AUTH_INVALID_CREDENTIALS": "Incorrect sign-in details.",
   "DOMAIN_AUTH_USER_NOT_ACTIVE": "Your account is not active.",
   "DOMAIN_AUTH_SOLUTION_UNAVAILABLE": "The requested solution is not available.",
   "DOMAIN_AUTH_REFRESH_TOKEN_INVALID": "Refresh token is invalid or expired.",
@@ -235,5 +235,17 @@
   "MAIL_PASSWORD_RESET_BUTTON": "Choose a new password",
   "MAIL_VERIFY_EMAIL_SUBJECT": "Verify your %s email",
   "MAIL_VERIFY_EMAIL_BODY": "Open the link below to verify the email of your %s account.",
-  "MAIL_VERIFY_EMAIL_BUTTON": "Verify email"
+  "MAIL_VERIFY_EMAIL_BUTTON": "Verify email",
+  "DOMAIN_USER_PHONE_DUPLICATE": "The phone number is already used by another account.",
+  "DOMAIN_USER_PHONE_INVALID": "Invalid phone number. Example: 081234567890 or +6281234567890.",
+  "DOMAIN_USER_USERNAME_DUPLICATE": "The username is already used by another account.",
+  "DOMAIN_USER_USERNAME_INVALID": "Invalid username: 3-50 characters, starting with a letter, lowercase letters, digits, dots, underscores, or dashes only.",
+  "DOMAIN_USER_IDENTIFIER_REQUIRED": "Provide at least one of: email, phone number, or username.",
+  "DOMAIN_USER_EMAIL_MISSING": "This account has no email.",
+  "MAIL_EMAIL_CHANGE_SUBJECT": "Confirm your new %s email",
+  "MAIL_EMAIL_CHANGE_BODY": "Open the link below to use this address as the email of your %s account.",
+  "MAIL_EMAIL_CHANGE_BUTTON": "Confirm email",
+  "MAIL_EMAIL_CHANGED_SUBJECT": "Your %s email was changed",
+  "MAIL_EMAIL_CHANGED_BODY": "The email of your %s account was just changed, so this address is no longer linked to it. If this was not you, contact your admin immediately.",
+  "MAIL_EMAIL_CHANGED_BUTTON": "Open the sign-in page"
 }

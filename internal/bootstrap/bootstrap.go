@@ -189,11 +189,16 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		KeyStore: keyStore,
 		Logger:   opts.Logger,
 	})
+	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
+		DB: opts.DB, Passwords: passwords, Mail: mailQueue, Revoker: revoker, Guard: loginGuard, Limiter: rateLimiter,
+	})
+	identifiers := userservice.NewIdentifiers(cfg.Auth.PhoneCallingCode)
 	userUC := user.NewUserUseCase(user.UserDeps{
 		Repo: userRepo, Hasher: hasher, Tx: transactor, Outbox: outbox, Query: persistence.NewPostgresUserQuery(opts.DB),
-		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo,
+		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo, Identifiers: identifiers, Accounts: recoveryUC,
 	})
 	authUC, err := auth.NewAuthUseCase(auth.AuthDeps{
+		Identifiers:         identifiers,
 		SessionQuery:        persistence.NewPostgresSessionQuery(opts.DB),
 		Revoker:             revoker,
 		Guard:               loginGuard,
@@ -227,6 +232,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 
 	orgDeps := organization.OrganizationDeps{
+		Identifiers:  identifiers,
 		Tx:           transactor,
 		Outbox:       outbox,
 		Companies:    companyRepo,
@@ -353,10 +359,6 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		AllowInsecureURL: cfg.Webhook.AllowInsecureURL,
 	})
 
-	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
-		DB: opts.DB, Passwords: passwords, Mail: mailQueue, Revoker: revoker, Guard: loginGuard, Limiter: rateLimiter,
-	})
-
 	// ── Authenticator ───────────────────────────────────────────────────────
 	// JWT diverifikasi dulu, lalu principal divalidasi ulang ke DB
 	// (user: sesi & status user; service: status client & scope terkini).
@@ -444,6 +446,7 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 	memberRepo := persistence.NewPostgresCompanyMemberRepository(p.DB)
 	console := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	return recovery.NewRecoveryUseCase(recovery.RecoveryDeps{
+		Identifiers:        userservice.NewIdentifiers(cfg.Auth.PhoneCallingCode),
 		Tx:                 persistence.NewPostgresTransactor(p.DB),
 		Outbox:             persistence.NewPostgresEventOutbox(),
 		Users:              persistence.NewPostgresUserRepository(p.DB),

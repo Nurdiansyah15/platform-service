@@ -447,6 +447,12 @@
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -4168,6 +4174,101 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/users/{userId}/identifiers": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Email, telepon, dan username unik di seluruh platform. Pembatasan target sama dengan password-reset delivery=link. Email baru belum terverifikasi; token hidup dibatalkan dan alamat lama diberi tahu.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "Update a member's login identifiers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Identifier",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateIdentifiersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.IdentifiersResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
@@ -8614,7 +8715,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Ubah nama dan/atau password. Ganti password wajib menyertakan current_password.",
+                "description": "Ubah nama, telepon, username, email, atau password. Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8648,7 +8749,7 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/dto.UserResponse"
+                                            "$ref": "#/definitions/dto.UpdateMeResponse"
                                         }
                                     }
                                 }
@@ -8667,8 +8768,20 @@
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
                     },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
@@ -9058,6 +9171,10 @@
                     "type": "string",
                     "maxLength": 255
                 },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                },
                 "status": {
                     "type": "string",
                     "enum": [
@@ -9067,6 +9184,10 @@
                 },
                 "user_id": {
                     "type": "string"
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
                 }
             }
         },
@@ -9637,6 +9758,9 @@
                 "name": {
                     "type": "string"
                 },
+                "phone": {
+                    "type": "string"
+                },
                 "role_count": {
                     "description": "RoleCount — jumlah role assignment member di company (semua solution; hanya diisi di list).",
                     "type": "integer"
@@ -9645,6 +9769,9 @@
                     "type": "string"
                 },
                 "user_id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -9863,12 +9990,12 @@
         "dto.CreateCompanyUserRequest": {
             "type": "object",
             "required": [
-                "email",
                 "name",
                 "password"
             ],
             "properties": {
                 "email": {
+                    "description": "Email, Phone, Username — minimal satu.",
                     "type": "string",
                     "maxLength": 255
                 },
@@ -9880,6 +10007,10 @@
                     "type": "string",
                     "maxLength": 72
                 },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                },
                 "status": {
                     "description": "Status member: active (default) atau invited.",
                     "type": "string",
@@ -9887,6 +10018,10 @@
                         "active",
                         "invited"
                     ]
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
                 }
             }
         },
@@ -10183,11 +10318,11 @@
         "dto.CreateUserRequest": {
             "type": "object",
             "required": [
-                "email",
                 "name"
             ],
             "properties": {
                 "email": {
+                    "description": "Email, Phone, Username — minimal satu.",
                     "type": "string",
                     "maxLength": 255
                 },
@@ -10203,6 +10338,10 @@
                     "type": "string",
                     "maxLength": 72
                 },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                },
                 "status": {
                     "type": "string",
                     "enum": [
@@ -10210,6 +10349,10 @@
                         "inactive",
                         "suspended"
                     ]
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
                 }
             }
         },
@@ -10431,6 +10574,26 @@
                 }
             }
         },
+        "dto.IdentifiersResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "email_verified_at": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.JWK": {
             "type": "object",
             "properties": {
@@ -10468,12 +10631,17 @@
         "dto.LoginRequest": {
             "type": "object",
             "required": [
-                "email",
                 "password",
                 "solution"
             ],
             "properties": {
                 "email": {
+                    "description": "Email — nama lama untuk identifier; isi salah satu saja.",
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "identifier": {
+                    "description": "Identifier — email, nomor telepon, atau username.",
                     "type": "string",
                     "maxLength": 255
                 },
@@ -10509,6 +10677,9 @@
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -11037,6 +11208,9 @@
                 "name": {
                     "type": "string"
                 },
+                "phone": {
+                    "type": "string"
+                },
                 "scope_labels": {
                     "type": "object",
                     "additionalProperties": {
@@ -11056,6 +11230,9 @@
                     }
                 },
                 "user_id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -11733,12 +11910,35 @@
                 }
             }
         },
+        "dto.UpdateIdentifiersRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
         "dto.UpdateMeRequest": {
             "type": "object",
             "properties": {
                 "current_password": {
                     "type": "string",
                     "maxLength": 72
+                },
+                "email": {
+                    "description": "Email — alamat baru aktif setelah dikonfirmasi lewat tautan yang dikirim ke sana.",
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
                 },
                 "name": {
                     "type": "string",
@@ -11747,6 +11947,58 @@
                 "password": {
                     "type": "string",
                     "maxLength": 72
+                },
+                "phone": {
+                    "description": "Phone \u0026 Username — \"\" = dikosongkan (minimal satu identifier tetap terisi).",
+                    "type": "string",
+                    "maxLength": 30
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
+        "dto.UpdateMeResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "email_verified_at": {
+                    "description": "EmailVerifiedAt — null = belum terverifikasi.",
+                    "type": "string"
+                },
+                "has_password": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_platform_admin": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pending_email": {
+                    "description": "PendingEmail — email baru yang menunggu konfirmasi (hanya diisi saat baru diminta).",
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },
@@ -11933,6 +12185,7 @@
             "type": "object",
             "properties": {
                 "email": {
+                    "description": "Email, Phone, Username — \"\" = dikosongkan (minimal satu tetap terisi).",
                     "type": "string",
                     "maxLength": 255
                 },
@@ -11946,6 +12199,14 @@
                 "password": {
                     "type": "string",
                     "maxLength": 72
+                },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 30
+                },
+                "username": {
+                    "type": "string",
+                    "maxLength": 50
                 }
             }
         },
@@ -12035,10 +12296,16 @@
                 "name": {
                     "type": "string"
                 },
+                "phone": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -12091,10 +12358,16 @@
                 "name": {
                     "type": "string"
                 },
+                "phone": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }

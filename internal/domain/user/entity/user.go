@@ -13,8 +13,8 @@ import (
 )
 
 type User struct {
-	ID              string
-	Email           valueobject.Email
+	ID string
+	Identifiers
 	Name            string
 	PasswordHash    *string // nil = user belum punya password (mis. diundang)
 	Status          valueobject.UserStatus
@@ -26,7 +26,7 @@ type User struct {
 }
 
 type NewUserParams struct {
-	Email           string
+	Identifiers     Identifiers
 	Name            string
 	PasswordHash    *string // sudah di-hash oleh usecase; divalidasi PasswordPolicy
 	Status          string  // kosong → active
@@ -34,9 +34,8 @@ type NewUserParams struct {
 }
 
 func NewUser(p NewUserParams, now time.Time) (*User, error) {
-	email, err := valueobject.NewEmail(p.Email)
-	if err != nil {
-		return nil, err
+	if p.Identifiers.IsEmpty() {
+		return nil, domainerr.New(constant.CodeUserIdentifierRequired)
 	}
 	name := strings.TrimSpace(p.Name)
 	if name == "" || utf8.RuneCountInString(name) > constant.NameMaxLength {
@@ -44,6 +43,7 @@ func NewUser(p NewUserParams, now time.Time) (*User, error) {
 	}
 	status := valueobject.UserStatusActive
 	if p.Status != "" {
+		var err error
 		if status, err = valueobject.NewUserStatus(p.Status); err != nil {
 			return nil, err
 		}
@@ -51,7 +51,7 @@ func NewUser(p NewUserParams, now time.Time) (*User, error) {
 	now = now.UTC()
 	return &User{
 		ID:              uuid.NewString(),
-		Email:           email,
+		Identifiers:     p.Identifiers,
 		Name:            name,
 		PasswordHash:    p.PasswordHash,
 		Status:          status,
@@ -69,24 +69,14 @@ func (u *User) HasPassword() bool {
 	return u.PasswordHash != nil && *u.PasswordHash != ""
 }
 
-// Update mengganti nama dan/atau email; nil = tidak diubah.
-func (u *User) Update(name, email *string, now time.Time) error {
+// Update mengganti nama; nil = tidak diubah.
+func (u *User) Update(name *string, now time.Time) error {
 	if name != nil {
 		n := strings.TrimSpace(*name)
 		if n == "" || utf8.RuneCountInString(n) > constant.NameMaxLength {
 			return domainerr.New(constant.CodeUserNameInvalid)
 		}
 		u.Name = n
-	}
-	if email != nil {
-		e, err := valueobject.NewEmail(*email)
-		if err != nil {
-			return err
-		}
-		if e != u.Email {
-			u.EmailVerifiedAt = nil
-		}
-		u.Email = e
 	}
 	u.UpdatedAt = now.UTC()
 	return nil

@@ -15,13 +15,24 @@ import (
 	"platform-service/internal/domain/user/entity"
 	"platform-service/internal/domain/user/event"
 	userrepo "platform-service/internal/domain/user/repository"
+	"platform-service/internal/domain/user/service"
 	"platform-service/internal/domain/user/valueobject"
 )
 
+// AccountChanger mengubah identifier beserta akibatnya (token dibatalkan, alamat lama diberi tahu);
+// diimplementasikan usecase recovery. Dipanggil di dalam transaksi dengan user terkunci.
+type AccountChanger interface {
+	ApplyIdentifiers(ctx context.Context, u *entity.User, change service.Change, locale string) error
+	// RequestEmailChange mengembalikan email yang menunggu konfirmasi ("" bila tidak berubah).
+	RequestEmailChange(ctx context.Context, u *entity.User, email, solutionCode, locale string) (string, error)
+}
+
 type UserDeps struct {
-	Repo   userrepo.UserRepository
-	Hasher port.PasswordHasher
-	// Outbox, Query, Revoker, Guard, dan Tokens tidak dipakai seeder (EnsurePlatformAdmin).
+	Identifiers service.Identifiers
+	Accounts    AccountChanger
+	Repo        userrepo.UserRepository
+	Hasher      port.PasswordHasher
+	// Outbox, Query, Revoker, Guard, Tokens, dan Accounts tidak dipakai seeder (EnsurePlatformAdmin).
 	Tx     port.Transactor
 	Outbox port.EventOutbox
 	Query  port.UserQueryReadModel
@@ -50,8 +61,12 @@ func (uc *UserUseCase) Create(ctx context.Context, req dto.CreateUserRequest) (*
 	if err != nil {
 		return nil, mapUserDomainError(err)
 	}
+	ids, err := uc.deps.Identifiers.Build(service.Change{Email: req.Email, Phone: req.Phone, Username: req.Username})
+	if err != nil {
+		return nil, mapUserDomainError(err)
+	}
 	u, err := entity.NewUser(entity.NewUserParams{
-		Email:           req.Email,
+		Identifiers:     ids,
 		Name:            req.Name,
 		PasswordHash:    hash,
 		Status:          req.Status,
@@ -95,7 +110,7 @@ func (uc *UserUseCase) EnsurePlatformAdmin(ctx context.Context, email, name, pas
 	}
 
 	return uc.Create(ctx, dto.CreateUserRequest{
-		Email:           email,
+		Email:           &email,
 		Name:            name,
 		Password:        &password,
 		IsPlatformAdmin: true,
@@ -107,7 +122,7 @@ func (uc *UserUseCase) EnsurePlatformAdmin(ctx context.Context, email, name, pas
 // Required — auth: user (platform admin) | scope: -
 func (uc *UserUseCase) List(ctx context.Context, req dto.ListUserQuery) ([]dto.UserResponse, dto.Meta, error) {
 	items, meta, err := uc.deps.Query.List(ctx, port.UserListReadQuery{
-		Status: req.Status, IsPlatformAdmin: req.IsPlatformAdmin, Search: req.Search, PaginationParams: req.PaginationParams,
+		Status: req.Status, IsPlatformAdmin: req.IsPlatformAdmin, Search: req.Search, SearchPhone: uc.searchPhone(req.Search), PaginationParams: req.PaginationParams,
 	})
 	if err != nil {
 		return nil, dto.Meta{}, mapUserDomainError(err)
@@ -134,7 +149,7 @@ func (uc *UserUseCase) Get(ctx context.Context, id string) (*dto.UserDetailRespo
 // Admin tidak boleh mencabut flag admin dirinya sendiri.
 //
 // Required — auth: user (platform admin) | scope: -
-func (uc *UserUseCase) Update(ctx context.Context, actor *principal.Principal, id string, req dto.UpdateUserRequest) (*dto.UserResponse, error) {
+func (uc *UserUseCase) Update(ctx context.Context, actor *principal.Principal, id string, req dto.UpdateUserRequest, locale string) (*dto.UserResponse, error) {
 	if id == actor.UserID && req.IsPlatformAdmin != nil && !*req.IsPlatformAdmin {
 		return nil, mapUserDomainError(domainerr.New(constant.CodeUserSelfChangeForbidden))
 	}
@@ -148,17 +163,14 @@ func (uc *UserUseCase) Update(ctx context.Context, actor *principal.Principal, i
 		keep = actor.SessionID
 	}
 	resp, err := uc.mutate(ctx, id, event.TypeUserUpdated, func(ctx context.Context, u *entity.User, now time.Time) (bool, error) {
-		email := u.Email
-		if err := u.Update(req.Name, req.Email, now); err != nil {
+		if err := u.Update(req.Name, now); err != nil {
+			return false, err
+		}
+		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Email: req.Email, Phone: req.Phone, Username: req.Username}, locale); err != nil {
 			return false, err
 		}
 		if req.IsPlatformAdmin != nil {
 			u.SetPlatformAdmin(*req.IsPlatformAdmin, now)
-		}
-		if u.Email != email {
-			if err := uc.deps.Tokens.InvalidateAll(ctx, u.ID, now); err != nil {
-				return false, err
-			}
 		}
 		return true, uc.applyPassword(ctx, u, hash, keep, sessionevent.ReasonPasswordReset, now)
 	})
@@ -199,16 +211,17 @@ func (uc *UserUseCase) Me(ctx context.Context, actor *principal.Principal) (*dto
 	return &resp, nil
 }
 
-// UpdateMe mengubah nama / password user yang sedang login. Ganti password wajib
-// menyertakan password lama.
+// UpdateMe mengubah profil user yang sedang login. Ganti password atau email wajib menyertakan
+// password lama; email baru aktif setelah dikonfirmasi.
 //
 // Required — auth: user | scope: -
-func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal, req dto.UpdateMeRequest) (*dto.UserResponse, error) {
+func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal, req dto.UpdateMeRequest, locale string) (*dto.UpdateMeResponse, error) {
 	var (
 		hash     *string
 		verified string
 	)
-	if req.Password != nil {
+	sensitive := req.Password != nil || req.Email != nil
+	if sensitive {
 		u, err := uc.deps.Repo.FindByID(ctx, actor.UserID)
 		if err != nil {
 			return nil, mapUserDomainError(err)
@@ -221,16 +234,45 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 			return nil, mapUserDomainError(err)
 		}
 	}
-	return uc.mutate(ctx, actor.UserID, event.TypeUserUpdated, func(ctx context.Context, u *entity.User, now time.Time) (bool, error) {
+	var pending string
+	resp, err := uc.mutate(ctx, actor.UserID, event.TypeUserUpdated, func(ctx context.Context, u *entity.User, now time.Time) (bool, error) {
 		// Password yang diganti pihak lain setelah diperiksa membatalkan perubahan ini.
-		if hash != nil && (!u.HasPassword() || *u.PasswordHash != verified) {
+		if sensitive && (!u.HasPassword() || *u.PasswordHash != verified) {
 			return false, domainerr.New(constant.CodeUserCurrentPasswordInvalid)
 		}
-		if err := u.Update(req.Name, nil, now); err != nil {
+		if err := u.Update(req.Name, now); err != nil {
 			return false, err
 		}
-		return true, uc.applyPassword(ctx, u, hash, actor.SessionID, sessionevent.ReasonPasswordChanged, now)
+		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Phone: req.Phone, Username: req.Username}, locale); err != nil {
+			return false, err
+		}
+		if err := uc.applyPassword(ctx, u, hash, actor.SessionID, sessionevent.ReasonPasswordChanged, now); err != nil {
+			return false, err
+		}
+		if req.Email == nil {
+			return true, nil
+		}
+		// Setelah applyPassword, yang membatalkan semua token.
+		var err error
+		pending, err = uc.deps.Accounts.RequestEmailChange(ctx, u, *req.Email, actor.SolutionCode, locale)
+		return true, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	out := &dto.UpdateMeResponse{UserResponse: *resp}
+	if pending != "" {
+		out.PendingEmail = &pending
+	}
+	return out, nil
+}
+
+// searchPhone — nomor E.164 bila kata pencarian berupa nomor telepon.
+func (uc *UserUseCase) searchPhone(search *string) string {
+	if search == nil {
+		return ""
+	}
+	return uc.deps.Identifiers.NormalizePhone(*search)
 }
 
 // verifyCurrentPassword memeriksa password lama dengan lockout yang sama dengan login.

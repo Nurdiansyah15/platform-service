@@ -20,26 +20,36 @@ func NewPostgresUserRepository(db *sql.DB) *PostgresUserRepository {
 	return &PostgresUserRepository{db: db}
 }
 
-const userColumns = `id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at`
+const userColumns = `id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at, phone, username`
 
 func (r *PostgresUserRepository) Save(ctx context.Context, u *entity.User) error {
 	const q = `
-		INSERT INTO users (id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO users (id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at,
+			phone, username)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		ON CONFLICT (id) DO UPDATE SET
 			email = EXCLUDED.email,
 			name = EXCLUDED.name,
 			password_hash = EXCLUDED.password_hash,
 			status = EXCLUDED.status,
 			is_platform_admin = EXCLUDED.is_platform_admin,
-			email_verified_at = EXCLUDED.email_verified_at
+			email_verified_at = EXCLUDED.email_verified_at,
+			phone = EXCLUDED.phone,
+			username = EXCLUDED.username
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
-		u.ID, u.Email.Value(), u.Name, u.PasswordHash, u.Status.String(), u.IsPlatformAdmin, u.CreatedAt, u.UpdatedAt, u.EmailVerifiedAt,
+		u.ID, u.Email.Ptr(), u.Name, u.PasswordHash, u.Status.String(), u.IsPlatformAdmin, u.CreatedAt, u.UpdatedAt, u.EmailVerifiedAt,
+		u.Phone.Ptr(), u.Username.Ptr(),
 	).Scan(&u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
+			switch constraintName(err) {
+			case "uq_users_phone":
+				return domainerr.New(constant.CodeUserPhoneDuplicate)
+			case "uq_users_username":
+				return domainerr.New(constant.CodeUserUsernameDuplicate)
+			}
 			return domainerr.New(constant.CodeUserEmailDuplicate)
 		}
 		return domainerr.Wrap(constant.CodeUserPersistenceFailed, err)
@@ -59,6 +69,14 @@ func (r *PostgresUserRepository) FindByIDForUpdate(ctx context.Context, id strin
 	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1 FOR UPDATE`, id)
 }
 
+func (r *PostgresUserRepository) FindByPhone(ctx context.Context, phone valueobject.Phone) (*entity.User, error) {
+	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE phone = $1`, phone.Value())
+}
+
+func (r *PostgresUserRepository) FindByUsername(ctx context.Context, username valueobject.Username) (*entity.User, error) {
+	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE username = $1`, username.Value())
+}
+
 func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) (*entity.User, error) {
 	normalized, err := valueobject.NewEmail(email)
 	if err != nil {
@@ -69,19 +87,32 @@ func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) 
 
 func (r *PostgresUserRepository) findOne(ctx context.Context, q string, args ...any) (*entity.User, error) {
 	var (
-		u             entity.User
-		email, status string
+		u                      entity.User
+		status                 string
+		email, phone, username *string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).
-		Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt)
+		Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt, &phone, &username)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeUserNotFound)
 		}
 		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
 	}
-	if u.Email, err = valueobject.NewEmail(email); err != nil {
-		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+	if email != nil {
+		if u.Email, err = valueobject.NewEmail(*email); err != nil {
+			return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+		}
+	}
+	if phone != nil {
+		if u.Phone, err = valueobject.PhoneFromE164(*phone); err != nil {
+			return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+		}
+	}
+	if username != nil {
+		if u.Username, err = valueobject.NewUsername(*username); err != nil {
+			return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+		}
 	}
 	if u.Status, err = valueobject.NewUserStatus(status); err != nil {
 		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)

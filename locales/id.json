@@ -52,7 +52,7 @@
   "DOMAIN_USER_CURRENT_PASSWORD_INVALID": "Password lama salah.",
   "DOMAIN_USER_PERSISTENCE_FAILED": "Gagal menyimpan user.",
   "DOMAIN_USER_QUERY_FAILED": "Gagal memuat user.",
-  "DOMAIN_AUTH_INVALID_CREDENTIALS": "Email atau password salah.",
+  "DOMAIN_AUTH_INVALID_CREDENTIALS": "Email, nomor telepon, username, atau password salah.",
   "DOMAIN_AUTH_USER_NOT_ACTIVE": "Akun Anda tidak aktif.",
   "DOMAIN_AUTH_SOLUTION_UNAVAILABLE": "Solution yang diminta tidak tersedia.",
   "DOMAIN_AUTH_REFRESH_TOKEN_INVALID": "Refresh token tidak valid atau sudah kedaluwarsa.",
@@ -235,5 +235,17 @@
   "MAIL_PASSWORD_RESET_BUTTON": "Buat password baru",
   "MAIL_VERIFY_EMAIL_SUBJECT": "Verifikasi email %s",
   "MAIL_VERIFY_EMAIL_BODY": "Buka tautan berikut untuk memverifikasi email akunmu di %s.",
-  "MAIL_VERIFY_EMAIL_BUTTON": "Verifikasi email"
+  "MAIL_VERIFY_EMAIL_BUTTON": "Verifikasi email",
+  "DOMAIN_USER_PHONE_DUPLICATE": "Nomor telepon sudah dipakai akun lain.",
+  "DOMAIN_USER_PHONE_INVALID": "Nomor telepon tidak valid. Contoh: 081234567890 atau +6281234567890.",
+  "DOMAIN_USER_USERNAME_DUPLICATE": "Username sudah dipakai akun lain.",
+  "DOMAIN_USER_USERNAME_INVALID": "Username tidak valid: 3-50 karakter, diawali huruf, hanya huruf kecil, angka, titik, garis bawah, atau strip.",
+  "DOMAIN_USER_IDENTIFIER_REQUIRED": "Isi minimal satu: email, nomor telepon, atau username.",
+  "DOMAIN_USER_EMAIL_MISSING": "Akun ini belum punya email.",
+  "MAIL_EMAIL_CHANGE_SUBJECT": "Konfirmasi email baru %s",
+  "MAIL_EMAIL_CHANGE_BODY": "Buka tautan berikut untuk memakai alamat ini sebagai email akunmu di %s.",
+  "MAIL_EMAIL_CHANGE_BUTTON": "Konfirmasi email",
+  "MAIL_EMAIL_CHANGED_SUBJECT": "Email akun %s diganti",
+  "MAIL_EMAIL_CHANGED_BODY": "Email akunmu di %s baru saja diganti, sehingga alamat ini tidak lagi terhubung. Bila bukan kamu yang melakukannya, segera hubungi admin.",
+  "MAIL_EMAIL_CHANGED_BUTTON": "Buka halaman masuk"
 }

@@ -28,9 +28,11 @@ import (
 	"platform-service/internal/domain/user/entity"
 	"platform-service/internal/domain/user/event"
 	userrepo "platform-service/internal/domain/user/repository"
+	"platform-service/internal/domain/user/service"
 )
 
 type RecoveryDeps struct {
+	Identifiers service.Identifiers
 	Tx          port.Transactor
 	Outbox      port.EventOutbox
 	Users       userrepo.UserRepository
@@ -55,7 +57,11 @@ type RecoveryDeps struct {
 	LimitPerIdentifier int
 }
 
-const limitWindow = time.Hour
+const (
+	limitWindow = time.Hour
+	// noticeTTL — pemberitahuan tanpa token boleh terlambat.
+	noticeTTL = 24 * time.Hour
+)
 
 type RecoveryUseCase struct {
 	deps RecoveryDeps
@@ -83,7 +89,7 @@ func (uc *RecoveryUseCase) Policy() dto.PasswordPolicyResponse {
 //
 // Required — auth: publik | scope: -
 func (uc *RecoveryUseCase) Forgot(ctx context.Context, req dto.ForgotPasswordRequest, locale string) error {
-	identifier := strings.ToLower(strings.TrimSpace(req.Identifier))
+	identifier := uc.deps.Identifiers.Key(req.Identifier)
 	if err := uc.limit(ctx, "forgot:"+identifier); err != nil {
 		return err
 	}
@@ -100,11 +106,11 @@ func (uc *RecoveryUseCase) Forgot(ctx context.Context, req dto.ForgotPasswordReq
 }
 
 // ProcessForgot mencari akun dan mengirim link reset. Akun tidak ada, tidak aktif, atau tanpa
-// email diabaikan.
+// email diabaikan. Username dan telepon hanya menunjuk akun; tautannya selalu ke email akun.
 //
 // Required — auth: internal (worker) | scope: -
 func (uc *RecoveryUseCase) ProcessForgot(ctx context.Context, job port.MailJob) error {
-	found, err := uc.deps.Users.FindByEmail(ctx, job.Identifier)
+	found, err := uc.deps.Identifiers.Find(ctx, uc.deps.Users, job.Identifier)
 	if err != nil {
 		if isDomainCode(err, constant.CodeUserNotFound) {
 			return nil
@@ -117,8 +123,8 @@ func (uc *RecoveryUseCase) ProcessForgot(ctx context.Context, job port.MailJob) 
 		if err != nil {
 			return err
 		}
-		// Email dapat berubah sejak permintaan dibuat.
-		if !u.IsActive() || u.Email.Value() != found.Email.Value() {
+		// Identifier dapat berubah sejak permintaan dibuat.
+		if !u.IsActive() || u.Identifiers != found.Identifiers || u.Email.Value() == "" {
 			return nil
 		}
 		return uc.sendToken(ctx, u, entity.PurposePasswordReset, sol, job.Locale)
@@ -221,6 +227,9 @@ func (uc *RecoveryUseCase) SendVerification(ctx context.Context, actor *principa
 		if err != nil || u.EmailVerifiedAt != nil {
 			return err
 		}
+		if u.Email.Value() == "" {
+			return domainerr.New(constant.CodeUserEmailMissing)
+		}
 		return uc.sendToken(ctx, u, entity.PurposeEmailVerification, sol, locale)
 	})
 	if err != nil {
@@ -229,17 +238,17 @@ func (uc *RecoveryUseCase) SendVerification(ctx context.Context, actor *principa
 	return nil
 }
 
-// VerifyEmail menandai email user terverifikasi.
+// VerifyEmail menandai email terverifikasi, atau mengaktifkan email baru yang diminta user.
 //
 // Required — auth: publik (token) | scope: -
-func (uc *RecoveryUseCase) VerifyEmail(ctx context.Context, req dto.VerifyEmailRequest) (*dto.ResetPasswordResponse, error) {
+func (uc *RecoveryUseCase) VerifyEmail(ctx context.Context, req dto.VerifyEmailRequest, locale string) (*dto.ResetPasswordResponse, error) {
 	hash := hashToken(req.Token)
 	invalid := domainerr.New(constant.CodeUserTokenInvalid)
 	tok, err := uc.deps.Tokens.FindValid(ctx, hash, uc.now())
 	if err != nil {
 		return nil, mapRecoveryDomainError(err)
 	}
-	if tok.Purpose != entity.PurposeEmailVerification {
+	if tok.Purpose != entity.PurposeEmailVerification && tok.Purpose != entity.PurposeEmailChange {
 		return nil, mapRecoveryDomainError(invalid)
 	}
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
@@ -251,7 +260,14 @@ func (uc *RecoveryUseCase) VerifyEmail(ctx context.Context, req dto.VerifyEmailR
 		if _, err := uc.deps.Tokens.Consume(ctx, hash, now); err != nil {
 			return err
 		}
-		if !u.IsActive() || *tok.Email != u.Email.Value() {
+		if !u.IsActive() {
+			return invalid
+		}
+		if tok.Purpose == entity.PurposeEmailChange {
+			if err := uc.ApplyIdentifiers(ctx, u, service.Change{Email: tok.Email}, locale); err != nil {
+				return err
+			}
+		} else if *tok.Email != u.Email.Value() {
 			return invalid
 		}
 		u.MarkEmailVerified(now)
@@ -304,23 +320,9 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 
 	resp := &dto.CompanyPasswordResetResponse{Delivery: req.Delivery}
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		u, err := uc.deps.Users.FindByIDForUpdate(ctx, userID)
-		if err != nil {
-			if isDomainCode(err, constant.CodeUserNotFound) {
-				return domainerr.New(orgconstant.CodeMemberNotFound)
-			}
-			return err
-		}
-		m, err := uc.deps.Members.Find(ctx, companyID, userID)
+		u, err := uc.companyTarget(ctx, actor, companyID, userID)
 		if err != nil {
 			return err
-		}
-		if m.IsRemoved() {
-			return domainerr.New(orgconstant.CodeMemberNotFound)
-		}
-		// Diri sendiri wajib lewat ganti password (membutuhkan password lama).
-		if u.IsPlatformAdmin || !u.IsActive() || (actor.IsUser() && actor.UserID == u.ID) {
-			return domainerr.New(constant.CodeResetTargetProtected)
 		}
 		if byEmail {
 			if u.EmailVerifiedAt == nil {
@@ -361,6 +363,30 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 		return nil, mapRecoveryDomainError(err)
 	}
 	return resp, nil
+}
+
+// companyTarget memuat member yang akan diubah admin company, dengan kunci baris. Bukan member →
+// 404; platform admin, akun tidak aktif, atau diri sendiri → ditolak (diri sendiri wajib lewat
+// profil, yang membutuhkan password lama).
+func (uc *RecoveryUseCase) companyTarget(ctx context.Context, actor *principal.Principal, companyID, userID string) (*entity.User, error) {
+	u, err := uc.deps.Users.FindByIDForUpdate(ctx, userID)
+	if err != nil {
+		if isDomainCode(err, constant.CodeUserNotFound) {
+			return nil, domainerr.New(orgconstant.CodeMemberNotFound)
+		}
+		return nil, err
+	}
+	m, err := uc.deps.Members.Find(ctx, companyID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if m.IsRemoved() {
+		return nil, domainerr.New(orgconstant.CodeMemberNotFound)
+	}
+	if u.IsPlatformAdmin || !u.IsActive() || (actor.IsUser() && actor.UserID == u.ID) {
+		return nil, domainerr.New(constant.CodeResetTargetProtected)
+	}
+	return u, nil
 }
 
 // canResetPrivileged — pelaku boleh me-reset pemegang role console di company.
@@ -412,19 +438,26 @@ func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User
 
 // sendToken membuat token dan menaruh email-nya ke antrean (di dalam transaksi, baris user terkunci).
 func (uc *RecoveryUseCase) sendToken(ctx context.Context, u *entity.User, purpose entity.TokenPurpose, sol *solutionentity.Solution, locale string) error {
+	return uc.sendTokenTo(ctx, u, u.Email.Value(), purpose, sol, locale)
+}
+
+func (uc *RecoveryUseCase) sendTokenTo(ctx context.Context, u *entity.User, email string, purpose entity.TokenPurpose,
+	sol *solutionentity.Solution, locale string) error {
 	raw, hash, err := newToken()
 	if err != nil {
 		return err
 	}
 	t := entity.NewUserToken(u.ID, purpose, hash, uc.deps.EmailTTL, uc.now())
-	email := u.Email.Value()
 	t.DeliveredVia, t.Email = entity.DeliveryEmail, &email
 	job := port.MailJob{
 		Kind: port.MailJobMessage, Locale: locale, Template: port.MailTemplatePasswordReset, To: email, Name: u.Name,
 		Link: uc.link(purpose, raw), Minutes: int(uc.deps.EmailTTL.Minutes()),
 	}
-	if purpose == entity.PurposeEmailVerification {
+	switch purpose {
+	case entity.PurposeEmailVerification:
 		job.Template = port.MailTemplateVerifyEmail
+	case entity.PurposeEmailChange:
+		job.Template = port.MailTemplateEmailChange
 	}
 	if sol != nil {
 		t.SolutionID, job.App = &sol.ID, sol.Name
@@ -439,7 +472,7 @@ func (uc *RecoveryUseCase) sendToken(ctx context.Context, u *entity.User, purpos
 // server atau header Referer.
 func (uc *RecoveryUseCase) link(purpose entity.TokenPurpose, raw string) string {
 	path := "/reset-password"
-	if purpose == entity.PurposeEmailVerification {
+	if purpose == entity.PurposeEmailVerification || purpose == entity.PurposeEmailChange {
 		path = "/verify-email"
 	}
 	return uc.deps.ConsoleURL + path + "#token=" + raw

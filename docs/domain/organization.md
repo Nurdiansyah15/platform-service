@@ -4,9 +4,13 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 
 ## User
 
-- Email unik dan disimpan lowercase. Password mengikuti [kebijakan](authentication.md#pemulihan-akun) dan disimpan sebagai hash bcrypt.
+- **Identifier login:** email, nomor telepon, dan username. Masing-masing unik di **seluruh platform** (bukan per company) dan minimal satu terisi; keduanya dijaga constraint database. Email dan username disimpan lowercase, telepon disimpan E.164 (`0812…`, `62812…`, dan `+62812…` adalah nomor yang sama; kode negara default `DEFAULT_PHONE_CALLING_CODE`). Username diawali huruf, sehingga tidak bisa menyerupai telepon atau email.
+- Telepon dan username tidak diverifikasi dan tidak menjadi jalur pemulihan akun. Password mengikuti [kebijakan](authentication.md#pemulihan-akun) dan disimpan sebagai hash bcrypt.
 - Status: `active`, `inactive`, `suspended`. Hanya user `active` yang dapat memakai sesi.
 - User dibuat platform admin (`POST /users`) atau oleh pengelola company (`POST /companies/{companyId}/users`), yang sekaligus menjadikannya member.
+- User mengubah telepon dan username sendiri lewat `PATCH /users/me`. Email baru membutuhkan password lama dan baru aktif setelah dikonfirmasi lewat tautan ke alamat itu.
+- Pengelola company mengubah identifier member lewat `PATCH /companies/{id}/users/{id}/identifiers`, dengan pembatasan target sama seperti [link reset](authentication.md#pemulihan-akun), karena mengganti email setara dengan mengambil alih akun.
+- Email berubah → status verifikasi dihapus, semua token dibatalkan, dan alamat lama diberi tahu.
 - Mengganti password sendiri wajib menyertakan `current_password`.
 
 ## Company

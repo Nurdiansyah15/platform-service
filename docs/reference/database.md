@@ -128,7 +128,9 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | Kolom | Tipe | Constraint |
 |---|---|---|
 | `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
-| `email` | `VARCHAR(255)` | NOT NULL |
+| `email` | `VARCHAR(255)` | NULL; unik (`uq_users_email`), lowercase |
+| `phone` | `VARCHAR(16)` | NULL; E.164, unik (`uq_users_phone`) |
+| `username` | `VARCHAR(50)` | NULL; unik (`uq_users_username`), diawali huruf |
 | `name` | `VARCHAR(255)` | NOT NULL |
 | `password_hash` | `TEXT` | NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
@@ -140,6 +142,8 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 - `uq_users_email`: `UNIQUE (email)`
 - `ck_users_email_lowercase`: `CHECK (email = LOWER(email))`
 - `ck_users_status`: `CHECK (status IN ('active', 'inactive', 'suspended'))`
+- `ck_users_identifier`: minimal satu dari `email`, `phone`, `username` terisi
+- `ck_users_phone`, `ck_users_username`: format
 
 ### `auth_sessions`
 
@@ -185,7 +189,7 @@ Token sekali pakai; hanya hash yang disimpan.
 |---|---|---|
 | `id` | `UUID` | PRIMARY KEY |
 | `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
-| `purpose` | `VARCHAR(30)` | `password_reset`, `activation`, `email_verification` |
+| `purpose` | `VARCHAR(30)` | `password_reset`, `activation`, `email_verification`, `email_change` |
 | `token_hash` | `TEXT` | NOT NULL UNIQUE |
 | `delivered_via` | `VARCHAR(10)` | `email`, `link` |
 | `email` | `VARCHAR(255)` | Alamat tujuan; wajib bila `email` |

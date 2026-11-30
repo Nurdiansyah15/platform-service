@@ -40,13 +40,14 @@ func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 		Body:     fmt.Sprintf(t(job.Template+"_BODY"), app),
 		Link:     job.Link,
 		Button:   t(job.Template + "_BUTTON"),
-		Expiry:   fmt.Sprintf(t("EXPIRY"), job.Minutes),
-		Ignore:   t("IGNORE"),
+	}
+	if job.Minutes > 0 {
+		v.Expiry, v.Ignore = fmt.Sprintf(t("EXPIRY"), job.Minutes), t("IGNORE")
 	}
 	var html bytes.Buffer
 	if err := htmlTemplate.Execute(&html, v); err != nil {
 		return port.MailMessage{}, fmt.Errorf("mail: render: %w", err)
 	}
-	text := strings.Join([]string{v.Greeting, v.Body, v.Link, v.Expiry, v.Ignore}, "\n\n") + "\n"
+	text := strings.TrimRight(strings.Join([]string{v.Greeting, v.Body, v.Link, v.Expiry, v.Ignore}, "\n\n"), "\n") + "\n"
 	return port.MailMessage{To: job.To, Subject: fmt.Sprintf(t(job.Template+"_SUBJECT"), app), Text: text, HTML: html.String()}, nil
 }

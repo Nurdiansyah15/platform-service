@@ -55,6 +55,7 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `LOCKOUT_MAX_ATTEMPTS`, `LOCKOUT_DURATION` | `5`, `15m` | [Lockout](domain/authentication.md#perlindungan-login) |
 | `PASSWORD_MIN_LENGTH`, `PASSWORD_HISTORY_COUNT` | `12`, `5` | Untuk password baru |
 | `CONSOLE_URL` | `http://localhost:3000` | Alamat console; tujuan link di email. Wajib https di production |
+| `DEFAULT_PHONE_CALLING_CODE` | `62` | Kode negara untuk nomor tanpa kode negara. **Jangan diubah** setelah ada data |
 | `RESET_TOKEN_TTL`, `RESET_LINK_TTL` | `30m`, `24h` | Umur token lewat email dan link dari admin |
 | `MAIL_ENABLED` | `true` | `false` untuk instalasi tanpa SMTP |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_TIMEOUT` | —, `587`, —, —, `starttls`, `20s` | `SMTP_TLS`: `starttls`, `tls`, atau `none`. Tanpa host di development, email ditulis ke log worker |

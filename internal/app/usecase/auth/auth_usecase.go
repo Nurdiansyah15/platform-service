@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"platform-service/internal/app/apperror"
@@ -21,9 +20,11 @@ import (
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
 	userrepo "platform-service/internal/domain/user/repository"
+	userservice "platform-service/internal/domain/user/service"
 )
 
 type AuthDeps struct {
+	Identifiers     userservice.Identifiers
 	Tx              port.Transactor
 	Users           userrepo.UserRepository
 	Solutions       solutionrepo.SolutionRepository
@@ -78,7 +79,11 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 		return nil, err
 	}
 
-	identifier := strings.ToLower(strings.TrimSpace(req.Email))
+	raw := req.Identifier
+	if raw == "" {
+		raw = req.Email
+	}
+	identifier := uc.deps.Identifiers.Key(raw)
 	if uc.deps.LoginLimit > 0 {
 		allowed, retryAfter, err := uc.deps.Limiter.Allow(ctx, "login:"+identifier, uc.deps.LoginLimit, uc.deps.LoginWindow)
 		if err != nil {
@@ -89,7 +94,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 		}
 	}
 
-	u, err := uc.deps.Users.FindByEmail(ctx, req.Email)
+	u, err := uc.deps.Identifiers.Find(ctx, uc.deps.Users, raw)
 	if err != nil && !isNotFound(err) {
 		return nil, mapAuthDomainError(err)
 	}

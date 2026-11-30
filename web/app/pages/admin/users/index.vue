@@ -36,7 +36,7 @@ const columns: TableColumn<UserResponse>[] = [
       h(UAvatar, { text: initials(row.original.name), size: 'sm' }),
       h('div', { class: 'min-w-0' }, [
         h('p', { class: 'truncate font-medium text-highlighted' }, row.original.name),
-        h('p', { class: 'truncate text-xs text-muted' }, row.original.email),
+        h('p', { class: 'truncate text-xs text-muted' }, identifierOf(row.original)),
       ]),
     ]),
   },
@@ -68,7 +68,7 @@ function onCreated(u: UserResponse) {
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
-      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama atau email" class="w-full sm:w-72" />
+      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama, email, username, atau nomor" class="w-full sm:w-72" />
       <USelect v-model="status" :items="statusOptions(['active', 'inactive', 'suspended'])" placeholder="Semua status" class="w-44" />
       <USelect v-model="isAdmin" :items="roleItems" placeholder="Semua peran" class="w-44" />
     </div>

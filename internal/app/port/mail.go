@@ -17,6 +17,9 @@ const (
 const (
 	MailTemplatePasswordReset = "PASSWORD_RESET"
 	MailTemplateVerifyEmail   = "VERIFY_EMAIL"
+	MailTemplateEmailChange   = "EMAIL_CHANGE"
+	// MailTemplateEmailChanged — pemberitahuan ke alamat lama (tanpa token).
+	MailTemplateEmailChanged = "EMAIL_CHANGED"
 )
 
 // MailJob — isi satu baris antrean (disimpan terenkripsi).

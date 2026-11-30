@@ -12,7 +12,7 @@ async function logout() {
 }
 
 const items = computed<DropdownMenuItem[][]>(() => [
-  [{ type: 'label', label: auth.user?.name ?? '', description: auth.user?.email ?? '' }],
+  [{ type: 'label', label: auth.user?.name ?? '', description: identifierOf(auth.user) }],
   [
     { label: 'Profil', icon: 'i-lucide-user-round', to: '/profile' },
     {
@@ -43,7 +43,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       <template v-if="!collapsed">
         <span class="min-w-0 flex-1 text-left">
           <span class="block truncate text-sm font-medium text-highlighted">{{ auth.user?.name }}</span>
-          <span class="block truncate text-xs text-muted">{{ auth.isPlatformAdmin ? 'Platform admin' : auth.user?.email }}</span>
+          <span class="block truncate text-xs text-muted">{{ auth.isPlatformAdmin ? 'Platform admin' : identifierOf(auth.user) }}</span>
         </span>
         <UIcon name="i-lucide-chevrons-up-down" class="size-4 text-dimmed" />
       </template>

@@ -3,11 +3,12 @@ import type { MemberCandidate } from '~/types/api'
 
 // Autocomplete user terdaftar (email / nama, min. 3 karakter) yang belum member company.
 const props = defineProps<{ companyId: string }>()
-const model = defineModel<MemberCandidate | undefined>()
+type Item = MemberCandidate & { identifier?: string }
+const model = defineModel<Item | undefined>()
 
 const api = useApi()
 const term = ref('')
-const items = ref<MemberCandidate[]>([])
+const items = ref<Item[]>([])
 const loading = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -26,7 +27,7 @@ watch(term, (value) => {
       const res = await api.get<MemberCandidate[]>(`/api/v1/companies/${props.companyId}/member-candidates`, {
         query: { search: q },
       })
-      if (mySeq === seq) items.value = res.data
+      if (mySeq === seq) items.value = res.data.map(c => ({ ...c, identifier: identifierOf(c) }))
     } catch {
       if (mySeq === seq) items.value = []
     } finally {
@@ -42,11 +43,11 @@ watch(term, (value) => {
     v-model:search-term="term"
     :items="items"
     label-key="name"
-    description-key="email"
+    description-key="identifier"
     :loading="loading"
     ignore-filter
     icon="i-lucide-search"
-    placeholder="Ketik nama atau email (min. 3 huruf)"
+    placeholder="Ketik nama, email, username, atau nomor lengkap"
     class="w-full"
   >
     <template #empty>

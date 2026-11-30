@@ -13,13 +13,14 @@ import (
 	sessionentity "platform-service/internal/domain/authsession/entity"
 	userconstant "platform-service/internal/domain/user/constant"
 	userentity "platform-service/internal/domain/user/entity"
+	uservo "platform-service/internal/domain/user/valueobject"
 	"platform-service/internal/infrastructure/persistence"
 	"platform-service/internal/testhelper"
 )
 
 func mustSaveUser(t *testing.T, ctx context.Context, email string) *userentity.User {
 	t.Helper()
-	u, err := userentity.NewUser(userentity.NewUserParams{Email: email, Name: "Repo"}, time.Now())
+	u, err := userentity.NewUser(userentity.NewUserParams{Identifiers: emailIdentifier(t, email), Name: "Repo"}, time.Now())
 	require.NoError(t, err)
 	require.NoError(t, persistence.NewPostgresUserRepository(testDB).Save(ctx, u))
 	return u
@@ -44,7 +45,7 @@ func TestPostgresUserRepository(t *testing.T) {
 		_, err = repo.FindByEmail(ctx, "bukan-email")
 		testhelper.AssertDomainError(t, err, userconstant.CodeUserNotFound)
 
-		dup, err := userentity.NewUser(userentity.NewUserParams{Email: email, Name: "Dup"}, time.Now())
+		dup, err := userentity.NewUser(userentity.NewUserParams{Identifiers: emailIdentifier(t, email), Name: "Dup"}, time.Now())
 		require.NoError(t, err)
 		testhelper.AssertDomainError(t, repo.Save(ctx, dup), userconstant.CodeUserEmailDuplicate)
 	})
@@ -118,4 +119,11 @@ func TestPostgresAuthSessionRepository_EmptyIP(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, persistence.NewPostgresAuthSessionRepository(testDB).Create(ctx, s))
 	})
+}
+
+func emailIdentifier(t *testing.T, raw string) userentity.Identifiers {
+	t.Helper()
+	e, err := uservo.NewEmail(raw)
+	require.NoError(t, err)
+	return userentity.Identifiers{Email: e}
 }

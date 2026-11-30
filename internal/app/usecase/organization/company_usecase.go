@@ -20,10 +20,12 @@ import (
 	orgrepo "platform-service/internal/domain/organization/repository"
 	"platform-service/internal/domain/organization/service"
 	userrepo "platform-service/internal/domain/user/repository"
+	userservice "platform-service/internal/domain/user/service"
 )
 
 // OrganizationDeps dipakai bersama CompanyUseCase, CompanyMemberUseCase, dan BranchUseCase.
 type OrganizationDeps struct {
+	Identifiers  userservice.Identifiers
 	Tx           port.Transactor
 	Outbox       port.EventOutbox
 	Companies    orgrepo.CompanyRepository

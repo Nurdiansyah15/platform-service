@@ -30,12 +30,18 @@ definitions:
       email:
         maxLength: 255
         type: string
+      phone:
+        maxLength: 30
+        type: string
       status:
         enum:
         - active
         - invited
         type: string
       user_id:
+        type: string
+      username:
+        maxLength: 50
         type: string
     type: object
   dto.AddSubscriptionAddonRequest:
@@ -432,6 +438,8 @@ definitions:
         type: string
       name:
         type: string
+      phone:
+        type: string
       role_count:
         description: RoleCount — jumlah role assignment member di company (semua solution;
           hanya diisi di list).
@@ -439,6 +447,8 @@ definitions:
       status:
         type: string
       user_id:
+        type: string
+      username:
         type: string
     type: object
   dto.CompanyPasswordResetRequest:
@@ -595,6 +605,7 @@ definitions:
   dto.CreateCompanyUserRequest:
     properties:
       email:
+        description: Email, Phone, Username — minimal satu.
         maxLength: 255
         type: string
       name:
@@ -603,14 +614,19 @@ definitions:
       password:
         maxLength: 72
         type: string
+      phone:
+        maxLength: 30
+        type: string
       status:
         description: 'Status member: active (default) atau invited.'
         enum:
         - active
         - invited
         type: string
+      username:
+        maxLength: 50
+        type: string
     required:
-    - email
     - name
     - password
     type: object
@@ -835,6 +851,7 @@ definitions:
   dto.CreateUserRequest:
     properties:
       email:
+        description: Email, Phone, Username — minimal satu.
         maxLength: 255
         type: string
       is_platform_admin:
@@ -847,14 +864,19 @@ definitions:
           menunggu undangan).'
         maxLength: 72
         type: string
+      phone:
+        maxLength: 30
+        type: string
       status:
         enum:
         - active
         - inactive
         - suspended
         type: string
+      username:
+        maxLength: 50
+        type: string
     required:
-    - email
     - name
     type: object
   dto.CreateWebhookRequest:
@@ -1006,6 +1028,19 @@ definitions:
       status:
         type: string
     type: object
+  dto.IdentifiersResponse:
+    properties:
+      email:
+        type: string
+      email_verified_at:
+        type: string
+      phone:
+        type: string
+      user_id:
+        type: string
+      username:
+        type: string
+    type: object
   dto.JWK:
     properties:
       alg:
@@ -1031,6 +1066,11 @@ definitions:
   dto.LoginRequest:
     properties:
       email:
+        description: Email — nama lama untuk identifier; isi salah satu saja.
+        maxLength: 255
+        type: string
+      identifier:
+        description: Identifier — email, nomor telepon, atau username.
         maxLength: 255
         type: string
       password:
@@ -1041,7 +1081,6 @@ definitions:
         maxLength: 100
         type: string
     required:
-    - email
     - password
     - solution
     type: object
@@ -1059,6 +1098,8 @@ definitions:
       id:
         type: string
       name:
+        type: string
+      username:
         type: string
     type: object
   dto.Meta:
@@ -1423,6 +1464,8 @@ definitions:
         type: string
       name:
         type: string
+      phone:
+        type: string
       scope_labels:
         additionalProperties:
           type: string
@@ -1436,6 +1479,8 @@ definitions:
           $ref: '#/definitions/dto.AssignmentScope'
         type: array
       user_id:
+        type: string
+      username:
         type: string
     type: object
   dto.RolePermissionInput:
@@ -1912,16 +1957,72 @@ definitions:
         maxLength: 64
         type: string
     type: object
+  dto.UpdateIdentifiersRequest:
+    properties:
+      email:
+        maxLength: 255
+        type: string
+      phone:
+        maxLength: 30
+        type: string
+      username:
+        maxLength: 50
+        type: string
+    type: object
   dto.UpdateMeRequest:
     properties:
       current_password:
         maxLength: 72
+        type: string
+      email:
+        description: Email — alamat baru aktif setelah dikonfirmasi lewat tautan yang
+          dikirim ke sana.
+        maxLength: 255
+        minLength: 1
         type: string
       name:
         maxLength: 255
         type: string
       password:
         maxLength: 72
+        type: string
+      phone:
+        description: Phone & Username — "" = dikosongkan (minimal satu identifier
+          tetap terisi).
+        maxLength: 30
+        type: string
+      username:
+        maxLength: 50
+        type: string
+    type: object
+  dto.UpdateMeResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified_at:
+        description: EmailVerifiedAt — null = belum terverifikasi.
+        type: string
+      has_password:
+        type: boolean
+      id:
+        type: string
+      is_platform_admin:
+        type: boolean
+      name:
+        type: string
+      pending_email:
+        description: PendingEmail — email baru yang menunggu konfirmasi (hanya diisi
+          saat baru diminta).
+        type: string
+      phone:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+      username:
         type: string
     type: object
   dto.UpdateOrgUnitRequest:
@@ -2061,6 +2162,8 @@ definitions:
   dto.UpdateUserRequest:
     properties:
       email:
+        description: Email, Phone, Username — "" = dikosongkan (minimal satu tetap
+          terisi).
         maxLength: 255
         type: string
       is_platform_admin:
@@ -2070,6 +2173,12 @@ definitions:
         type: string
       password:
         maxLength: 72
+        type: string
+      phone:
+        maxLength: 30
+        type: string
+      username:
+        maxLength: 50
         type: string
     type: object
   dto.UpdateUserStatusRequest:
@@ -2134,9 +2243,13 @@ definitions:
         type: array
       name:
         type: string
+      phone:
+        type: string
       status:
         type: string
       updated_at:
+        type: string
+      username:
         type: string
     type: object
   dto.UserMembershipResponse:
@@ -2171,9 +2284,13 @@ definitions:
         type: boolean
       name:
         type: string
+      phone:
+        type: string
       status:
         type: string
       updated_at:
+        type: string
+      username:
         type: string
     type: object
   dto.VerifyEmailRequest:
@@ -2499,6 +2616,10 @@ paths:
               type: object
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/respond.ErrorBody'
         "422":
@@ -4830,6 +4951,67 @@ paths:
       summary: Effective permissions of a company member
       tags:
       - Authorization
+  /api/v1/companies/{companyId}/users/{userId}/identifiers:
+    patch:
+      consumes:
+      - application/json
+      description: Email, telepon, dan username unik di seluruh platform. Pembatasan
+        target sama dengan password-reset delivery=link. Email baru belum terverifikasi;
+        token hidup dibatalkan dan alamat lama diberi tahu.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Identifier
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateIdentifiersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.IdentifiersResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update a member's login identifiers
+      tags:
+      - Companies
   /api/v1/companies/{companyId}/users/{userId}/password-reset:
     post:
       consumes:
@@ -7732,7 +7914,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Ubah nama dan/atau password. Ganti password wajib menyertakan current_password.
+      description: Ubah nama, telepon, username, email, atau password. Ganti password
+        / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.
       parameters:
       - description: Profil
         in: body
@@ -7750,7 +7933,7 @@ paths:
             - $ref: '#/definitions/respond.SuccessBody'
             - properties:
                 data:
-                  $ref: '#/definitions/dto.UserResponse'
+                  $ref: '#/definitions/dto.UpdateMeResponse'
               type: object
         "401":
           description: Unauthorized
@@ -7760,8 +7943,16 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/respond.ErrorBody'
       security:

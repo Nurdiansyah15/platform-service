@@ -17,6 +17,7 @@ import (
 	"platform-service/internal/domain/organization/valueobject"
 	userconstant "platform-service/internal/domain/user/constant"
 	userentity "platform-service/internal/domain/user/entity"
+	userservice "platform-service/internal/domain/user/service"
 )
 
 type CompanyMemberUseCase struct {
@@ -41,7 +42,7 @@ func (uc *CompanyMemberUseCase) List(ctx context.Context, actor *principal.Princ
 		req.Limit = &n
 	}
 	items, meta, err := uc.deps.CompanyQuery.ListMembers(ctx, port.CompanyMemberListReadQuery{
-		CompanyID: companyID, Status: req.Status, Search: req.Search, UserIDs: req.UserIDs, PaginationParams: req.PaginationParams,
+		CompanyID: companyID, Status: req.Status, Search: req.Search, SearchPhone: uc.searchPhone(req.Search), UserIDs: req.UserIDs, PaginationParams: req.PaginationParams,
 	})
 	if err != nil {
 		return nil, dto.Meta{}, mapCompanyDomainError(err)
@@ -49,7 +50,7 @@ func (uc *CompanyMemberUseCase) List(ctx context.Context, actor *principal.Princ
 	out := make([]dto.CompanyMemberResponse, 0, len(items))
 	for _, it := range items {
 		out = append(out, dto.CompanyMemberResponse{
-			CompanyID: companyID, UserID: it.UserID, Email: it.Email, Name: it.Name, Status: it.Status, JoinedAt: it.JoinedAt,
+			CompanyID: companyID, UserID: it.UserID, Email: it.Email, Phone: it.Phone, Username: it.Username, Name: it.Name, Status: it.Status, JoinedAt: it.JoinedAt,
 			RoleCount: it.RoleCount,
 		})
 	}
@@ -95,7 +96,7 @@ func (uc *CompanyMemberUseCase) Add(ctx context.Context, actor *principal.Princi
 	}
 
 	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
+		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
 	}, nil
 }
 
@@ -110,7 +111,7 @@ func (uc *CompanyMemberUseCase) Candidates(ctx context.Context, actor *principal
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return nil, err
 	}
-	items, err := uc.deps.CompanyQuery.SearchMemberCandidates(ctx, companyID, req.Search, memberCandidateLimit)
+	items, err := uc.deps.CompanyQuery.SearchMemberCandidates(ctx, companyID, req.Search, uc.deps.Identifiers.NormalizePhone(req.Search), memberCandidateLimit)
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
@@ -133,7 +134,7 @@ func (uc *CompanyMemberUseCase) Get(ctx context.Context, actor *principal.Princi
 		return nil, mapCompanyDomainError(err)
 	}
 	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
+		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
 	}, nil
 }
 
@@ -150,7 +151,11 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 		return nil, mapCompanyDomainError(err)
 	}
 	now := uc.now()
-	u, err := userentity.NewUser(userentity.NewUserParams{Email: req.Email, Name: req.Name, PasswordHash: &hash}, now)
+	ids, err := uc.deps.Identifiers.Build(userservice.Change{Email: req.Email, Phone: req.Phone, Username: req.Username})
+	if err != nil {
+		return nil, mapCompanyDomainError(err)
+	}
+	u, err := userentity.NewUser(userentity.NewUserParams{Identifiers: ids, Name: req.Name, PasswordHash: &hash}, now)
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
@@ -174,7 +179,7 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 		return nil, mapCompanyDomainError(err)
 	}
 	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
+		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
 	}, nil
 }
 
@@ -239,7 +244,7 @@ func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, companyID, use
 		return nil, mapCompanyDomainError(err)
 	}
 	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
+		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
 	}, nil
 }
 
@@ -267,13 +272,25 @@ func (uc *CompanyMemberUseCase) resolveUser(ctx context.Context, req dto.AddComp
 		u   *userentity.User
 		err error
 	)
-	switch {
-	case req.UserID != nil && req.Email != nil, req.UserID == nil && req.Email == nil:
+	given := 0
+	for _, v := range []*string{req.UserID, req.Email, req.Phone, req.Username} {
+		if v != nil {
+			given++
+		}
+	}
+	if given != 1 {
 		return nil, domainerr.New(constant.CodeMemberIdentityRequired)
+	}
+	switch {
 	case req.UserID != nil:
 		u, err = uc.deps.Users.FindByID(ctx, *req.UserID)
 	default:
-		u, err = uc.deps.Users.FindByEmail(ctx, *req.Email)
+		// Build memvalidasi sesuai jenisnya, jadi phone tidak bisa dipakai mencari username, dst.
+		var ids userentity.Identifiers
+		if ids, err = uc.deps.Identifiers.Build(userservice.Change{Email: req.Email, Phone: req.Phone, Username: req.Username}); err != nil {
+			return nil, domainerr.New(constant.CodeMemberUserNotFound)
+		}
+		u, err = uc.deps.Identifiers.Find(ctx, uc.deps.Users, ids.Email.Value()+ids.Phone.Value()+ids.Username.Value())
 	}
 	if err != nil {
 		if isDomainCode(err, userconstant.CodeUserNotFound) {
@@ -282,4 +299,12 @@ func (uc *CompanyMemberUseCase) resolveUser(ctx context.Context, req dto.AddComp
 		return nil, err
 	}
 	return u, nil
+}
+
+// searchPhone — nomor E.164 bila kata pencarian berupa nomor telepon.
+func (uc *CompanyMemberUseCase) searchPhone(search *string) string {
+	if search == nil {
+		return ""
+	}
+	return uc.deps.Identifiers.NormalizePhone(*search)
 }

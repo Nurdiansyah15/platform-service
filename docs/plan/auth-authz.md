@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, B1, dan B2 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, dan B1–B3 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -222,17 +222,19 @@ UI console: halaman lupa password, reset, verifikasi; tombol reset di halaman me
 
 ### B3 — Identifier login
 
+Selesai 2026-11-30. Berbeda dari rencana: config bernama `DEFAULT_PHONE_CALLING_CODE` (kode angka); lupa password menerima identifier apa pun, tetapi tautan selalu ke email akun.
+
 Keputusan 2026-11-30: **email, nomor telepon, dan username** adalah identifier login. Masing-masing unik di seluruh platform (satu nilai = satu akun), bukan per company.
 
-- [ ] `users.phone` (E.164, unik) dan `users.username` (huruf kecil, unik; `^[a-z][a-z0-9._-]{2,49}$`). Username wajib diawali huruf dan tanpa `@`, sehingga tidak mungkin menyerupai telepon atau email milik orang lain. `users.email` tetap unik.
-- [ ] **Minimal satu identifier terisi** (diputuskan 2026-11-30); `users.email` menjadi nullable dengan CHECK.
-- [ ] Telepon dinormalkan ke E.164 sebelum disimpan dan dicari; format lokal (`0812...`) memakai `DEFAULT_PHONE_COUNTRY` (usulan `ID`). `0812...`, `62812...`, dan `+62812...` adalah akun yang sama.
-- [ ] Login menerima `identifier`; `email` tetap diterima untuk kompatibilitas, dan tepat satu wajib diisi. Mengandung `@` → email; diawali `+` atau angka → telepon; selainnya → username. Pesan, waktu respons (hash dummy), dan rate limit seragam.
-- [ ] Keunikan dijaga unique index di database, bukan hanya pengecekan usecase. Bentrok → 409 per field (email, telepon, atau username).
-- [ ] Pembuatan user company menerima `email`, `username`, `phone` (minimal satu).
-- [ ] `PATCH /users/me` dapat mengubah username dan telepon. Email baru disimpan di token verifikasi dan aktif setelah dikonfirmasi; wajib `current_password`. Alamat lama diberi tahu.
-- [ ] `PATCH /companies/{companyId}/users/{userId}/identifiers` (`member.manage` / `users:write`), dengan pembatasan target yang sama seperti reset. Mengganti email menghapus status verifikasi dan membatalkan token yang masih hidup.
-- [ ] Seluruh pemakai `email` diperiksa: DTO member dan user, pencarian, event `user.*`, seeder, UI (`UserPicker`, tabel member, profil). `email` di respons menjadi nullable: **breaking change** bagi solution.
+- [x] `users.phone` (E.164, unik) dan `users.username` (huruf kecil, unik; `^[a-z][a-z0-9._-]{2,49}$`). Username wajib diawali huruf dan tanpa `@`, sehingga tidak mungkin menyerupai telepon atau email milik orang lain. `users.email` tetap unik.
+- [x] **Minimal satu identifier terisi** (diputuskan 2026-11-30); `users.email` menjadi nullable dengan CHECK.
+- [x] Telepon dinormalkan ke E.164 sebelum disimpan dan dicari; format lokal (`0812...`) memakai `DEFAULT_PHONE_COUNTRY` (usulan `ID`). `0812...`, `62812...`, dan `+62812...` adalah akun yang sama.
+- [x] Login menerima `identifier`; `email` tetap diterima untuk kompatibilitas, dan tepat satu wajib diisi. Mengandung `@` → email; diawali `+` atau angka → telepon; selainnya → username. Pesan, waktu respons (hash dummy), dan rate limit seragam.
+- [x] Keunikan dijaga unique index di database, bukan hanya pengecekan usecase. Bentrok → 409 per field (email, telepon, atau username).
+- [x] Pembuatan user company menerima `email`, `username`, `phone` (minimal satu).
+- [x] `PATCH /users/me` dapat mengubah username dan telepon. Email baru disimpan di token verifikasi dan aktif setelah dikonfirmasi; wajib `current_password`. Alamat lama diberi tahu.
+- [x] `PATCH /companies/{companyId}/users/{userId}/identifiers` (`member.manage` / `users:write`), dengan pembatasan target yang sama seperti reset. Mengganti email menghapus status verifikasi dan membatalkan token yang masih hidup.
+- [x] Seluruh pemakai `email` diperiksa: DTO member dan user, pencarian, event `user.*`, seeder, UI (`UserPicker`, tabel member, profil). `email` di respons menjadi nullable: **breaking change** bagi solution.
 
 Telepon dan username tidak diverifikasi dan tidak dapat dipakai memulihkan akun. User tanpa email memakai link reset dari admin.
 

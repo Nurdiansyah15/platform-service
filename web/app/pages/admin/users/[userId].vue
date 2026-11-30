@@ -17,14 +17,14 @@ const isSelf = computed(() => auth.user?.id === userId.value)
 const user = ref<UserDetailResponse | null>(null)
 const error = ref('')
 
-const profile = reactive({ name: '', email: '', admin: false })
+const profile = reactive({ name: '', email: '', phone: '', username: '', admin: false })
 const savingProfile = ref(false)
 const newPassword = ref('')
 const showPassword = ref(false)
 const resetting = ref(false)
 
 function fill(u: UserResponse) {
-  Object.assign(profile, { name: u.name, email: u.email, admin: u.is_platform_admin })
+  Object.assign(profile, { name: u.name, email: u.email ?? '', phone: u.phone ?? '', username: u.username ?? '', admin: u.is_platform_admin })
 }
 
 async function load() {
@@ -45,13 +45,13 @@ function apply(u: UserResponse) {
 
 const dirty = computed(() => !!user.value && (
   profile.name.trim() !== user.value.name
-  || profile.email.trim() !== user.value.email
+  || Object.keys(changedIdentifiers(profile, user.value)).length > 0
   || profile.admin !== user.value.is_platform_admin))
 
 function validateProfile(s: typeof profile): FormError[] {
   const errors: FormError[] = []
   if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!/^\S+@\S+\.\S+$/.test(s.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
+  errors.push(...validateIdentifiers(s))
   return errors
 }
 
@@ -59,7 +59,7 @@ async function saveProfile(e: FormSubmitEvent<typeof profile>) {
   if (!user.value) return
   const body: UpdateUserRequest = {}
   if (e.data.name.trim() !== user.value.name) body.name = e.data.name.trim()
-  if (e.data.email.trim() !== user.value.email) body.email = e.data.email.trim()
+  Object.assign(body, changedIdentifiers(e.data, user.value))
   if (e.data.admin !== user.value.is_platform_admin) {
     const ok = await confirm({
       title: e.data.admin ? 'Jadikan platform admin?' : 'Cabut akses platform admin?',
@@ -191,7 +191,7 @@ const policy = usePasswordPolicy()
             <UBadge v-if="user.is_platform_admin" variant="subtle" color="primary" size="sm">Platform admin</UBadge>
             <UBadge v-if="isSelf" variant="outline" color="neutral" size="sm">Kamu</UBadge>
           </p>
-          <p class="text-sm text-muted">{{ user.email }} · dibuat {{ formatDate(user.created_at) }}</p>
+          <p class="text-sm text-muted">{{ identifierOf(user) }} · dibuat {{ formatDate(user.created_at) }}</p>
         </div>
       </div>
 
@@ -201,9 +201,7 @@ const policy = usePasswordPolicy()
             <UFormField label="Nama" name="name" required>
               <UInput v-model="profile.name" class="w-full" />
             </UFormField>
-            <UFormField label="Email" name="email" required>
-              <UInput v-model="profile.email" type="email" class="w-full" />
-            </UFormField>
+            <IdentifierFields :state="profile" />
             <USwitch
               v-model="profile.admin"
               label="Platform admin"

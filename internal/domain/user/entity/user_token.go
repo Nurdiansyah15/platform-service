@@ -12,6 +12,8 @@ const (
 	PurposePasswordReset     TokenPurpose = "password_reset"
 	PurposeActivation        TokenPurpose = "activation"
 	PurposeEmailVerification TokenPurpose = "email_verification"
+	// PurposeEmailChange — email baru (kolom email) menggantikan email akun setelah dikonfirmasi.
+	PurposeEmailChange TokenPurpose = "email_change"
 )
 
 type TokenDelivery string

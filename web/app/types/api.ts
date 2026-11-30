@@ -36,7 +36,7 @@ export interface PaginationParams {
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 export interface LoginRequest {
-  email: string
+  identifier: string
   password: string
   solution: string
 }
@@ -54,7 +54,9 @@ export interface AuthTokenResponse {
 
 export interface UserResponse {
   id: string
-  email: string
+  email: string | null
+  phone: string | null
+  username: string | null
   name: string
   status: string
   is_platform_admin: boolean
@@ -234,7 +236,8 @@ export interface CompanySummary {
 export interface MemberCandidate {
   id: string
   name: string
-  email: string
+  email: string | null
+  username: string | null
 }
 
 export interface CreateCompanyRequest {
@@ -259,7 +262,9 @@ export interface ListCompanyQuery extends PaginationParams {
 export interface CompanyMemberResponse {
   company_id: string
   user_id: string
-  email: string
+  email: string | null
+  phone: string | null
+  username: string | null
   name: string
   status: string
   joined_at: string
@@ -270,6 +275,8 @@ export interface CompanyMemberResponse {
 export interface AddCompanyMemberRequest {
   user_id?: string
   email?: string
+  phone?: string
+  username?: string
   status?: 'active' | 'invited'
 }
 
@@ -306,7 +313,9 @@ export interface CreateOrgUnitRequest {
 export type UserStatus = 'active' | 'inactive' | 'suspended'
 
 export interface CreateUserRequest {
-  email: string
+  email?: string
+  phone?: string
+  username?: string
   name: string
   password?: string
   status?: UserStatus
@@ -322,6 +331,8 @@ export interface ListUserQuery extends PaginationParams {
 /** Field yang tidak dikirim tidak diubah. `password` = reset password oleh admin. */
 export interface UpdateUserRequest {
   email?: string
+  phone?: string
+  username?: string
   name?: string
   password?: string
   is_platform_admin?: boolean
@@ -343,8 +354,16 @@ export interface UserDetailResponse extends UserResponse {
 /** Ganti password wajib menyertakan `current_password`. */
 export interface UpdateMeRequest {
   name?: string
+  /** Aktif setelah dikonfirmasi lewat tautan ke alamat baru. */
+  email?: string
+  phone?: string
+  username?: string
   password?: string
   current_password?: string
+}
+
+export interface UpdateMeResponse extends UserResponse {
+  pending_email: string | null
 }
 
 // ── Roles & Permissions ─────────────────────────────────────────────────────
@@ -372,7 +391,9 @@ export interface RoleHolder {
   assignment_id: string
   user_id: string
   name: string
-  email: string
+  email: string | null
+  phone: string | null
+  username: string | null
   scope_values: Record<string, string>
   scope_labels: Record<string, string>
   scopes: AssignmentScope[]

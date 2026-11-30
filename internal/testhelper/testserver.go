@@ -182,6 +182,7 @@ func TestConfig(mode config.DeploymentMode) *config.Config {
 			PasswordHistory:     5,
 			ResetTokenTTL:       30 * time.Minute,
 			ResetLinkTTL:        24 * time.Hour,
+			PhoneCallingCode:    "62",
 			ConsoleURL:          "https://console.test",
 			LockoutDuration:     15 * time.Minute,
 		},

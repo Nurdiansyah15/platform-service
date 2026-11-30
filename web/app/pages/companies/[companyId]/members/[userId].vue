@@ -128,6 +128,36 @@ async function issueReset(delivery: 'link' | 'email') {
   }
 }
 
+// ── Identifier login ──
+const showIdentifiers = ref(false)
+const savingIdentifiers = ref(false)
+const ids = reactive({ email: '', phone: '', username: '' })
+
+function openIdentifiers() {
+  Object.assign(ids, { email: member.value?.email ?? '', phone: member.value?.phone ?? '', username: member.value?.username ?? '' })
+  showIdentifiers.value = true
+}
+
+async function saveIdentifiers() {
+  if (!member.value) return
+  const body = changedIdentifiers(ids, member.value)
+  if (!Object.keys(body).length) {
+    showIdentifiers.value = false
+    return
+  }
+  savingIdentifiers.value = true
+  try {
+    await api.patch(`/api/v1/companies/${ctx.companyId.value}/users/${userId.value}/identifiers`, body)
+    toast.add({ title: 'Login anggota diperbarui', color: 'success' })
+    showIdentifiers.value = false
+    await loadMember()
+  } catch (err) {
+    toastError(err, 'Gagal memperbarui login')
+  } finally {
+    savingIdentifiers.value = false
+  }
+}
+
 // ── Assign role ──
 // Scope ditentukan role (scope_type tiap permission); saat memberi role, isi nilai untuk setiap
 // scope_type non-company yang dipakai role (cabang mana, departemen mana, ...).
@@ -271,6 +301,19 @@ function scopeLabel(type: string, id: string) {
   >
     <UAlert v-if="memberError" color="error" variant="subtle" :title="memberError" />
 
+    <UModal v-model:open="showIdentifiers" title="Ubah login anggota" :description="member?.name">
+      <template #body>
+        <UForm :state="ids" :validate="validateIdentifiers" class="space-y-4" @submit="saveIdentifiers">
+          <IdentifierFields :state="ids" />
+          <p class="text-sm text-muted">Email baru harus diverifikasi lagi; alamat lama mendapat pemberitahuan.</p>
+          <div class="flex justify-end gap-2">
+            <UButton color="neutral" variant="ghost" @click="showIdentifiers = false">Batal</UButton>
+            <UButton type="submit" :loading="savingIdentifiers">Simpan</UButton>
+          </div>
+        </UForm>
+      </template>
+    </UModal>
+
     <UModal v-model:open="showReset" title="Reset password" :description="member?.name" @after:leave="resetResult = null">
       <template #body>
         <div class="space-y-4">
@@ -310,7 +353,7 @@ function scopeLabel(type: string, id: string) {
             <template v-else>
               <p class="truncate text-lg font-semibold text-highlighted">{{ member.name }}</p>
               <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
-                {{ member.email }} <StatusBadge :status="member.status" />
+                {{ identifierOf(member) }} <StatusBadge :status="member.status" />
                 <span class="text-dimmed">· bergabung {{ formatDate(member.joined_at) }}</span>
               </p>
             </template>
@@ -326,6 +369,15 @@ function scopeLabel(type: string, id: string) {
             @click="openReset"
           >
             Reset password
+          </UButton>
+          <UButton
+            v-if="member.status !== 'inactive' && member.user_id !== auth.user?.id"
+            icon="i-lucide-id-card"
+            color="neutral"
+            variant="soft"
+            @click="openIdentifiers"
+          >
+            Ubah login
           </UButton>
           <UButton v-if="member.status !== 'inactive'" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
             Keluarkan

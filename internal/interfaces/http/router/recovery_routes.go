@@ -15,4 +15,6 @@ func RegisterRecoveryRoutes(r Routes, h *api.RecoveryHandler) {
 	r.Authenticated.POST("/users/me/email/verification", middleware.RequireUser(), h.SendVerification)
 	r.Authenticated.POST("/companies/:companyId/users/:userId/password-reset",
 		middleware.RequireUserOrService(scopeUsersWrite), h.CompanyPasswordReset)
+	r.Authenticated.PATCH("/companies/:companyId/users/:userId/identifiers",
+		middleware.RequireUserOrService(scopeUsersWrite), h.CompanyUpdateIdentifiers)
 }

@@ -10,11 +10,26 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
 	"platform-service/internal/domain/user/entity"
+	"platform-service/internal/domain/user/valueobject"
 	"platform-service/internal/testhelper"
 )
 
+func withEmail(t *testing.T, raw string) entity.Identifiers {
+	t.Helper()
+	e, err := valueobject.NewEmail(raw)
+	require.NoError(t, err)
+	return entity.Identifiers{Email: e}
+}
+
+func TestNewEmail_Invalid(t *testing.T) {
+	for _, raw := range []string{"", "budi.example.com", "Budi <budi@example.com>", "budi@localhost"} {
+		_, err := valueobject.NewEmail(raw)
+		testhelper.AssertDomainError(t, err, constant.CodeUserEmailInvalid)
+	}
+}
+
 func TestNewUser_Valid(t *testing.T) {
-	u, err := entity.NewUser(entity.NewUserParams{Email: "  Budi@Example.COM ", Name: " Budi "}, time.Now())
+	u, err := entity.NewUser(entity.NewUserParams{Identifiers: withEmail(t, "  Budi@Example.COM "), Name: " Budi "}, time.Now())
 
 	require.NoError(t, err)
 	assert.Equal(t, "budi@example.com", u.Email.Value())
@@ -30,12 +45,9 @@ func TestNewUser_Invalid(t *testing.T) {
 		params entity.NewUserParams
 		want   domainerr.Code
 	}{
-		{"email kosong", entity.NewUserParams{Email: "", Name: "X"}, constant.CodeUserEmailInvalid},
-		{"email tanpa @", entity.NewUserParams{Email: "budi.example.com", Name: "X"}, constant.CodeUserEmailInvalid},
-		{"email display name", entity.NewUserParams{Email: "Budi <budi@example.com>", Name: "X"}, constant.CodeUserEmailInvalid},
-		{"email tanpa domain titik", entity.NewUserParams{Email: "budi@localhost", Name: "X"}, constant.CodeUserEmailInvalid},
-		{"name kosong", entity.NewUserParams{Email: "budi@example.com", Name: " "}, constant.CodeUserNameInvalid},
-		{"status tidak dikenal", entity.NewUserParams{Email: "budi@example.com", Name: "X", Status: "banned"}, constant.CodeUserStatusInvalid},
+		{"tanpa identifier", entity.NewUserParams{Name: "X"}, constant.CodeUserIdentifierRequired},
+		{"name kosong", entity.NewUserParams{Identifiers: withEmail(t, "budi@example.com"), Name: " "}, constant.CodeUserNameInvalid},
+		{"status tidak dikenal", entity.NewUserParams{Identifiers: withEmail(t, "budi@example.com"), Name: "X", Status: "banned"}, constant.CodeUserStatusInvalid},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

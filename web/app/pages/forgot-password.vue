@@ -10,7 +10,7 @@ const sent = ref(false)
 const error = ref('')
 
 function validate(s: typeof state): FormError[] {
-  return /^\S+@\S+\.\S+$/.test(s.identifier.trim()) ? [] : [{ name: 'identifier', message: 'Format email tidak valid' }]
+  return s.identifier.trim() ? [] : [{ name: 'identifier', message: 'Wajib diisi' }]
 }
 
 async function onSubmit(e: FormSubmitEvent<typeof state>) {
@@ -49,11 +49,11 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
         variant="subtle"
         icon="i-lucide-mail-check"
         title="Periksa email kamu"
-        description="Bila akun dengan email itu ada, tautan reset sudah dikirim. Tidak menerima email? Hubungi admin company kamu."
+        description="Bila akun itu ada dan punya email, tautan reset sudah dikirim. Tidak menerima email? Hubungi admin company kamu."
       />
       <UForm v-else :state="state" :validate="validate" :validate-on="['blur']" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Email" name="identifier">
-          <UInput v-model="state.identifier" type="email" autocomplete="username" placeholder="nama@perusahaan.com" class="w-full" autofocus />
+        <UFormField label="Email, nomor telepon, atau username" name="identifier" help="Tautan selalu dikirim ke email akun.">
+          <UInput v-model="state.identifier" autocomplete="username" autocapitalize="none" placeholder="nama@perusahaan.com" class="w-full" autofocus />
         </UFormField>
         <UButton type="submit" block size="lg" :loading="loading">Kirim tautan</UButton>
       </UForm>

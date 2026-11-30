@@ -125,7 +125,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 		return
 	}
 	actor, _ := middleware.PrincipalFrom(c)
-	resp, err := h.useCase.Update(c.Request.Context(), actor, param.UserID, req)
+	resp, err := h.useCase.Update(c.Request.Context(), actor, param.UserID, req, c.GetString("locale"))
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -188,14 +188,14 @@ func (h *UserHandler) Me(c *gin.Context) {
 // UpdateMe godoc
 //
 //	@Summary		Update my profile
-//	@Description	Ubah nama dan/atau password. Ganti password wajib menyertakan current_password.
+//	@Description	Ubah nama, telepon, username, email, atau password. Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.
 //	@Tags			Users
 //	@Security		BearerAuth
 //	@Accept			json
 //	@Produce		json
 //	@Param			body		body		dto.UpdateMeRequest	true	"Profil"
-//	@Success		200			{object}	respond.SuccessBody{data=dto.UserResponse}
-//	@Failure		401,403,422	{object}	respond.ErrorBody
+//	@Success		200			{object}	respond.SuccessBody{data=dto.UpdateMeResponse}
+//	@Failure		401,403,409,422,429	{object}	respond.ErrorBody
 //	@Router			/api/v1/users/me [patch]
 func (h *UserHandler) UpdateMe(c *gin.Context) {
 	var req dto.UpdateMeRequest
@@ -204,7 +204,7 @@ func (h *UserHandler) UpdateMe(c *gin.Context) {
 		return
 	}
 	actor, _ := middleware.PrincipalFrom(c)
-	resp, err := h.useCase.UpdateMe(c.Request.Context(), actor, req)
+	resp, err := h.useCase.UpdateMe(c.Request.Context(), actor, req, c.GetString("locale"))
 	if err != nil {
 		httperror.Handle(c, err)
 		return

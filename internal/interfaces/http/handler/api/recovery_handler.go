@@ -88,7 +88,7 @@ func (h *RecoveryHandler) ResetPassword(c *gin.Context) {
 //	@Produce	json
 //	@Param		body		body		dto.VerifyEmailRequest	true	"Token"
 //	@Success	200			{object}	respond.SuccessBody{data=dto.ResetPasswordResponse}
-//	@Failure	400,422,429	{object}	respond.ErrorBody
+//	@Failure	400,409,422,429	{object}	respond.ErrorBody
 //	@Router		/api/v1/auth/email/verify [post]
 func (h *RecoveryHandler) VerifyEmail(c *gin.Context) {
 	var req dto.VerifyEmailRequest
@@ -96,7 +96,7 @@ func (h *RecoveryHandler) VerifyEmail(c *gin.Context) {
 		httperror.Handle(c, err)
 		return
 	}
-	resp, err := h.useCase.VerifyEmail(c.Request.Context(), req)
+	resp, err := h.useCase.VerifyEmail(c.Request.Context(), req, c.GetString("locale"))
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -157,4 +157,38 @@ func (h *RecoveryHandler) CompanyPasswordReset(c *gin.Context) {
 		return
 	}
 	respond.OK(c, "password reset issued", resp)
+}
+
+// CompanyUpdateIdentifiers godoc
+//
+//	@Summary		Update a member's login identifiers
+//	@Description	Email, telepon, dan username unik di seluruh platform. Pembatasan target sama dengan password-reset delivery=link. Email baru belum terverifikasi; token hidup dibatalkan dan alamat lama diberi tahu.
+//	@Tags			Companies
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			companyId			path		string							true	"Company ID"
+//	@Param			userId				path		string							true	"User ID"
+//	@Param			body				body		dto.UpdateIdentifiersRequest	true	"Identifier"
+//	@Success		200					{object}	respond.SuccessBody{data=dto.IdentifiersResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/companies/{companyId}/users/{userId}/identifiers [patch]
+func (h *RecoveryHandler) CompanyUpdateIdentifiers(c *gin.Context) {
+	var param dto.CompanyUserParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.UpdateIdentifiersRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.CompanyUpdateIdentifiers(c.Request.Context(), actor, param.CompanyID, param.UserID, req, c.GetString("locale"))
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "identifiers updated", resp)
 }

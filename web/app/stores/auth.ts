@@ -36,10 +36,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (import.meta.client) localStorage.removeItem(REFRESH_KEY)
   }
 
-  async function login(email: string, password: string, solutionCode: string) {
+  async function login(identifier: string, password: string, solutionCode: string) {
     const res = await apiFetch<AuthTokenResponse>('/api/v1/auth/login', {
       method: 'POST',
-      body: { email, password, solution: solutionCode },
+      body: { identifier, password, solution: solutionCode },
     })
     applyTokens(res.data)
     await Promise.all([loadMe(), loadCompanies()])

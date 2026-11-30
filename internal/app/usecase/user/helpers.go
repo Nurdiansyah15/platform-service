@@ -13,6 +13,10 @@ import (
 )
 
 func mapUserDomainError(err error) error {
+	var ae *apperror.AppError
+	if errors.As(err, &ae) {
+		return ae
+	}
 	var de *domainerr.DomainError
 	if !errors.As(err, &de) {
 		return apperror.Internal(string(apperror.CodeInternal), err)
@@ -22,9 +26,10 @@ func mapUserDomainError(err error) error {
 		return apperror.NotFound(string(de.Code))
 	case constant.CodeUserSelfChangeForbidden:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeUserEmailDuplicate:
+	case constant.CodeUserEmailDuplicate, constant.CodeUserPhoneDuplicate, constant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeUserEmailInvalid, constant.CodeUserNameInvalid,
+	case constant.CodeUserPhoneInvalid, constant.CodeUserUsernameInvalid, constant.CodeUserIdentifierRequired, constant.CodeMailDisabled,
+		constant.CodeUserEmailInvalid, constant.CodeUserNameInvalid,
 		constant.CodeUserPasswordInvalid, constant.CodeUserPasswordReused, constant.CodeUserStatusInvalid, constant.CodeUserCurrentPasswordInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -41,7 +46,9 @@ func isDomainCode(err error, code domainerr.Code) bool {
 func ToUserResponse(u *entity.User) dto.UserResponse {
 	return dto.UserResponse{
 		ID:              u.ID,
-		Email:           u.Email.Value(),
+		Email:           u.Email.Ptr(),
+		Phone:           u.Phone.Ptr(),
+		Username:        u.Username.Ptr(),
 		Name:            u.Name,
 		Status:          u.Status.String(),
 		IsPlatformAdmin: u.IsPlatformAdmin,
@@ -57,7 +64,7 @@ func Event(eventType string, u *entity.User) port.OutboxEvent {
 	return port.OutboxEvent{
 		EventType: eventType,
 		Payload: event.UserPayload{
-			UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: u.Status.String(),
+			UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: u.Status.String(),
 			IsPlatformAdmin: u.IsPlatformAdmin, UpdatedAt: u.UpdatedAt,
 		},
 		OccurredAt: u.UpdatedAt,

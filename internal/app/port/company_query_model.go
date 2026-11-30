@@ -28,19 +28,20 @@ type CompanyReadItem struct {
 }
 
 type CompanyMemberListReadQuery struct {
-	CompanyID string
-	Status    *string
-	Search    *string  // email / nama user
-	UserIDs   []string // kosong = semua
+	CompanyID   string
+	Status      *string
+	Search      *string  // email / nama user
+	SearchPhone string   // nomor E.164 (cocok persis)
+	UserIDs     []string // kosong = semua
 	dto.PaginationParams
 }
 
 type CompanyMemberReadItem struct {
-	UserID   string
-	Email    string
-	Name     string
-	Status   string
-	JoinedAt time.Time
+	UserID                 string
+	Email, Phone, Username *string
+	Name                   string
+	Status                 string
+	JoinedAt               time.Time
 	// RoleCount — jumlah role assignment member di company.
 	RoleCount int
 }
@@ -49,6 +50,6 @@ type CompanyQueryReadModel interface {
 	ListCompanies(ctx context.Context, q CompanyListReadQuery) ([]CompanyReadItem, dto.Meta, error)
 	ListMembers(ctx context.Context, q CompanyMemberListReadQuery) ([]CompanyMemberReadItem, dto.Meta, error)
 	// SearchMemberCandidates — user active (email / nama cocok) yang belum member active / invited.
-	SearchMemberCandidates(ctx context.Context, companyID, search string, limit int) ([]dto.MemberCandidateResponse, error)
+	SearchMemberCandidates(ctx context.Context, companyID, search, phone string, limit int) ([]dto.MemberCandidateResponse, error)
 	Summary(ctx context.Context, companyID string) (*dto.CompanySummaryResponse, error)
 }

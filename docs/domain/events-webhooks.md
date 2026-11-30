@@ -64,7 +64,7 @@ Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](.
 
 | Event | Field penting di `data` |
 |---|---|
-| `user.*` | `user_id`, `email`, `name`, `status`, `is_platform_admin`, `updated_at` |
+| `user.*` | `user_id`, `email`, `phone`, `username` (masing-masing boleh null), `name`, `status`, `is_platform_admin`, `updated_at` |
 | `user.sessions_revoked` | `user_id`, `session_ids`, `reason`, `revoked_at` |
 | `company.*` | `id`, `slug`, `name`, `status`, `timezone`, `updated_at` |
 | `company_member.*` | `company_id`, `user_id`, `status`, `joined_at` |

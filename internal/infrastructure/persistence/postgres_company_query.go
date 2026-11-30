@@ -106,7 +106,7 @@ func (r *PostgresCompanyQuery) ListMembers(ctx context.Context, q port.CompanyMe
 		w.add(`m.status = $%d`, *q.Status)
 	}
 	if q.Search != nil && strings.TrimSpace(*q.Search) != "" {
-		w.add(`(u.email ILIKE $%d OR u.name ILIKE $%d)`, likePattern(*q.Search), likePattern(*q.Search))
+		w.add(`(u.email ILIKE $%d OR u.name ILIKE $%d OR u.username ILIKE $%d OR u.phone = $%d)`, likePattern(*q.Search), likePattern(*q.Search), likePattern(*q.Search), q.SearchPhone)
 	}
 	if len(q.UserIDs) > 0 {
 		w.add(`m.user_id = ANY($%d::uuid[])`, q.UserIDs)
@@ -120,7 +120,7 @@ func (r *PostgresCompanyQuery) ListMembers(ctx context.Context, q port.CompanyMe
 	}
 
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(
-		`SELECT m.user_id, u.email, u.name, m.status, m.joined_at,
+		`SELECT m.user_id, u.email, u.phone, u.username, u.name, m.status, m.joined_at,
 			(SELECT COUNT(*) FROM user_role_assignments ura WHERE ura.company_id = m.company_id AND ura.user_id = m.user_id)
 		 %s ORDER BY %s %s, m.user_id LIMIT %d OFFSET %d`,
 		from, sortColumn, sortType, limit, offset), w.args...)
@@ -132,7 +132,7 @@ func (r *PostgresCompanyQuery) ListMembers(ctx context.Context, q port.CompanyMe
 	items := make([]port.CompanyMemberReadItem, 0, limit)
 	for rows.Next() {
 		var it port.CompanyMemberReadItem
-		if err := rows.Scan(&it.UserID, &it.Email, &it.Name, &it.Status, &it.JoinedAt, &it.RoleCount); err != nil {
+		if err := rows.Scan(&it.UserID, &it.Email, &it.Phone, &it.Username, &it.Name, &it.Status, &it.JoinedAt, &it.RoleCount); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
 		}
 		items = append(items, it)
@@ -143,16 +143,16 @@ func (r *PostgresCompanyQuery) ListMembers(ctx context.Context, q port.CompanyMe
 	return items, dto.NewMeta(page, limit, total), nil
 }
 
-func (r *PostgresCompanyQuery) SearchMemberCandidates(ctx context.Context, companyID, search string, limit int) ([]dto.MemberCandidateResponse, error) {
+func (r *PostgresCompanyQuery) SearchMemberCandidates(ctx context.Context, companyID, search, phone string, limit int) ([]dto.MemberCandidateResponse, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT u.id, u.name, u.email
+		SELECT u.id, u.name, u.email, u.username
 		FROM users u
 		WHERE u.status = 'active'
-		  AND (u.email ILIKE $2 OR u.name ILIKE $2)
+		  AND (u.email ILIKE $2 OR u.name ILIKE $2 OR u.username ILIKE $2 OR u.phone = $4)
 		  AND NOT EXISTS (SELECT 1 FROM company_members m
 		                  WHERE m.company_id = $1 AND m.user_id = u.id AND m.status IN ('active', 'invited'))
 		ORDER BY u.name, u.email
-		LIMIT $3`, companyID, likePattern(search), limit)
+		LIMIT $3`, companyID, likePattern(search), limit, phone)
 	if err != nil {
 		return nil, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
 	}
@@ -160,7 +160,7 @@ func (r *PostgresCompanyQuery) SearchMemberCandidates(ctx context.Context, compa
 	items := []dto.MemberCandidateResponse{}
 	for rows.Next() {
 		var it dto.MemberCandidateResponse
-		if err := rows.Scan(&it.ID, &it.Name, &it.Email); err != nil {
+		if err := rows.Scan(&it.ID, &it.Name, &it.Email, &it.Username); err != nil {
 			return nil, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
 		}
 		items = append(items, it)

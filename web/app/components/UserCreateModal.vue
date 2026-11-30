@@ -9,12 +9,12 @@ const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const formRef = useTemplateRef('formRef')
 
-const state = reactive({ name: '', email: '', password: '', admin: false })
+const state = reactive({ name: '', email: '', phone: '', username: '', password: '', admin: false })
 const showPassword = ref(false)
 const saving = ref(false)
 
 watch(open, (v) => {
-  if (v) Object.assign(state, { name: '', email: '', password: '', admin: false })
+  if (v) Object.assign(state, { name: '', email: '', phone: '', username: '', password: '', admin: false })
 })
 
 function generate() {
@@ -30,7 +30,7 @@ const policy = usePasswordPolicy()
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
   if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!/^\S+@\S+\.\S+$/.test(s.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
+  errors.push(...validateIdentifiers(s))
   const weak = s.password ? policy.check(s.password) : ''
   if (weak) errors.push({ name: 'password', message: weak })
   return errors
@@ -41,7 +41,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   try {
     const res = await api.post<UserResponse>('/api/v1/users', {
       name: e.data.name.trim(),
-      email: e.data.email.trim(),
+      ...filledIdentifiers(e.data),
       password: e.data.password || undefined,
       is_platform_admin: e.data.admin,
     })
@@ -64,9 +64,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
         <UFormField label="Nama" name="name" required>
           <UInput v-model="state.name" placeholder="Budi Santoso" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Email" name="email" required>
-          <UInput v-model="state.email" type="email" placeholder="budi@perusahaan.com" class="w-full" />
-        </UFormField>
+        <IdentifierFields :state="state" />
         <UFormField label="Password awal" name="password" help="Kosongkan bila belum ingin user login; bisa di-set nanti.">
           <UFieldGroup class="w-full">
             <UInput v-model="state.password" :type="showPassword ? 'text' : 'password'" class="flex-1" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" />

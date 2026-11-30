@@ -27,3 +27,6 @@ func NewEmail(raw string) (Email, error) {
 }
 
 func (e Email) Value() string { return e.value }
+
+// Ptr — nil bila tidak diisi.
+func (e Email) Ptr() *string { return optional(e.value) }

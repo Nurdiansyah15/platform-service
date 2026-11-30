@@ -104,7 +104,7 @@ async function remove() {
               <UAvatar :text="initials(h.name)" size="sm" />
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-highlighted">{{ h.name }}</span>
-                <span class="block truncate text-xs text-muted">{{ h.email }}</span>
+                <span class="block truncate text-xs text-muted">{{ identifierOf(h) }}</span>
               </span>
               <span class="flex items-center gap-1 text-xs text-muted">
                 <template v-if="!h.scopes.length">

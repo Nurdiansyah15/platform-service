@@ -7,15 +7,14 @@ const auth = useAuthStore()
 const route = useRoute()
 const config = useRuntimeConfig()
 
-const state = reactive({ email: '', password: '' })
+const state = reactive({ identifier: '', password: '' })
 const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.email.trim()) errors.push({ name: 'email', message: 'Email wajib diisi' })
-  else if (!/^\S+@\S+\.\S+$/.test(s.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
+  if (!s.identifier.trim()) errors.push({ name: 'identifier', message: 'Wajib diisi' })
   if (!s.password) errors.push({ name: 'password', message: 'Password wajib diisi' })
   return errors
 }
@@ -24,7 +23,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   error.value = ''
   loading.value = true
   try {
-    await auth.login(e.data.email.trim(), e.data.password, String(config.public.defaultSolution || ''))
+    await auth.login(e.data.identifier.trim(), e.data.password, String(config.public.defaultSolution || ''))
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await navigateTo(redirect)
   } catch (err) {
@@ -46,8 +45,8 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
 
       <UForm :state="state" :validate="validate" :validate-on="['blur']" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Email" name="email">
-          <UInput v-model="state.email" type="email" autocomplete="username" placeholder="nama@perusahaan.com" class="w-full" autofocus />
+        <UFormField label="Email, nomor telepon, atau username" name="identifier">
+          <UInput v-model="state.identifier" autocomplete="username" autocapitalize="none" placeholder="nama@perusahaan.com" class="w-full" autofocus />
         </UFormField>
         <UFormField label="Password" name="password">
           <UInput

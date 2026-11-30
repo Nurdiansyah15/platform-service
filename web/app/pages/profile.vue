@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import type { UpdateMeRequest } from '~/types/api'
+import type { UpdateMeRequest, UpdateMeResponse } from '~/types/api'
 
 const auth = useAuthStore()
 const api = useApi()
@@ -9,7 +9,10 @@ const colorMode = useColorMode()
 const { toastError, fieldErrors } = useApiError()
 const pwForm = useTemplateRef('pwForm')
 
-const profile = reactive({ name: auth.user?.name ?? '' })
+const profile = reactive({ name: auth.user?.name ?? '', phone: auth.user?.phone ?? '', username: auth.user?.username ?? '' })
+const emailForm = reactive({ email: '', password: '' })
+const savingEmail = ref(false)
+const pendingEmail = ref('')
 const savingName = ref(false)
 const pw = reactive({ current: '', next: '', confirm: '' })
 const savingPassword = ref(false)
@@ -21,17 +24,47 @@ const themes = [
 ]
 
 async function update(body: UpdateMeRequest) {
-  await api.patch('/api/v1/users/me', body)
+  const res = await api.patch<UpdateMeResponse>('/api/v1/users/me', body)
   await auth.loadMe()
+  return res.data
+}
+
+function profileChanges(p: typeof profile): UpdateMeRequest {
+  const { phone, username } = changedIdentifiers({ email: '', phone: p.phone, username: p.username }, auth.user ?? {})
+  return {
+    ...(p.name.trim() !== auth.user?.name ? { name: p.name.trim() } : {}),
+    ...(phone !== undefined ? { phone } : {}),
+    ...(username !== undefined ? { username } : {}),
+  }
+}
+const profileDirty = computed(() => !!profile.name.trim() && Object.keys(profileChanges(profile)).length > 0)
+
+function validateProfile(s: typeof profile): FormError[] {
+  return validateIdentifiers({ email: auth.user?.email ?? '', phone: s.phone, username: s.username })
+}
+
+async function saveEmail(e: FormSubmitEvent<typeof emailForm>) {
+  savingEmail.value = true
+  try {
+    const res = await update({ email: e.data.email.trim(), current_password: e.data.password })
+    pendingEmail.value = res.pending_email ?? ''
+    emailForm.email = ''
+    emailForm.password = ''
+  } catch (err) {
+    toastError(err, 'Gagal meminta ganti email')
+  } finally {
+    savingEmail.value = false
+  }
 }
 
 async function saveName(e: FormSubmitEvent<typeof profile>) {
   savingName.value = true
   try {
-    await update({ name: e.data.name.trim() })
-    toast.add({ title: 'Nama diperbarui', color: 'success' })
+    await update({ ...profileChanges(e.data) })
+    Object.assign(profile, { phone: auth.user?.phone ?? '', username: auth.user?.username ?? '' })
+    toast.add({ title: 'Profil diperbarui', color: 'success' })
   } catch (err) {
-    toastError(err, 'Gagal memperbarui nama')
+    toastError(err, 'Gagal memperbarui profil')
   } finally {
     savingName.value = false
   }
@@ -81,23 +114,54 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
 
 <template>
   <AppPage title="Profil" narrow>
-    <SectionCard title="Data diri" description="Nama yang tampil untuk anggota lain.">
-      <UForm :state="profile" class="space-y-4" @submit="saveName">
-        <UFormField label="Email" help="Hubungi admin platform untuk mengubah email.">
-          <UInput :model-value="auth.user?.email" disabled class="w-full" />
+    <SectionCard title="Data diri" description="Email, nomor telepon, dan username bisa dipakai untuk masuk.">
+      <UForm :state="profile" :validate="validateProfile" class="space-y-4" @submit="saveName">
+        <UFormField label="Email">
+          <UInput :model-value="auth.user?.email ?? 'Belum ada email'" disabled class="w-full" />
           <p v-if="auth.user?.email_verified_at" class="mt-1 flex items-center gap-1 text-xs text-success">
             <UIcon name="i-lucide-badge-check" class="size-3.5" /> Terverifikasi
           </p>
-          <UButton v-else class="mt-1" size="xs" variant="link" :loading="verifying" @click="sendVerification">
+          <UButton v-else-if="auth.user?.email" class="mt-1" size="xs" variant="link" :loading="verifying" @click="sendVerification">
             Verifikasi email
           </UButton>
         </UFormField>
         <UFormField label="Nama" name="name" required>
           <UInput v-model="profile.name" class="w-full" />
         </UFormField>
-        <UButton type="submit" :loading="savingName" :disabled="!profile.name.trim() || profile.name.trim() === auth.user?.name">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField label="Nomor telepon" name="phone">
+            <UInput v-model="profile.phone" type="tel" placeholder="081234567890" class="w-full" />
+          </UFormField>
+          <UFormField label="Username" name="username">
+            <UInput v-model="profile.username" autocapitalize="none" placeholder="budi.s" class="w-full" />
+          </UFormField>
+        </div>
+        <UButton type="submit" :loading="savingName" :disabled="!profileDirty">
           Simpan
         </UButton>
+      </UForm>
+    </SectionCard>
+
+    <SectionCard title="Ganti email" description="Email baru dipakai setelah kamu membuka tautan konfirmasi yang dikirim ke sana.">
+      <UAlert
+        v-if="pendingEmail"
+        color="success"
+        variant="subtle"
+        icon="i-lucide-mail-check"
+        title="Periksa email baru kamu"
+        :description="`Buka tautan konfirmasi yang dikirim ke ${pendingEmail}.`"
+        class="mb-4"
+      />
+      <UForm :state="emailForm" class="space-y-4" @submit="saveEmail">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField label="Email baru" name="email" required>
+            <UInput v-model="emailForm.email" type="email" autocomplete="off" class="w-full" />
+          </UFormField>
+          <UFormField label="Password saat ini" name="password" required>
+            <UInput v-model="emailForm.password" type="password" autocomplete="current-password" class="w-full" />
+          </UFormField>
+        </div>
+        <UButton type="submit" :loading="savingEmail" :disabled="!emailForm.email.trim() || !emailForm.password">Kirim tautan konfirmasi</UButton>
       </UForm>
     </SectionCard>
 

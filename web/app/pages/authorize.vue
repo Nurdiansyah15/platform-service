@@ -66,7 +66,7 @@ onMounted(async () => {
       <div class="space-y-1 text-center">
         <h1 class="text-xl font-semibold text-highlighted">Masuk ke aplikasi</h1>
         <p class="text-sm text-muted">
-          Sebagai <span class="font-medium text-highlighted">{{ auth.user?.email }}</span>
+          Sebagai <span class="font-medium text-highlighted">{{ identifierOf(auth.user) }}</span>
         </p>
       </div>
 

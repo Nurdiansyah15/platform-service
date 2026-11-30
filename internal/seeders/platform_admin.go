@@ -39,7 +39,8 @@ func (s PlatformAdminSeeder) Run(ctx context.Context, db *sql.DB) error {
 	}
 
 	uc := user.NewUserUseCase(user.UserDeps{
-		Repo: persistence.NewPostgresUserRepository(db), Tx: persistence.NewPostgresTransactor(db), Hasher: hasher,
+		Identifiers: userservice.NewIdentifiers(userservice.DefaultCallingCode),
+		Repo:        persistence.NewPostgresUserRepository(db), Tx: persistence.NewPostgresTransactor(db), Hasher: hasher,
 		Passwords: password.NewManager(userservice.DefaultPasswordPolicy, hasher, persistence.NewPostgresPasswordHistoryRepository(db)),
 	})
 	_, err := uc.EnsurePlatformAdmin(ctx, s.Email, name, s.Password)

@@ -3,7 +3,10 @@ package dto
 import "time"
 
 type LoginRequest struct {
-	Email    string `json:"email" binding:"required,max=255"`
+	// Identifier — email, nomor telepon, atau username.
+	Identifier string `json:"identifier" binding:"required_without=Email,excluded_with=Email,max=255"`
+	// Email — nama lama untuk identifier; isi salah satu saja.
+	Email    string `json:"email" binding:"required_without=Identifier,max=255"`
 	Password string `json:"password" binding:"required,max=72"`
 	// Solution adalah solutions.code tujuan login (menjadi aud token).
 	Solution string `json:"solution" binding:"required,max=100"`

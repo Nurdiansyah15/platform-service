@@ -132,7 +132,7 @@ func (r *PostgresRoleQuery) Stats(ctx context.Context, roleID string, companyID 
 
 func (r *PostgresRoleQuery) ListHolders(ctx context.Context, roleID, companyID string) ([]dto.RoleHolderResponse, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT ura.id, u.id, u.name, u.email, ura.scope_values, ura.scope_labels, `+assignmentScopesSQL+`, ura.created_at
+		SELECT ura.id, u.id, u.name, u.email, u.phone, u.username, ura.scope_values, ura.scope_labels, `+assignmentScopesSQL+`, ura.created_at
 		FROM user_role_assignments ura
 		JOIN users u ON u.id = ura.user_id
 		JOIN roles r ON r.id = ura.role_id
@@ -148,7 +148,7 @@ func (r *PostgresRoleQuery) ListHolders(ctx context.Context, roleID, companyID s
 			it                     dto.RoleHolderResponse
 			values, labels, scopes []byte
 		)
-		if err := rows.Scan(&it.AssignmentID, &it.UserID, &it.Name, &it.Email, &values, &labels, &scopes, &it.CreatedAt); err != nil {
+		if err := rows.Scan(&it.AssignmentID, &it.UserID, &it.Name, &it.Email, &it.Phone, &it.Username, &values, &labels, &scopes, &it.CreatedAt); err != nil {
 			return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
 		}
 		var err error

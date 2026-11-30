@@ -12,7 +12,9 @@ const (
 // agar bisa di-route ke solution tempat user menjadi member company (spec §2.9).
 type UserPayload struct {
 	UserID          string    `json:"user_id"`
-	Email           string    `json:"email"`
+	Email           *string   `json:"email"`
+	Phone           *string   `json:"phone"`
+	Username        *string   `json:"username"`
 	Name            string    `json:"name"`
 	Status          string    `json:"status"`
 	IsPlatformAdmin bool      `json:"is_platform_admin"`

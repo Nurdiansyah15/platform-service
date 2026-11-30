@@ -41,13 +41,13 @@ func TestAuth_Login_WrongPassword(t *testing.T) {
 
 	w := testSrv.POST("/api/v1/auth/login", loginBody(email, "salah-password", testConsoleSolution))
 	require.Equal(t, 401, w.Code, w.Body.String())
-	assert.Equal(t, "Invalid email or password.", errorMessage(t, testhelper.DecodeError(t, w)))
+	assert.Equal(t, "Incorrect sign-in details.", errorMessage(t, testhelper.DecodeError(t, w)))
 }
 
 func TestAuth_Login_UnknownEmail_SameResponseAsWrongPassword(t *testing.T) {
 	w := testSrv.POST("/api/v1/auth/login", loginBody(testhelper.UniqueEmail("ghost"), testPassword, testConsoleSolution))
 	require.Equal(t, 401, w.Code, w.Body.String())
-	assert.Equal(t, "Invalid email or password.", errorMessage(t, testhelper.DecodeError(t, w)))
+	assert.Equal(t, "Incorrect sign-in details.", errorMessage(t, testhelper.DecodeError(t, w)))
 }
 
 func TestAuth_Login_UserWithoutPassword(t *testing.T) {

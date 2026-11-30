@@ -24,7 +24,7 @@ const showAdd = ref(route.query.add === '1')
 const addMode = ref<'existing' | 'new'>('existing')
 const candidate = ref<MemberCandidate | undefined>()
 const addStatus = ref<'active' | 'invited'>('active')
-const newUser = reactive({ name: '', email: '', password: '' })
+const newUser = reactive({ name: '', email: '', phone: '', username: '', password: '' })
 const makeAdmin = ref(false)
 const adding = ref(false)
 
@@ -36,7 +36,7 @@ watch(showAdd, (v) => {
     addMode.value = 'existing'
     candidate.value = undefined
     addStatus.value = 'active'
-    Object.assign(newUser, { name: '', email: '', password: '' })
+    Object.assign(newUser, { name: '', email: '', phone: '', username: '', password: '' })
     makeAdmin.value = false
   }
 })
@@ -46,7 +46,7 @@ const policy = usePasswordPolicy()
 function validateNewUser(): FormError[] {
   const errors: FormError[] = []
   if (!newUser.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!/^\S+@\S+\.\S+$/.test(newUser.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
+  errors.push(...validateIdentifiers(newUser))
   const weak = policy.check(newUser.password)
   if (weak) errors.push({ name: 'password', message: weak })
   return errors
@@ -68,7 +68,7 @@ async function addMember() {
       added = (await api.post<CompanyMemberResponse>(`/api/v1/companies/${cid}/members`, { user_id: candidate.value.id, status: addStatus.value })).data
     } else {
       added = (await api.post<CompanyMemberResponse>(`/api/v1/companies/${cid}/users`, {
-        name: newUser.name.trim(), email: newUser.email.trim(), password: newUser.password, status: addStatus.value,
+        name: newUser.name.trim(), ...filledIdentifiers(newUser), password: newUser.password, status: addStatus.value,
       })).data
     }
     if (makeAdmin.value) {
@@ -135,7 +135,7 @@ const columns: TableColumn<CompanyMemberResponse>[] = [
       h(UAvatar, { text: initials(row.original.name), size: 'sm' }),
       h('div', { class: 'min-w-0' }, [
         h('p', { class: 'truncate font-medium text-highlighted' }, row.original.name),
-        h('p', { class: 'truncate text-xs text-muted' }, row.original.email),
+        h('p', { class: 'truncate text-xs text-muted' }, identifierOf(row.original)),
       ]),
     ]),
   },
@@ -166,7 +166,7 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
-      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama atau email" class="w-full sm:w-72" />
+      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama, email, username, atau nomor" class="w-full sm:w-72" />
       <USelect v-model="status" :items="statusOptions(['active', 'invited', 'inactive'])" placeholder="Semua status" class="w-40" />
     </div>
 
@@ -209,9 +209,7 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
             <UFormField label="Nama" name="name" required>
               <UInput v-model="newUser.name" placeholder="Budi Santoso" class="w-full" />
             </UFormField>
-            <UFormField label="Email" name="email" required>
-              <UInput v-model="newUser.email" type="email" placeholder="budi@perusahaan.com" class="w-full" />
-            </UFormField>
+            <IdentifierFields :state="newUser" />
             <UFormField label="Password awal" name="password" required help="Sampaikan ke user; ia bisa menggantinya di halaman profil.">
               <UInput v-model="newUser.password" type="password" autocomplete="new-password" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" class="w-full" />
             </UFormField>

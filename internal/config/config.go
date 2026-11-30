@@ -101,6 +101,8 @@ type AuthConfig struct {
 	ConsoleSolutionCode string
 	// LockoutMaxAttempts & LockoutDuration — kunci pemeriksaan password per akun.
 	LockoutMaxAttempts int
+	// PhoneCallingCode — kode negara untuk nomor tanpa kode negara (mis. 62).
+	PhoneCallingCode string
 	// PasswordMinLength & PasswordHistory — berlaku untuk password baru di semua solution.
 	PasswordMinLength, PasswordHistory int
 	// ResetTokenTTL — token lewat email; ResetLinkTTL — link yang diserahkan admin company.
@@ -166,6 +168,7 @@ func Load() (*Config, error) {
 		},
 		Auth: AuthConfig{
 			KeyStoreDir:         getEnv("KEYSTORE_DIR", "data/keys"),
+			PhoneCallingCode:    getEnv("DEFAULT_PHONE_CALLING_CODE", "62"),
 			ConsoleURL:          getEnv("CONSOLE_URL", "http://localhost:3000"),
 			ConsoleSolutionCode: getEnv("CONSOLE_SOLUTION_CODE", "platform-console"),
 		},
@@ -287,6 +290,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Auth.PasswordMinLength < 8 || c.Auth.PasswordMinLength > 64 || c.Auth.PasswordHistory < 0 {
 		return fmt.Errorf("config: PASSWORD_MIN_LENGTH harus 8-64 dan PASSWORD_HISTORY_COUNT tidak boleh negatif")
+	}
+	if n, err := strconv.Atoi(c.Auth.PhoneCallingCode); err != nil || n < 1 || n > 999 || c.Auth.PhoneCallingCode[0] == '0' || c.Auth.PhoneCallingCode[0] == '+' {
+		return fmt.Errorf("config: DEFAULT_PHONE_CALLING_CODE harus kode negara tanpa tanda +, mis. 62")
 	}
 	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute {
 		return fmt.Errorf("config: RESET_TOKEN_TTL dan RESET_LINK_TTL minimal 1m")
