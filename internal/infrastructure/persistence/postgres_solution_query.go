@@ -69,7 +69,7 @@ func (r *PostgresSolutionQuery) List(ctx context.Context, q port.SolutionListRea
 	for rows.Next() {
 		var it port.SolutionReadItem
 		if err := rows.Scan(&it.ID, &it.Code, &it.Name, &it.Description, &it.Status, &it.PermissionCatalogVersion,
-			&it.LaunchURL, &it.IconURL, r.typeMap.SQLScanner(&it.RedirectURIs), &it.CreatedAt, &it.UpdatedAt); err != nil {
+			&it.LaunchURL, &it.IconURL, r.typeMap.SQLScanner(&it.RedirectURIs), &it.CreatedAt, &it.UpdatedAt, &it.RoleCatalogVersion); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeSolutionQueryFailed, err)
 		}
 		items = append(items, it)

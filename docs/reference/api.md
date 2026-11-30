@@ -72,7 +72,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/companies/{companyId}` | ✓ | Member, atau service `users:read` |  |
 | PATCH | `/companies/{companyId}` |  | Member dengan `company.manage`, atau service `org:write` | `status` hanya platform admin |
 | GET | `/companies/{companyId}/summary` |  | Member, atau service `users:read` | Ringkasan jumlah |
-| GET | `/companies/{companyId}/members` | ✓ | Member, atau service `users:read` |  |
+| GET | `/companies/{companyId}/members` | ✓ | Member, atau service `users:read` | Filter `user_ids` (maks 100) |
 | POST | `/companies/{companyId}/members` | ✓ | Member dengan `member.manage`, atau service `users:write` | User yang sudah ada |
 | POST | `/companies/{companyId}/users` |  | Member dengan `member.manage`, atau service `users:write` | Buat user sekaligus member |
 | GET | `/companies/{companyId}/members/{userId}` |  | Member, atau service `users:read` |  |
@@ -86,6 +86,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 |---|---|:-:|---|---|
 | GET | `/companies/{companyId}/branches` | ✓ | Member, atau service `org:read` |  |
 | POST | `/companies/{companyId}/branches` | ✓ | Member dengan `branch.manage`, atau service `org:write` |  |
+| GET | `/branches/{branchId}` |  | Member, atau service `org:read` |  |
 | PATCH | `/branches/{branchId}` |  | Member dengan `branch.manage`, atau service `org:write` |  |
 | DELETE | `/branches/{branchId}` |  | Member dengan `branch.manage`, atau service `org:write` | Soft delete |
 
@@ -145,6 +146,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | Method | Path | MVP | Akses | Catatan |
 |---|---|:-:|---|---|
 | PUT | `/solutions/{solutionId}/permissions/sync` | ✓ | Service `catalog:sync`, atau platform admin | Replace-all, idempotent |
+| PUT | `/solutions/{solutionId}/roles/sync` |  | Service `catalog:sync`, atau platform admin | Role sistem; replace-all, idempotent |
 | GET | `/solutions/{solutionId}/permissions` |  | Token valid |  |
 | POST | `/solutions/{solutionId}/permissions` |  | Platform admin | Entri `manual` |
 | GET | `/permissions/{permissionId}` |  | Token valid |  |
@@ -183,8 +185,11 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 |---|---|:-:|---|---|
 | GET | `/companies/{companyId}/users/{userId}/role-assignments` |  | Member, atau service `roles:write` |  |
 | POST | `/companies/{companyId}/users/{userId}/role-assignments` | ✓ | Member dengan `role.assign`, atau service `roles:write` |  |
+| PUT | `/companies/{companyId}/users/{userId}/role-assignments` |  | Member dengan `role.assign`, atau service `roles:write` | Ganti seluruh role user pada satu solution |
+| POST | `/companies/{companyId}/role-assignments/bulk` |  | Member dengan `role.assign`, atau service `roles:write` | Satu role, maks 200 user |
 | DELETE | `/role-assignments/{assignmentId}` |  | Member dengan `role.assign`, atau service `roles:write` |  |
 | GET | `/companies/{companyId}/users/{userId}/effective-permissions` |  | Member, atau service `authz:check` |  |
+| GET | `/companies/{companyId}/permission-holders` |  | Member, atau service `authz:check` | Pemegang permission pada scope |
 | POST | `/authz/check` | ✓ | User (diri sendiri), atau service `authz:check` |  |
 | POST | `/authz/check-batch` | ✓ | User (diri sendiri), atau service `authz:check` | 1–100 cek |
 

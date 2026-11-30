@@ -56,7 +56,7 @@ func mapCompanyDomainError(err error) error {
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeCompanyNameInvalid, constant.CodeCompanySlugInvalid, constant.CodeCompanyStatusInvalid,
 		constant.CodeMemberStatusInvalid, constant.CodeMemberUserNotFound, constant.CodeMemberIdentityRequired,
-		constant.CodeOrgCodeInvalid, constant.CodeOrgNameInvalid, constant.CodeOrgStatusInvalid,
+		constant.CodeTimezoneInvalid, constant.CodeOrgCodeInvalid, constant.CodeOrgNameInvalid, constant.CodeOrgStatusInvalid,
 		userconstant.CodeUserEmailInvalid, userconstant.CodeUserNameInvalid, userconstant.CodeUserPasswordInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -79,14 +79,16 @@ func accessorOf(p *principal.Principal) service.Accessor {
 
 func toCompanyResponse(c *entity.Company) dto.CompanyResponse {
 	return dto.CompanyResponse{
-		ID: c.ID, Name: c.Name, Slug: c.Slug.Value(), Status: c.Status.String(),
+		Timezone: c.Timezone,
+		ID:       c.ID, Name: c.Name, Slug: c.Slug.Value(), Status: c.Status.String(),
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
 
 func toBranchResponse(b *entity.Branch) dto.BranchResponse {
 	return dto.BranchResponse{
-		ID: b.ID, CompanyID: b.CompanyID, Name: b.Name, Code: b.Code.Value(), Status: b.Status.String(),
+		Timezone: b.Timezone,
+		ID:       b.ID, CompanyID: b.CompanyID, Name: b.Name, Code: b.Code.Value(), Status: b.Status.String(),
 		CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt,
 	}
 }

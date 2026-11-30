@@ -38,7 +38,7 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 
 | Jenis | `company_id` | `is_system` | Pengelola |
 |---|---|---|---|
-| Sistem | NULL | TRUE | Platform; tidak dapat diubah lewat API |
+| Sistem | NULL | TRUE | Solution lewat `roles/sync` (console: seeder); tidak dapat diubah lewat API |
 | Global | NULL | FALSE | Platform admin |
 | Custom | Terisi | FALSE | Company pemilik (`role.manage`) |
 
@@ -46,6 +46,14 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 - Permission dipasang memakai code, dengan `scope_type` opsional (default `company`), dan selalu replace-all.
 - Scope type baru ditolak 409 (`DOMAIN_ROLE_SCOPE_IN_USE`) bila role sudah diberikan dan ada assignment tanpa nilainya. Baris role dikunci saat mengubah permission dan saat memberi role.
 - Menghapus role berarti soft delete disertai penghapusan assignment-nya.
+
+### Sync role sistem
+
+`PUT /solutions/{solutionId}/roles/sync` mengganti seluruh role sistem solution, idempotent per `version`, dalam satu transaksi. Dipanggil setelah sync permission.
+
+- Code yang bentrok dengan role global manual, scope baru pada role terpakai, atau role terhapus yang masih diberikan menolak **seluruh** sync (409). Solution console ditolak 403.
+- `grant_to_company_admin`: paling banyak satu role, seluruh permission-nya ber-scope company. Role diberikan bersama `company_admin` (saat company dibuat maupun diberikan manual) bila solution `active`. Saat pertama ditandai, role juga diberikan ke semua pemegang `company_admin` yang ada, sekali saja (`company_admin_granted_at`). Mencabut `company_admin` tidak mencabut role turunannya.
+- Pemberian `company_admin` dan sync role diserialkan lewat kunci baris role `company_admin` (`CompanyAdminGranter`). Sync selalu menguncinya sebelum role lain.
 
 ## Assignment
 
@@ -56,6 +64,10 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 - `scope_labels` opsional, hanya untuk tampilan.
 
 Pemberi role membutuhkan `role.assign`. Level branch cukup bila **seluruh** permission role ber-scope branch; selain itu dibutuhkan level company. Role milik console memiliki [batasan tambahan](organization.md#permission-platform).
+
+**Bulk** (`POST .../role-assignments/bulk`): satu role untuk maks 200 user. Role, scope, dan izin diperiksa di depan; setelah itu tiap user diproses dalam transaksi sendiri dengan status `assigned`, `revoked`, `unchanged`, atau `failed` beserta `error_code`. `revoke` tanpa `scope_values` mencabut role itu di semua scope.
+
+**Ganti seluruhnya** (`PUT .../users/{userId}/role-assignments`): hanya untuk satu solution, atomik. Assignment dengan role dan nilai scope yang sama dipertahankan beserta labelnya. Izin diperiksa untuk setiap penambahan dan pencabutan.
 
 ## Evaluasi
 
@@ -75,6 +87,10 @@ Cek level company hanya dipenuhi grant level company. Respons memuat `allowed` d
 - `allowed: false` bila member atau company tidak aktif, role dihapus, atau permission tidak diberikan maupun tidak dikenal.
 - `check-batch` menerima 1–100 cek. Satu scope yang tidak valid menolak seluruh request (422).
 - `effective-permissions` mewajibkan `solution_id` untuk token user.
+
+### Pemegang permission
+
+`GET /companies/{companyId}/permission-holders` mengembalikan member `active` yang lolos `Evaluate` untuk permission dan scope yang diminta; hasilnya identik dengan authz check per user. Dipakai memilih penerima notifikasi, bukan untuk keputusan akses.
 
 ## Catatan tambahan
 

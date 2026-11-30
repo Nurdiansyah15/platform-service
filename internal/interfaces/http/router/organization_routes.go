@@ -39,6 +39,7 @@ func RegisterOrganizationRoutes(r Routes, h *api.OrganizationHandler) {
 	g.GET("/:companyId/branches", middleware.RequireUserOrService(scopeOrgRead), h.ListBranches)
 	g.POST("/:companyId/branches", middleware.RequireUserOrService(scopeOrgWrite), h.CreateBranch)
 
+	r.Authenticated.GET("/branches/:branchId", middleware.RequireUserOrService(scopeOrgRead), h.GetBranch)
 	branch := r.Authenticated.Group("/branches", middleware.RequireUserOrService(scopeOrgWrite))
 	branch.PATCH("/:branchId", h.UpdateBranch)
 	branch.DELETE("/:branchId", h.DeleteBranch)

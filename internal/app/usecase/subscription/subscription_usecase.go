@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/authz"
 	addonrepo "platform-service/internal/domain/addon/repository"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
@@ -34,6 +35,8 @@ type SubscriptionDeps struct {
 	Addons             addonrepo.AddonRepository
 	Solutions          solutionrepo.SolutionRepository
 	Query              port.SubscriptionQueryReadModel
+	// CompanyAdmin dipakai saat GATE-SUBSCRIPTION aktif (lihat Create).
+	CompanyAdmin *authz.CompanyAdminGranter
 }
 
 type SubscriptionUseCase struct {
@@ -85,6 +88,10 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 		if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
 			return err
 		}
+		// GATE-SUBSCRIPTION (nonaktif sementara): company_admin menerima role turunan solution.
+		// if err := uc.deps.CompanyAdmin.GrantForSubscription(ctx, s.CompanyID, s.SolutionID, now); err != nil {
+		// 	return err
+		// }
 		return uc.deps.Outbox.Append(ctx,
 			subscriptionEvent(event.TypeSubscriptionCreated, s, "", ""),
 			entitlementChanged(s, "subscription_created", now))

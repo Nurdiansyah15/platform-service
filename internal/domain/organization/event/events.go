@@ -19,6 +19,7 @@ type CompanyPayload struct {
 	Slug      string    `json:"slug"`
 	Name      string    `json:"name"`
 	Status    string    `json:"status"`
+	Timezone  *string   `json:"timezone"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -28,6 +29,7 @@ type BranchPayload struct {
 	Code      string    `json:"code"`
 	Name      string    `json:"name"`
 	Status    string    `json:"status"`
+	Timezone  *string   `json:"timezone"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 

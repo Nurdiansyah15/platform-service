@@ -22,19 +22,23 @@ func NewPostgresRoleRepository(db *sql.DB) *PostgresRoleRepository {
 
 func (r *PostgresRoleRepository) Save(ctx context.Context, role *entity.Role) error {
 	const q = `
-		INSERT INTO roles (id, solution_id, company_id, code, name, description, is_system, created_at, updated_at, deleted_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO roles (id, solution_id, company_id, code, name, description, is_system, created_at, updated_at, deleted_at,
+			grant_to_company_admin, company_admin_granted_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (id) DO UPDATE SET
 			code = EXCLUDED.code,
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
 			is_system = EXCLUDED.is_system,
-			deleted_at = EXCLUDED.deleted_at
+			deleted_at = EXCLUDED.deleted_at,
+			grant_to_company_admin = EXCLUDED.grant_to_company_admin,
+			company_admin_granted_at = EXCLUDED.company_admin_granted_at
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		role.ID, role.SolutionID, role.CompanyID, role.Code.Value(), role.Name, role.Description, role.IsSystem,
 		role.CreatedAt, role.UpdatedAt, role.DeletedAt,
+		role.GrantToCompanyAdmin, role.CompanyAdminGrantedAt,
 	).Scan(&role.CreatedAt, &role.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -66,24 +70,63 @@ func (r *PostgresRoleRepository) Lock(ctx context.Context, id string) error {
 	return nil
 }
 
+func (r *PostgresRoleRepository) ListGlobal(ctx context.Context, solutionID string) ([]*entity.Role, error) {
+	return r.list(ctx, `WHERE solution_id = $1 AND company_id IS NULL AND deleted_at IS NULL ORDER BY id`, solutionID)
+}
+
+func (r *PostgresRoleRepository) ListCompanyAdminGrants(ctx context.Context) ([]*entity.Role, error) {
+	return r.list(ctx, `WHERE grant_to_company_admin AND deleted_at IS NULL
+		AND EXISTS (SELECT 1 FROM solutions s WHERE s.id = roles.solution_id AND s.status = 'active') ORDER BY id`)
+}
+
+const roleSelect = `
+	SELECT id, solution_id, company_id, code, name, description, is_system, created_at, updated_at, deleted_at,
+		grant_to_company_admin, company_admin_granted_at
+	FROM roles `
+
+func (r *PostgresRoleRepository) list(ctx context.Context, where string, args ...any) ([]*entity.Role, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, roleSelect+where, args...)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []*entity.Role
+	for rows.Next() {
+		role, err := scanRole(rows)
+		if err != nil {
+			return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+		}
+		out = append(out, role)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+	}
+	return out, nil
+}
+
 func (r *PostgresRoleRepository) findOne(ctx context.Context, where string, args ...any) (*entity.Role, error) {
-	var (
-		role entity.Role
-		code string
-	)
-	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, solution_id, company_id, code, name, description, is_system, created_at, updated_at, deleted_at
-		FROM roles `+where, args...,
-	).Scan(&role.ID, &role.SolutionID, &role.CompanyID, &code, &role.Name, &role.Description, &role.IsSystem,
-		&role.CreatedAt, &role.UpdatedAt, &role.DeletedAt)
+	role, err := scanRole(execFromContext(ctx, r.db).QueryRowContext(ctx, roleSelect+where, args...))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeRoleNotFound)
 		}
 		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
 	}
+	return role, nil
+}
+
+func scanRole(row interface{ Scan(dest ...any) error }) (*entity.Role, error) {
+	var (
+		role entity.Role
+		code string
+	)
+	if err := row.Scan(&role.ID, &role.SolutionID, &role.CompanyID, &code, &role.Name, &role.Description, &role.IsSystem,
+		&role.CreatedAt, &role.UpdatedAt, &role.DeletedAt, &role.GrantToCompanyAdmin, &role.CompanyAdminGrantedAt); err != nil {
+		return nil, err
+	}
+	var err error
 	if role.Code, err = valueobject.NewRoleCode(code); err != nil {
-		return nil, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+		return nil, err
 	}
 	return &role, nil
 }

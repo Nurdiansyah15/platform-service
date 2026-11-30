@@ -21,6 +21,7 @@ type Solution struct {
 	Description              *string
 	Status                   valueobject.SolutionStatus
 	PermissionCatalogVersion *string
+	RoleCatalogVersion       *string
 	// LaunchURL — halaman awal solution yang dibuka dari launcher / menu apps console.
 	LaunchURL *string
 	IconURL   *string
@@ -274,4 +275,15 @@ func validateAppURL(raw string, allowPrivateHTTP bool) error {
 		}
 	}
 	return invalid
+}
+
+// SetRoleCatalogVersion mencatat versi katalog role sistem yang terakhir di-sync.
+func (s *Solution) SetRoleCatalogVersion(version string, now time.Time) {
+	s.RoleCatalogVersion = &version
+	s.UpdatedAt = now.UTC()
+}
+
+// HasRoleCatalogVersion — katalog role versi ini sudah pernah di-sync (sync idempotent).
+func (s *Solution) HasRoleCatalogVersion(version string) bool {
+	return s.RoleCatalogVersion != nil && *s.RoleCatalogVersion == version
 }

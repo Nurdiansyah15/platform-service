@@ -11,11 +11,11 @@ Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau
 | Fase 0–16 | ✅ Selesai |
 | Fase 17 (licensing) | Belum |
 | L1 — Identity & Session | 3 selesai, 2 belum |
-| L2 — Company & Organization | 7 selesai, 1 belum |
+| L2 — Company & Organization | 8 selesai, 1 belum |
 | L3 — Catalog | 1 selesai, 3 belum |
 | L4 — Subscription | 0 selesai, 3 belum |
 | L5 — Entitlement & Usage (read) | 0 selesai, 3 belum |
-| L6 — RBAC | 11 selesai, 3 belum |
+| L6 — RBAC | 13 selesai, 3 belum |
 | L7 — Service Auth & Keys | 1 selesai, 3 belum |
 | L8 — Webhooks & Events | 0 selesai, 5 belum |
 | L9 — License | 0 selesai, 2 belum |
@@ -428,9 +428,10 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `PATCH /companies/{companyId}` (status khusus platform admin)
 - [x] `PATCH /companies/{companyId}/members/{userId}`, `DELETE /companies/{companyId}/members/{userId}` (status `inactive` + hapus role assignment)
 - [x] `PATCH/DELETE /branches/{branchId}` (soft delete + hapus assignment ber-scope branch)
-- [ ] `DELETE /companies/{companyId}`, `GET /branches/{branchId}`
+- [ ] `DELETE /companies/{companyId}`
+- [x] `GET /branches/{branchId}`; timezone company dan branch; filter `user_ids` di list member (2026-11-30)
 - [x] Tulis event `company.created` saat company dibuat (2026-11-30)
-- [x] Perbaikan authz fase A1 ([plan](plan/auth-authz.md#a1--perbaikan-authz)): company tidak aktif tanpa hak, sesi dilepas dari company, scope role terpakai ditolak 409, routing event ikut GATE-SUBSCRIPTION
+- [x] Perbaikan authz fase A1 ([plan](plan/auth-authz.md#a1--perbaikan-authz)): company tidak aktif tanpa hak, sesi dilepas dari company, scope role terpakai ditolak 409
 
 ### L3 — Catalog
 - [x] `PATCH /solutions/{solutionId}` (kode tidak bisa diubah; solution sesi sendiri tidak bisa dinonaktifkan)
@@ -453,7 +454,9 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET/PATCH/DELETE /companies/{companyId}/roles/{roleId}` (+ `GET .../members`: pemegang role)
 - [ ] `GET /companies/{companyId}/roles/{roleId}/permissions` (sementara: `GET /roles/{roleId}/permissions`)
 - [x] `POST /solutions/{solutionId}/permissions`, `GET/PATCH /permissions/{permissionId}` (2026-11-24) — permission `manual` (platform admin), kolom `source` sync|manual; sync tidak menyentuh permission manual dan ditolak 409 bila memuat code-nya; permission sync read-only (PATCH 409); hapus = `status: deprecated`. Test: `catalog_sync_handler_test.go`, `catalog_sync_test.go`
-- [ ] `PUT /solutions/{solutionId}/roles/sync`, `GET /solutions/{solutionId}/catalog-version` — sync role sistem (`is_system = TRUE`) beserta permission-nya; versi katalog tersimpan
+- [x] `PUT /solutions/{solutionId}/roles/sync` — role sistem milik solution, versi tersimpan, `grant_to_company_admin` (2026-11-30)
+- [ ] `GET /solutions/{solutionId}/catalog-version`
+- [x] `GET /companies/{companyId}/permission-holders`, `POST /companies/{companyId}/role-assignments/bulk`, `PUT /companies/{companyId}/users/{userId}/role-assignments` (2026-11-30, [plan A2](plan/auth-authz.md#a2--otorisasi-untuk-solution))
 - [x] `GET /companies/{companyId}/users/{userId}/role-assignments`, `DELETE /role-assignments/{assignmentId}`
 - [ ] `PATCH /role-assignments/{assignmentId}` (sementara: cabut lalu assign ulang)
 - [x] `GET /companies/{companyId}/users/{userId}/effective-permissions` (`solution_id` wajib untuk token user)

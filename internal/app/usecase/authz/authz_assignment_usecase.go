@@ -1,0 +1,338 @@
+package authz
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"platform-service/internal/app/apperror"
+	"platform-service/internal/app/dto"
+	"platform-service/internal/app/port"
+	"platform-service/internal/app/principal"
+	"platform-service/internal/domain/authz/constant"
+	"platform-service/internal/domain/authz/entity"
+	"platform-service/internal/domain/authz/event"
+	"platform-service/internal/domain/authz/valueobject"
+	domainerr "platform-service/internal/domain/errors"
+	orgconstant "platform-service/internal/domain/organization/constant"
+	roleconstant "platform-service/internal/domain/role/constant"
+	roleentity "platform-service/internal/domain/role/entity"
+)
+
+// BulkAssign memberi / mencabut satu role untuk banyak user. Setiap user diproses dalam
+// transaksi sendiri: kegagalan satu user tidak membatalkan yang lain. Kesalahan yang berlaku
+// untuk semua (role, scope, izin) menolak seluruh request.
+//
+// Required — auth: user (platform admin / member dengan permission role.assign di scope tsb) atau service milik solution role | scope: roles:write
+func (uc *AuthzUseCase) BulkAssign(ctx context.Context, actor *principal.Principal, companyID string, req dto.BulkRoleAssignmentRequest) (*dto.BulkRoleAssignmentResponse, error) {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	r, err := uc.roleForAssign(ctx, actor, companyID, req.RoleID)
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	// Validasi awal di luar transaksi; diulang per user setelah role dikunci.
+	if err := uc.precheckBulk(ctx, actor, companyID, r, req); err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+
+	resp := &dto.BulkRoleAssignmentResponse{Results: []dto.BulkRoleAssignmentResult{}}
+	seen := map[string]bool{}
+	for _, userID := range req.UserIDs {
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
+		status, err := uc.bulkOne(ctx, actor, companyID, userID, r, req)
+		result := dto.BulkRoleAssignmentResult{UserID: userID, Status: status}
+		if err != nil {
+			var ae *apperror.AppError
+			mapped := mapAuthzDomainError(err)
+			if !errors.As(mapped, &ae) || ae.Code == apperror.CodeInternal {
+				return nil, mapped
+			}
+			result.Status, result.ErrorCode = dto.BulkStatusFailed, &ae.Message
+			resp.Failed++
+		} else {
+			resp.Succeeded++
+		}
+		resp.Results = append(resp.Results, result)
+	}
+	return resp, nil
+}
+
+func (uc *AuthzUseCase) precheckBulk(ctx context.Context, actor *principal.Principal, companyID string, r *roleentity.Role, req dto.BulkRoleAssignmentRequest) error {
+	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+	values := req.ScopeValues
+	if req.Operation == dto.BulkOperationAssign {
+		if values, _, err = uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, req.ScopeValues, req.ScopeLabels); err != nil {
+			return err
+		}
+	}
+	return uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values))
+}
+
+func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal, companyID, userID string, r *roleentity.Role, req dto.BulkRoleAssignmentRequest) (string, error) {
+	status := dto.BulkStatusUnchanged
+	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if req.Operation == dto.BulkOperationAssign {
+			if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
+				return err
+			}
+			_, created, err := uc.assign(ctx, actor, companyID, userID, r, req.ScopeValues, req.ScopeLabels)
+			if err != nil {
+				return err
+			}
+			if created {
+				status = dto.BulkStatusAssigned
+			}
+			return nil
+		}
+
+		items, err := uc.deps.Assignments.ListByMember(ctx, companyID, userID, r.SolutionID)
+		if err != nil {
+			return err
+		}
+		for _, a := range items {
+			// scope_values tidak dikirim = cabut role ini di semua scope.
+			if a.RoleID != r.ID || (req.ScopeValues != nil && !maps.Equal(a.Scopes, normalizeScopes(req.ScopeValues))) {
+				continue
+			}
+			if err := uc.revoke(ctx, actor, a); err != nil {
+				return err
+			}
+			status = dto.BulkStatusRevoked
+		}
+		return nil
+	})
+	return status, err
+}
+
+// ReplaceAssignments mengganti seluruh role user pada satu solution secara atomik. Hak pemberi
+// diperiksa untuk setiap assignment yang ditambah maupun dicabut. Assignment dengan role dan
+// nilai scope yang sama dipertahankan (label lamanya tidak diubah).
+//
+// Required — auth: user (platform admin / member dengan permission role.assign di scope tsb) atau service | scope: roles:write
+func (uc *AuthzUseCase) ReplaceAssignments(ctx context.Context, actor *principal.Principal, companyID, userID string,
+	q dto.SolutionFilterQuery, req dto.ReplaceRoleAssignmentsRequest) ([]dto.RoleAssignmentDetailResponse, error) {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	solutionID, err := uc.targetSolution(ctx, actor, q)
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+
+	// Urut role ID agar dua request tidak saling mengunci (deadlock).
+	wanted := slices.Clone(req.Assignments)
+	for i := range wanted {
+		wanted[i].RoleID = canonicalUUID(wanted[i].RoleID)
+		wanted[i].ScopeValues = normalizeScopes(wanted[i].ScopeValues)
+	}
+	slices.SortStableFunc(wanted, func(a, b dto.CreateRoleAssignmentRequest) int { return strings.Compare(a.RoleID, b.RoleID) })
+
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
+			return err
+		}
+		current, err := uc.deps.Assignments.ListByMember(ctx, companyID, userID, solutionID)
+		if err != nil {
+			return err
+		}
+		kept := make([]bool, len(current))
+		for i, w := range wanted {
+			for _, prev := range wanted[:i] {
+				if sameAssignment(prev.RoleID, prev.ScopeValues, w.RoleID, w.ScopeValues) {
+					return domainerr.New(constant.CodeAssignmentDuplicate)
+				}
+			}
+			idx := slices.IndexFunc(current, func(a *entity.RoleAssignment) bool {
+				return sameAssignment(a.RoleID, a.Scopes, w.RoleID, w.ScopeValues)
+			})
+			if idx >= 0 {
+				kept[idx] = true
+				continue
+			}
+			r, err := uc.roleForAssign(ctx, actor, companyID, w.RoleID)
+			if err != nil {
+				return err
+			}
+			if r.SolutionID != solutionID {
+				return domainerr.New(constant.CodeAssignmentRoleUnavailable)
+			}
+			_, created, err := uc.assign(ctx, actor, companyID, userID, r, w.ScopeValues, w.ScopeLabels)
+			if err != nil {
+				return err
+			}
+			if !created {
+				return domainerr.New(constant.CodeAssignmentDuplicate)
+			}
+		}
+		for i, a := range current {
+			if kept[i] {
+				continue
+			}
+			if err := uc.revoke(ctx, actor, a); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	items, err := uc.deps.Query.ListForMember(ctx, port.RoleAssignmentListReadQuery{CompanyID: companyID, UserID: userID, SolutionID: &solutionID})
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	return items, nil
+}
+
+// roleForAssign memuat role yang boleh diberikan di company: custom role hanya di company
+// pemilik; token service hanya role solution-nya.
+func (uc *AuthzUseCase) roleForAssign(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*roleentity.Role, error) {
+	r, err := uc.deps.Roles.FindByID(ctx, roleID)
+	if err != nil {
+		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
+			return nil, domainerr.New(constant.CodeAssignmentRoleUnavailable)
+		}
+		return nil, err
+	}
+	if (!r.IsGlobal() && !r.IsOwnedBy(companyID)) || (actor.IsService() && actor.SolutionID != r.SolutionID) {
+		return nil, domainerr.New(constant.CodeAssignmentRoleUnavailable)
+	}
+	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution role.
+	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, r.SolutionID)
+	// if err != nil {
+	// 	return nil, err
+	// }
+	// if !usable {
+	// 	return nil, domainerr.New(constant.CodeAssignmentNotSubscribed)
+	// }
+	return r, nil
+}
+
+// assign memberi role ke user (panggil di dalam transaksi). created=false bila kombinasi role +
+// nilai scope sudah ada.
+func (uc *AuthzUseCase) assign(ctx context.Context, actor *principal.Principal, companyID, userID string, r *roleentity.Role,
+	rawValues, rawLabels map[string]string) (*entity.RoleAssignment, bool, error) {
+	// Kunci role sebelum membaca scope_type-nya: perubahan permission role yang berjalan
+	// bersamaan tidak boleh membuat nilai scope assignment ini tidak lengkap.
+	if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
+		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
+			return nil, false, domainerr.New(constant.CodeAssignmentRoleUnavailable)
+		}
+		return nil, false, err
+	}
+	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, rawValues, rawLabels)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
+		return nil, false, err
+	}
+
+	now := uc.now()
+	a := entity.NewRoleAssignment(companyID, userID, r.ID, values, labels, now)
+	a.Role = entity.AssignedRole{SolutionID: r.SolutionID, Code: r.Code.Value()}
+	created, err := uc.deps.Assignments.CreateIfAbsent(ctx, a)
+	if err != nil || !created {
+		return nil, false, err
+	}
+	if err := uc.deps.Outbox.Append(ctx, assignmentEvent(event.TypeRoleAssignmentCreated, a, now)); err != nil {
+		return nil, false, err
+	}
+	isAdmin, err := uc.deps.CompanyAdmin.IsCompanyAdminRole(ctx, r)
+	if err != nil {
+		return nil, false, err
+	}
+	if isAdmin {
+		if err := uc.deps.CompanyAdmin.GrantLinkedRoles(ctx, companyID, userID, now); err != nil {
+			return nil, false, err
+		}
+	}
+	return a, true, nil
+}
+
+// revoke mencabut satu assignment setelah memeriksa izin pelaku (panggil di dalam transaksi).
+func (uc *AuthzUseCase) revoke(ctx context.Context, actor *principal.Principal, a *entity.RoleAssignment) error {
+	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, a.RoleID)
+	if err != nil {
+		return err
+	}
+	if err := uc.ensureCanAssign(ctx, actor, a.CompanyID, a.Role.SolutionID, assignScope(a.CompanyID, roleScopes, a.Scopes)); err != nil {
+		return err
+	}
+	if err := uc.deps.Assignments.Delete(ctx, a.ID); err != nil {
+		return err
+	}
+	return uc.deps.Outbox.Append(ctx, assignmentEvent(event.TypeRoleAssignmentDeleted, a, uc.now()))
+}
+
+// lockActiveMember mengunci keanggotaan sampai transaksi selesai; bukan member active →
+// CodeAssignmentNotMember.
+func (uc *AuthzUseCase) lockActiveMember(ctx context.Context, companyID, userID string) error {
+	m, err := uc.deps.Members.FindForUpdate(ctx, companyID, userID)
+	if err != nil {
+		if isDomainCode(err, orgconstant.CodeMemberNotFound) {
+			return domainerr.New(constant.CodeAssignmentNotMember)
+		}
+		return err
+	}
+	if !m.IsActive() {
+		return domainerr.New(constant.CodeAssignmentNotMember)
+	}
+	return nil
+}
+
+// targetSolution — token service memakai solution client; token user wajib menyebut solution_id.
+func (uc *AuthzUseCase) targetSolution(ctx context.Context, actor *principal.Principal, q dto.SolutionFilterQuery) (string, error) {
+	solutionID := actor.SolutionID
+	if !actor.IsService() {
+		if q.SolutionID == nil {
+			return "", domainerr.New(constant.CodeSolutionRequired)
+		}
+		solutionID = *q.SolutionID
+	}
+	if _, err := uc.deps.Solutions.FindByID(ctx, solutionID); err != nil {
+		return "", err
+	}
+	return solutionID, nil
+}
+
+func sameAssignment(roleA string, a map[string]string, roleB string, b map[string]string) bool {
+	return roleA == roleB && maps.Equal(a, b)
+}
+
+// normalizeScopes menyamakan bentuk nilai scope dari request dengan yang tersimpan (tanpa spasi;
+// UUID branch bentuk baku), agar bisa dibandingkan.
+func normalizeScopes(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		v = strings.TrimSpace(v)
+		if k == valueobject.ScopeBranch.String() {
+			v = canonicalUUID(v)
+		}
+		out[k] = v
+	}
+	return out
+}
+
+func canonicalUUID(raw string) string {
+	if id, err := uuid.Parse(raw); err == nil {
+		return id.String()
+	}
+	return raw
+}

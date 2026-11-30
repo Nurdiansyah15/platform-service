@@ -33,12 +33,12 @@ Perubahan katalog permission tidak menghasilkan event.
 | Event | Dikirim ke solution |
 |---|---|
 | `solution_id` terisi | Solution itu |
-| Hanya `company_id` terisi | Semua solution |
-| Event user (keduanya NULL) | Semua solution, bila user member aktif suatu company |
+| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`) |
+| Event user (keduanya NULL) | Yang dilanggan company tempat user menjadi member aktif |
 
 - Event user wajib memuat `user_id` di payload.
 - Aturan ini berada di `eventRoutedToSolution` dan dipakai bersama oleh fan-out dan `GET /events`.
-- Saat [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) aktif, event company dan user hanya dikirim ke solution yang dilanggan (`trialing`, `active`, `past_due`).
+- Routing tetap berbasis subscription walaupun [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) nonaktif. Event sebelum company berlangganan ikut terkirim setelah ia berlangganan, selama event terjadi setelah endpoint dibuat.
 
 ## Pengiriman
 
@@ -65,9 +65,9 @@ Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](.
 | Event | Field penting di `data` |
 |---|---|
 | `user.*` | `user_id`, `email`, `name`, `status`, `is_platform_admin`, `updated_at` |
-| `company.*` | `id`, `slug`, `name`, `status`, `updated_at` |
+| `company.*` | `id`, `slug`, `name`, `status`, `timezone`, `updated_at` |
 | `company_member.*` | `company_id`, `user_id`, `status`, `joined_at` |
-| `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `updated_at` |
+| `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `timezone`, `updated_at` |
 | `subscription.*` | `id`, `company_id`, `solution_id`, `plan_id`, `status`, `previous_plan_id`, `previous_status`, `updated_at` |
 | `subscription_addon.*` | `id`, `subscription_id`, `company_id`, `solution_id`, `addon_id`, `quantity`, `status`, `updated_at` |
 | `entitlement.changed` | `company_id`, `solution_id`, `subscription_id`, `reason`, `occurred_at` |

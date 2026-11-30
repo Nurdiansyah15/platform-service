@@ -12,7 +12,11 @@ func RegisterAuthzRoutes(r Routes, h *api.AuthzHandler) {
 	member := r.Authenticated.Group("/companies/:companyId/users/:userId")
 	member.GET("/role-assignments", middleware.RequireUserOrService(scopeRolesWrite), h.ListAssignments)
 	member.POST("/role-assignments", middleware.RequireUserOrService(scopeRolesWrite), h.AssignRole)
+	member.PUT("/role-assignments", middleware.RequireUserOrService(scopeRolesWrite), h.ReplaceAssignments)
 	member.GET("/effective-permissions", middleware.RequireUserOrService(scopeAuthzCheck), h.EffectivePermissions)
+	company := r.Authenticated.Group("/companies/:companyId")
+	company.POST("/role-assignments/bulk", middleware.RequireUserOrService(scopeRolesWrite), h.BulkAssign)
+	company.GET("/permission-holders", middleware.RequireUserOrService(scopeAuthzCheck), h.PermissionHolders)
 	r.Authenticated.DELETE("/role-assignments/:assignmentId", middleware.RequireUserOrService(scopeRolesWrite), h.RevokeAssignment)
 
 	check := r.Authenticated.Group("/authz", middleware.RequireUserOrService(scopeAuthzCheck))

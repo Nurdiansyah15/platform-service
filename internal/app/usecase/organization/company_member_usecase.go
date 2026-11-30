@@ -36,8 +36,12 @@ func (uc *CompanyMemberUseCase) List(ctx context.Context, actor *principal.Princ
 	if err := uc.ensureCompany(ctx, actor, companyID); err != nil {
 		return nil, dto.Meta{}, err
 	}
+	if len(req.UserIDs) > 0 && req.Limit == nil {
+		n := len(req.UserIDs)
+		req.Limit = &n
+	}
 	items, meta, err := uc.deps.CompanyQuery.ListMembers(ctx, port.CompanyMemberListReadQuery{
-		CompanyID: companyID, Status: req.Status, Search: req.Search, PaginationParams: req.PaginationParams,
+		CompanyID: companyID, Status: req.Status, Search: req.Search, UserIDs: req.UserIDs, PaginationParams: req.PaginationParams,
 	})
 	if err != nil {
 		return nil, dto.Meta{}, mapCompanyDomainError(err)

@@ -39,6 +39,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 13 | Permission hilang dari sync menjadi `deprecated` | Role lama tidak rusak |
 | 14 | Permission role dipasang dengan code dan replace-all | Idempotent, mudah dipakai solution |
 | L6 | Scope berada di `role_permissions`, nilainya di assignment (2026-11-24) | Satu role dapat memuat permission dengan level berbeda |
+| A2 | Role sistem solution di-sync replace-all; role yang masih dipakai tidak dapat dihapus (2026-11-30) | User tidak kehilangan hak karena deploy |
+| A2 | `grant_to_company_admin` dipilih solution dan hanya di-backfill sekali (2026-11-30) | Pencabutan manual tidak dibatalkan sync berikutnya |
+| A2 | `permission-holders` memakai `Evaluate` yang sama dengan authz check (2026-11-30) | Hasil keduanya selalu sejalan |
 | A1 | Scope baru pada role yang sudah diberikan ditolak (2026-11-30) | Grant tidak hilang diam-diam |
 | L6 | Katalog memiliki `source` `sync` dan `manual` (2026-11-24) | Sync tidak menimpa entri buatan admin |
 | L6 | Satu permission hanya satu group; group maksimal tiga level (2026-11-24) | Kepemilikan mengikuti modul pemilik data |

@@ -46,9 +46,11 @@ type RoleResponse struct {
 	Description *string `json:"description"`
 	IsSystem    bool    `json:"is_system"`
 	// Scope — "system" | "global" | "company".
-	Scope     string    `json:"scope"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Scope string `json:"scope"`
+	// GrantToCompanyAdmin — role sistem yang otomatis diberikan ke pemegang company_admin.
+	GrantToCompanyAdmin bool      `json:"grant_to_company_admin"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 	// PermissionCount & MemberCount — jumlah permission dan user pemegang role. Dalam konteks
 	// company, MemberCount hanya menghitung pemegang di company tersebut.
 	PermissionCount int `json:"permission_count"`
@@ -82,4 +84,34 @@ type RolePermissionResponse struct {
 	Group       *PermissionGroupRef `json:"group"`
 	// ScopeType — scope tempat permission berlaku untuk role ini.
 	ScopeType string `json:"scope_type"`
+}
+
+// SyncRolesRequest — seluruh role sistem solution (replace-all).
+type SyncRolesRequest struct {
+	// Version — versi katalog role; sama dengan versi tersimpan → tidak ada perubahan.
+	Version string                 `json:"version" binding:"required,max=50"`
+	Roles   []SystemRoleDefinition `json:"roles" binding:"required,max=200,dive"`
+}
+
+type SystemRoleDefinition struct {
+	Code        string  `json:"code" binding:"required,max=100"`
+	Name        string  `json:"name" binding:"required,max=255"`
+	Description *string `json:"description" binding:"omitempty,max=1000"`
+	// GrantToCompanyAdmin — role otomatis diberikan ke pemegang company_admin (maks. satu role,
+	// hanya permission ber-scope company).
+	GrantToCompanyAdmin bool                  `json:"grant_to_company_admin"`
+	Permissions         []RolePermissionInput `json:"permissions" binding:"required,dive"`
+}
+
+type SyncRolesResponse struct {
+	Version string `json:"version"`
+	// Changed — false bila versi sama dengan versi tersimpan (sync dilewati).
+	Changed   bool `json:"changed"`
+	Created   int  `json:"created"`
+	Updated   int  `json:"updated"`
+	Removed   int  `json:"removed"`
+	Unchanged int  `json:"unchanged"`
+	// GrantedToCompanyAdmins — jumlah pemegang company_admin yang diberi role bertanda
+	// grant_to_company_admin (hanya saat role pertama kali ditandai).
+	GrantedToCompanyAdmins int `json:"granted_to_company_admins"`
 }

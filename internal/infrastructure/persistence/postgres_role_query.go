@@ -58,7 +58,7 @@ func (r *PostgresRoleQuery) ListRoles(ctx context.Context, q port.RoleListReadQu
 	}
 	// Role global tampil lebih dulu, lalu custom role company.
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(`
-		SELECT id, solution_id, company_id, code, name, description, is_system, created_at, updated_at,
+		SELECT id, solution_id, company_id, code, name, description, is_system, created_at, updated_at, grant_to_company_admin,
 			(SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = roles.id),
 			(SELECT COUNT(DISTINCT ura.user_id) FROM user_role_assignments ura WHERE ura.role_id = roles.id%s)
 		FROM roles %s ORDER BY (company_id IS NOT NULL), %s %s, id LIMIT %d OFFSET %d`,
@@ -72,7 +72,7 @@ func (r *PostgresRoleQuery) ListRoles(ctx context.Context, q port.RoleListReadQu
 	for rows.Next() {
 		var it port.RoleReadItem
 		if err := rows.Scan(&it.ID, &it.SolutionID, &it.CompanyID, &it.Code, &it.Name, &it.Description, &it.IsSystem,
-			&it.CreatedAt, &it.UpdatedAt, &it.PermissionCount, &it.MemberCount); err != nil {
+			&it.CreatedAt, &it.UpdatedAt, &it.GrantToCompanyAdmin, &it.PermissionCount, &it.MemberCount); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeRoleQueryFailed, err)
 		}
 		items = append(items, it)

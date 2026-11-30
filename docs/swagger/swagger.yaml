@@ -331,7 +331,63 @@ definitions:
         type: string
       status:
         type: string
+      timezone:
+        description: Timezone — null = ikut company.
+        type: string
       updated_at:
+        type: string
+    type: object
+  dto.BulkRoleAssignmentRequest:
+    properties:
+      operation:
+        enum:
+        - assign
+        - revoke
+        type: string
+      role_id:
+        type: string
+      scope_labels:
+        additionalProperties:
+          type: string
+        type: object
+      scope_values:
+        additionalProperties:
+          type: string
+        description: |-
+          ScopeValues — assign: sama dengan assign satu user. revoke: hanya assignment dengan nilai
+          yang persis sama; tidak dikirim = semua assignment role ini.
+        type: object
+      user_ids:
+        items:
+          type: string
+        maxItems: 200
+        minItems: 1
+        type: array
+    required:
+    - operation
+    - role_id
+    - user_ids
+    type: object
+  dto.BulkRoleAssignmentResponse:
+    properties:
+      failed:
+        type: integer
+      results:
+        items:
+          $ref: '#/definitions/dto.BulkRoleAssignmentResult'
+        type: array
+      succeeded:
+        type: integer
+    type: object
+  dto.BulkRoleAssignmentResult:
+    properties:
+      error_code:
+        description: ErrorCode — diisi bila failed, mis. DOMAIN_AUTHZ_ASSIGNMENT_NOT_MEMBER.
+        type: string
+      status:
+        description: Status — assigned | revoked | unchanged (sudah sesuai) | failed.
+        type: string
+      user_id:
         type: string
     type: object
   dto.ChangePlanRequest:
@@ -374,6 +430,8 @@ definitions:
       slug:
         type: string
       status:
+        type: string
+      timezone:
         type: string
       updated_at:
         type: string
@@ -479,6 +537,10 @@ definitions:
       slug:
         maxLength: 100
         type: string
+      timezone:
+        description: Timezone — nama IANA, mis. Asia/Jakarta.
+        maxLength: 64
+        type: string
     required:
     - name
     - slug
@@ -518,6 +580,10 @@ definitions:
         enum:
         - active
         - inactive
+        type: string
+      timezone:
+        description: Timezone — nama IANA, mis. Asia/Jakarta. Kosong = ikut company.
+        maxLength: 64
         type: string
     required:
     - code
@@ -1051,6 +1117,18 @@ definitions:
       status:
         type: string
     type: object
+  dto.PermissionHolderResponse:
+    properties:
+      granted_by:
+        description: GrantedBy — code role yang memberi izin.
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      user_id:
+        type: string
+    type: object
   dto.PermissionResponse:
     properties:
       code:
@@ -1120,6 +1198,16 @@ definitions:
         type: array
     required:
     - benefits
+    type: object
+  dto.ReplaceRoleAssignmentsRequest:
+    properties:
+      assignments:
+        items:
+          $ref: '#/definitions/dto.CreateRoleAssignmentRequest'
+        maxItems: 100
+        type: array
+    required:
+    - assignments
     type: object
   dto.ReplaceRolePermissionsRequest:
     properties:
@@ -1302,6 +1390,10 @@ definitions:
         type: string
       description:
         type: string
+      grant_to_company_admin:
+        description: GrantToCompanyAdmin — role sistem yang otomatis diberikan ke
+          pemegang company_admin.
+        type: boolean
       id:
         type: string
       is_system:
@@ -1472,6 +1564,8 @@ definitions:
         items:
           type: string
         type: array
+      role_catalog_version:
+        type: string
       status:
         type: string
       updated_at:
@@ -1618,6 +1712,69 @@ definitions:
       version:
         type: string
     type: object
+  dto.SyncRolesRequest:
+    properties:
+      roles:
+        items:
+          $ref: '#/definitions/dto.SystemRoleDefinition'
+        maxItems: 200
+        type: array
+      version:
+        description: Version — versi katalog role; sama dengan versi tersimpan → tidak
+          ada perubahan.
+        maxLength: 50
+        type: string
+    required:
+    - roles
+    - version
+    type: object
+  dto.SyncRolesResponse:
+    properties:
+      changed:
+        description: Changed — false bila versi sama dengan versi tersimpan (sync
+          dilewati).
+        type: boolean
+      created:
+        type: integer
+      granted_to_company_admins:
+        description: |-
+          GrantedToCompanyAdmins — jumlah pemegang company_admin yang diberi role bertanda
+          grant_to_company_admin (hanya saat role pertama kali ditandai).
+        type: integer
+      removed:
+        type: integer
+      unchanged:
+        type: integer
+      updated:
+        type: integer
+      version:
+        type: string
+    type: object
+  dto.SystemRoleDefinition:
+    properties:
+      code:
+        maxLength: 100
+        type: string
+      description:
+        maxLength: 1000
+        type: string
+      grant_to_company_admin:
+        description: |-
+          GrantToCompanyAdmin — role otomatis diberikan ke pemegang company_admin (maks. satu role,
+          hanya permission ber-scope company).
+        type: boolean
+      name:
+        maxLength: 255
+        type: string
+      permissions:
+        items:
+          $ref: '#/definitions/dto.RolePermissionInput'
+        type: array
+    required:
+    - code
+    - name
+    - permissions
+    type: object
   dto.TokenExchangeRequest:
     properties:
       code:
@@ -1661,6 +1818,10 @@ definitions:
         - suspended
         - closed
         type: string
+      timezone:
+        description: Timezone — nama IANA, mis. Asia/Jakarta. "" = dikosongkan.
+        maxLength: 64
+        type: string
     type: object
   dto.UpdateMeRequest:
     properties:
@@ -1687,6 +1848,10 @@ definitions:
         enum:
         - active
         - inactive
+        type: string
+      timezone:
+        description: Timezone — nama IANA, mis. Asia/Jakarta. "" = ikut company.
+        maxLength: 64
         type: string
     type: object
   dto.UpdatePermissionGroupRequest:
@@ -2565,6 +2730,49 @@ paths:
       summary: Delete branch
       tags:
       - Organization
+    get:
+      consumes:
+      - application/json
+      description: Branch milik company yang tidak bisa diakses dilaporkan 404.
+      parameters:
+      - description: Branch ID
+        in: path
+        name: branchId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.BranchResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get branch
+      tags:
+      - Branches
     patch:
       consumes:
       - application/json
@@ -3026,6 +3234,13 @@ paths:
         in: query
         name: sort_type
         type: string
+      - collectionFormat: multi
+        description: Filter user (maks 100)
+        in: query
+        items:
+          type: string
+        name: user_ids
+        type: array
       produces:
       - application/json
       responses:
@@ -3260,6 +3475,137 @@ paths:
       summary: Update company member
       tags:
       - Companies
+  /api/v1/companies/{companyId}/permission-holders:
+    get:
+      consumes:
+      - application/json
+      description: Member active yang memegang permission pada scope tertentu; hasilnya
+        sama dengan authz/check per user. Untuk memilih penerima notifikasi, bukan
+        keputusan akses. Token user wajib solution_id.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Code permission
+        in: query
+        name: permission
+        required: true
+        type: string
+      - description: company (default) | branch | scope type custom
+        in: query
+        name: scope_type
+        type: string
+      - description: Nilai scope
+        in: query
+        name: scope_id
+        type: string
+      - description: Branch induk (scope custom ber-parent branch)
+        in: query
+        name: parent_id
+        type: string
+      - description: Solution (wajib untuk token user)
+        in: query
+        name: solution_id
+        type: string
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman (default 50, maks 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.PermissionHolderResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List permission holders
+      tags:
+      - Authorization
+  /api/v1/companies/{companyId}/role-assignments/bulk:
+    post:
+      consumes:
+      - application/json
+      description: Satu role untuk maks. 200 user. Setiap user diproses sendiri; kegagalan
+        satu user tidak membatalkan yang lain. Kesalahan role, scope, atau izin menolak
+        seluruh request.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Operasi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BulkRoleAssignmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.BulkRoleAssignmentResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Assign / revoke a role for many members
+      tags:
+      - Authorization
   /api/v1/companies/{companyId}/roles/{roleId}:
     delete:
       description: Soft delete; assignment role ini ikut dihapus. Role global / company
@@ -4256,6 +4602,71 @@ paths:
       security:
       - BearerAuth: []
       summary: Assign role to company member
+      tags:
+      - Authorization
+    put:
+      consumes:
+      - application/json
+      description: Mengganti seluruh role user pada satu solution secara atomik. Token
+        user wajib solution_id; token service memakai solution client.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Solution (wajib untuk token user)
+        in: query
+        name: solution_id
+        type: string
+      - description: Seluruh assignment
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReplaceRoleAssignmentsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.RoleAssignmentDetailResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Replace role assignments of a company member
       tags:
       - Authorization
   /api/v1/events:
@@ -6230,6 +6641,62 @@ paths:
       security:
       - BearerAuth: []
       summary: Create global role
+      tags:
+      - Roles
+  /api/v1/solutions/{solutionId}/roles/sync:
+    put:
+      consumes:
+      - application/json
+      description: Dipanggil solution saat deploy, setelah sync permission. Replace-all
+        role sistem, idempotent per version; satu kesalahan menolak seluruh sync.
+        Role yang hilang dihapus, atau 409 bila masih diberikan.
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Seluruh role sistem
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SyncRolesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SyncRolesResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Sync system roles
       tags:
       - Roles
   /api/v1/solutions/{solutionId}/scope-types:

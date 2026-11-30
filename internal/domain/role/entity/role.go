@@ -24,9 +24,13 @@ type Role struct {
 	Name        string
 	Description *string
 	IsSystem    bool
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
+	// GrantToCompanyAdmin — role sistem yang otomatis diberikan ke pemegang company_admin.
+	GrantToCompanyAdmin bool
+	// CompanyAdminGrantedAt — kapan role pertama kali diberikan ke pemegang company_admin yang ada.
+	CompanyAdminGrantedAt *time.Time
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	DeletedAt             *time.Time
 }
 
 type NewRoleParams struct {

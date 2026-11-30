@@ -31,7 +31,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 | [OpenAPI](swagger/swagger.yaml) | Skema request dan response, hasil `make dev-swagger` |
 | [Keputusan desain](decisions.md) | Keputusan yang berlaku beserta alasannya |
 | [Roadmap](roadmap.md) | Seluruh fase: yang selesai dan yang belum |
-| [Plan auth & authz](plan/auth-authz.md) | Rencana melengkapi auth dan authz untuk semua solution; A1 selesai. Pemetaan HR: [catatan](plan/auth-authz-hr.md) |
+| [Plan auth & authz](plan/auth-authz.md) | Rencana melengkapi auth dan authz untuk semua solution; A1–A2 selesai. Pemetaan HR: [catatan](plan/auth-authz-hr.md) |
 | [Riwayat](history.md) | Changelog spec dan daftar catatan lama yang sudah diganti |
 
 ## Sumber kebenaran

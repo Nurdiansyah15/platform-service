@@ -74,7 +74,7 @@ func (r *PostgresCompanyQuery) ListCompanies(ctx context.Context, q port.Company
 	}
 
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(
-		`SELECT c.id, c.name, c.slug, c.status, c.created_at, c.updated_at,
+		`SELECT c.id, c.name, c.slug, c.status, c.created_at, c.updated_at, c.timezone,
 			(SELECT COUNT(*) FROM company_members cm WHERE cm.company_id = c.id AND cm.status = 'active')
 		 FROM companies c %s
 		 ORDER BY %s %s, c.id LIMIT %d OFFSET %d`, w.sql(), sortColumn, sortType, limit, offset), w.args...)
@@ -86,7 +86,7 @@ func (r *PostgresCompanyQuery) ListCompanies(ctx context.Context, q port.Company
 	items := make([]port.CompanyReadItem, 0, limit)
 	for rows.Next() {
 		var it port.CompanyReadItem
-		if err := rows.Scan(&it.ID, &it.Name, &it.Slug, &it.Status, &it.CreatedAt, &it.UpdatedAt, &it.MemberCount); err != nil {
+		if err := rows.Scan(&it.ID, &it.Name, &it.Slug, &it.Status, &it.CreatedAt, &it.UpdatedAt, &it.Timezone, &it.MemberCount); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
 		}
 		items = append(items, it)
@@ -107,6 +107,9 @@ func (r *PostgresCompanyQuery) ListMembers(ctx context.Context, q port.CompanyMe
 	}
 	if q.Search != nil && strings.TrimSpace(*q.Search) != "" {
 		w.add(`(u.email ILIKE $%d OR u.name ILIKE $%d)`, likePattern(*q.Search), likePattern(*q.Search))
+	}
+	if len(q.UserIDs) > 0 {
+		w.add(`m.user_id = ANY($%d::uuid[])`, q.UserIDs)
 	}
 	from := `FROM company_members m JOIN users u ON u.id = m.user_id ` + w.sql()
 

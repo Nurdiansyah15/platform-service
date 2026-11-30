@@ -150,6 +150,7 @@ func (h *OrganizationHandler) Update(c *gin.Context) {
 //	@Param		limit			query		int		false	"Jumlah per halaman (maks 100)"
 //	@Param		sort_by			query		string	false	"email | name | joined_at"
 //	@Param		sort_type		query		string	false	"asc | desc"
+//	@Param		user_ids	query	[]string	false	"Filter user (maks 100)"	collectionFormat(multi)
 //	@Success	200				{object}	respond.SuccessBody{data=[]dto.CompanyMemberResponse,meta=dto.Meta}
 //	@Failure	401,403,404,422	{object}	respond.ErrorBody
 //	@Router		/api/v1/companies/{companyId}/members [get]
@@ -509,4 +510,31 @@ func (h *OrganizationHandler) DeleteBranch(c *gin.Context) {
 		return
 	}
 	respond.OK(c, "branch deleted", nil)
+}
+
+// GetBranch godoc
+//
+//	@Summary	Get branch
+//	@Description	Branch milik company yang tidak bisa diakses dilaporkan 404.
+//	@Tags	Branches
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	branchId path string true "Branch ID"
+//	@Success	200	{object}	respond.SuccessBody{data=dto.BranchResponse}
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/branches/{branchId} [get]
+func (h *OrganizationHandler) GetBranch(c *gin.Context) {
+	var param dto.BranchIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.branches.Get(c.Request.Context(), actor, param.BranchID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "branch", resp)
 }

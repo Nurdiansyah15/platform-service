@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1 dan A2 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -29,6 +29,7 @@ Di luar plan ini: billing, subscription, entitlement, dan profil domain aplikasi
 | [C1](#c1--audit-log) | Audit log | P1 | — (dicatat dari semua fase) |
 | [C2](#c2--pengetatan-role) | Anti eskalasi, `allowed_scopes` | P1 | A2 |
 | [C3](#c3--kenyamanan--mobile) | Registrasi mandiri, SSO mobile, introspeksi | P1 | B2, B3 |
+| [C4](#c4--kelengkapan-spec) | Endpoint spec awal yang belum ada: assignment, katalog, signing key, webhook | P1 | — |
 | [D1](#d1--impersonation) | Impersonation support | P2 | B1, C1 |
 
 Solution dapat mengandalkan platform sepenuhnya setelah **A1–B4** selesai. A dan B dapat dikerjakan paralel. Bila C1 dikerjakan lebih awal, pencatatan audit tidak perlu disusulkan ke fase lain.
@@ -63,7 +64,7 @@ Login dan sesi per solution, JWT RS256 + JWKS, refresh ber-rotasi, SSO PKCE, swi
 1. Company `suspended`/`closed` tetap mendapat hak di authz check dan `AccessPolicy`.
 2. Sesi ber-`cid` tetap valid setelah member dikeluarkan. `/auth/me` dan endpoint tanpa `AccessPolicy` tetap memuat company itu.
 3. Mengubah `scope_type` permission pada role yang sudah diberikan membuat grant hilang **diam-diam**.
-4. Event company/member/branch tidak terkirim ke solution tanpa subscription, padahal syarat subscription dinonaktifkan di tempat lain.
+4. ~~Event company tidak terkirim ke solution tanpa subscription~~ — bukan celah, melainkan aturan spec yang dipertahankan (K9).
 5. Reset dan ganti password tidak mencabut sesi.
 6. Gin mempercayai semua proxy, sehingga `ClientIP()` dapat dipalsukan. Rate limit per IP tidak berguna sebelum ini diperbaiki.
 7. Pemegang `role.assign` dapat memberi role solution yang lebih kuat dari miliknya.
@@ -80,7 +81,7 @@ Login dan sesi per solution, JWT RS256 + JWKS, refresh ber-rotasi, SSO PKCE, swi
 | K6 | Reset admin menghasilkan **link sekali pakai**, bukan password sementara | Admin tidak pernah tahu password; tidak perlu `must_change_password`. Link dapat diserahkan langsung ke user tanpa email |
 | K7 | Token hanya memuat company aktif, tanpa konteks aplikasi lain (branch, outlet, proyek) | Konteks tampilan milik solution; hak diperiksa lewat scope |
 | K8 | Hash tetap bcrypt | Tidak ada kebutuhan impor hash dari sistem lain |
-| K9 | Aturan routing webhook ikut penanda GATE-SUBSCRIPTION | Konsisten; diaktifkan kembali bersamaan |
+| K9 | Routing event tetap berbasis subscription walau GATE-SUBSCRIPTION nonaktif | Aturan spec; data company tidak tersebar ke solution yang tidak dipakai. Company yang memakai solution perlu subscription agar event-nya terkirim |
 | K10 | Platform tidak memuat kode role/permission solution selain console | Aplikasi baru cukup sync katalog, tanpa perubahan platform |
 | K11 | Kebijakan keamanan (password, lockout, rate limit) berlaku global lewat config | Satu akun dipakai lintas aplikasi; kebijakan terlemah menjadi celah semuanya |
 
@@ -93,14 +94,16 @@ Selesai 2026-11-30, tanpa tabel baru.
 - [x] **Status company dicek.** `effectiveGrants` dan `CompanyAdminPolicy` mengosongkan grant bila company tidak `active`. `AccessPolicy` menolak token user non-admin dengan 403 `DOMAIN_COMPANY_NOT_ACTIVE`; token service tidak dibatasi agar solution dapat menyinkronkan status. Grant dikosongkan di satu tempat, yaitu query `Grants`.
 - [x] **Sesi dilepas dari company.** Saat member tidak lagi `active`, `auth_sessions.company_id` sesinya di company itu menjadi NULL dalam transaksi yang sama. Saat company tidak lagi `active`, hal yang sama berlaku bagi semua sesinya. Token lama ditolak (401); refresh menghasilkan token tanpa `cid` agar user dapat memilih company lain. Rotasi token membandingkan `company_id` (compare-and-swap) dan setiap request ber-`cid` memeriksa akses (satu query), sehingga login/switch yang bersamaan tidak lolos. Kode SSO yang belum ditukar sudah diperiksa ulang di `ExchangeCode`.
 - [x] **Cegah grant hilang.** Perubahan permission role ditolak 409 `DOMAIN_ROLE_SCOPE_IN_USE` bila ada assignment yang belum punya nilai untuk scope type baru. Baris role dikunci (`FOR UPDATE`) saat mengubah permission **dan** saat assign, agar keduanya tidak saling mendahului.
-- [x] **Routing webhook.** Di `eventRoutedToSolution`, syarat subscription untuk event company dan user dinonaktifkan dengan penanda `GATE-SUBSCRIPTION`. Berlaku untuk fan-out dan `GET /events` sekaligus.
+- ~~Routing webhook tanpa subscription~~ — sempat dikerjakan, lalu **dikembalikan** ke aturan spec pada 2026-11-30 (K9).
 - [x] **Event `company.created`** ditulis saat company dibuat (juga menutup item roadmap L2).
 
-Test yang perilakunya berubah dan sudah disesuaikan: `TestRefresh_RejectedAfterMembershipInactive`, `TestRefresh_RejectedAfterCompanySuspended`, `TestAuthzCheck_RoleChangedAfterAssignment`, `TestCompany_Get_Forbidden_InactiveMember`, dan test routing webhook.
+Test yang perilakunya berubah dan sudah disesuaikan: `TestRefresh_RejectedAfterMembershipInactive`, `TestRefresh_RejectedAfterCompanySuspended`, `TestAuthzCheck_RoleChangedAfterAssignment`, `TestCompany_Get_Forbidden_InactiveMember`.
 
-**Selesai bila:** company suspended → `allowed: false`; member dikeluarkan → token lama 401, refresh berhasil tanpa `cid`; event member sampai ke solution tanpa subscription.
+**Selesai bila:** company suspended → `allowed: false`; member dikeluarkan → token lama 401, refresh berhasil tanpa `cid`.
 
 ### A2 — Otorisasi untuk solution
+
+Selesai 2026-11-30.
 
 #### Pemegang permission
 
@@ -110,7 +113,7 @@ Test yang perilakunya berubah dan sudah disesuaikan: `TestRefresh_RejectedAfterM
 - Hasilnya **wajib sama** dengan `authz/check`: ambil grant permission itu se-company dalam satu query, lalu `authzservice.Evaluate` per user. Jangan menulis ulang aturan hierarki di SQL.
 - Scope `branch` = pemegang level company + pemegang di branch itu. Scope custom mengikuti induknya.
 - Untuk memilih penerima notifikasi, bukan untuk keputusan akses.
-- [ ] `GET /companies/{companyId}/members` menerima filter `user_ids` (maks 100).
+- [x] `GET /companies/{companyId}/members` menerima filter `user_ids` (maks 100).
 
 #### Sync role sistem
 
@@ -132,23 +135,23 @@ Test yang perilakunya berubah dan sudah disesuaikan: `TestRefresh_RejectedAfterM
 - Aturan A1 tentang scope terpakai berlaku; satu pelanggaran menolak seluruh sync.
 - `grant_to_company_admin` **opsional dan dipilih setiap solution** (default `false`). Tanpa penanda itu, admin aplikasi ditunjuk lewat assignment biasa. Role yang ditandai hanya boleh memuat permission level company, dan hanya satu per solution. Solution console ditolak: role-nya dimiliki seeder.
 - **Pemberian otomatis:** saat seseorang menerima `company_admin`, role tersebut dari semua solution aktif ikut diberikan dalam transaksi yang sama. Sync yang pertama kali menandai role juga memberikannya ke semua pemegang `company_admin` yang ada. Sync berikutnya tidak memberi ulang, agar pencabutan manual tidak dibatalkan.
-- Titik pemberian otomatis diberi penanda GATE-SUBSCRIPTION. Saat gate aktif, pemberian pindah ke aktivasi subscription.
+- Titik pemberian otomatis diberi penanda GATE-SUBSCRIPTION beserta kode siap pakai. Saat gate aktif, role hanya untuk solution yang dilanggan dan menyusul saat company berlangganan.
 
 #### Assignment massal
 
-- [ ] `POST /companies/{companyId}/role-assignments/bulk`: satu role + `scope_values`, maks 200 user, `operation: assign|revoke`. Hasil per user; satu kegagalan tidak membatalkan lainnya. Assignment yang sudah ada dihitung berhasil.
-- [ ] `PUT /companies/{companyId}/users/{userId}/role-assignments?solution_id=`: ganti seluruh role user **pada satu solution**, atomik. Hak pemberi diperiksa untuk setiap assignment yang ditambah maupun dicabut.
+- [x] `POST /companies/{companyId}/role-assignments/bulk`: satu role + `scope_values`, maks 200 user, `operation: assign|revoke`. Hasil per user; satu kegagalan tidak membatalkan lainnya. Assignment yang sudah ada dihitung berhasil.
+- [x] `PUT /companies/{companyId}/users/{userId}/role-assignments?solution_id=`: ganti seluruh role user **pada satu solution**, atomik. Hak pemberi diperiksa untuk setiap assignment yang ditambah maupun dicabut.
 
 Keduanya memakai pemeriksaan dan event yang sama dengan `AssignRole`/`RevokeAssignment`.
 
 #### Data organisasi minimum
 
-- [ ] `companies.timezone`, `branches.timezone`: IANA, nullable, divalidasi `time.LoadLocation` (sertakan `time/tzdata` di binary). Branch NULL → company → default milik solution.
-- [ ] `GET /branches/{branchId}`; field baru masuk payload event company dan branch.
+- [x] `companies.timezone`, `branches.timezone`: IANA, nullable, divalidasi `time.LoadLocation` (sertakan `time/tzdata` di binary). Branch NULL → company → default milik solution.
+- [x] `GET /branches/{branchId}`; field baru masuk payload event company dan branch.
 
 | Migrasi | Isi |
 |---|---|
-| `add_role_auto_assign` | `roles.grant_to_company_admin BOOLEAN`; `solutions.role_catalog_version` |
+| `add_role_company_admin_grant` | `roles.grant_to_company_admin`, `roles.company_admin_granted_at`; `solutions.role_catalog_version` |
 | `add_company_branch_timezone` | `companies.timezone`, `branches.timezone` |
 
 **Selesai bila:** hasil `permission-holders` cocok dengan `check` pada table-driven test (company, branch, custom, parent branch), dan pembuat company langsung punya role dari **dua solution uji** yang menandainya, dan tidak dari solution yang tidak menandainya.
@@ -163,7 +166,7 @@ Keduanya memakai pemeriksaan dan event yang sama dengan `AssignRole`/`RevokeAssi
 - [ ] **Reuse refresh token.** Hash token lama disimpan di `auth_refresh_token_history`. Dipakai lagi lebih dari 30 detik setelah rotasi → sesi dan turunannya dicabut, lalu 401 seperti biasa. Dalam 30 detik → 401 tanpa pencabutan (dua tab refresh bersamaan). Switch company ikut mencatat.
 - [ ] **Cabut sesi saat password berubah.** Ganti sendiri: semua sesi lain dicabut, kecuali sesi ini dan induknya. Reset (token atau admin): semua sesi.
 - [ ] `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}` (milik sendiri; lainnya 404), `POST /auth/logout-all`. Pencabutan selalu mencakup sesi turunan.
-- [ ] Event `user.sessions_revoked` (`user_id`, `session_ids`, `reason`) agar solution dapat mengakhiri sesi lokal dan token perangkatnya.
+- [ ] Event `user.sessions_revoked` (`user_id`, `session_ids`, `reason`) agar solution dapat mengakhiri sesi lokal dan token perangkatnya. Daftarkan di `webhook/constant.EventTypes`. Mengikuti routing event user, jadi hanya sampai ke solution yang dilanggan.
 - [ ] Worker membersihkan counter kedaluwarsa dan riwayat token dari sesi yang sudah berakhir.
 
 | Migrasi | Isi |
@@ -276,12 +279,49 @@ Migrasi: `add_permission_allowed_scopes`.
 - [ ] **Introspeksi** `POST /oauth/introspect` (kredensial client, RFC 7662, tanpa envelope). Client hanya dapat memeriksa token user dengan `aud` solution-nya; lainnya `active: false`. Untuk operasi sensitif yang tidak boleh menunggu `exp`.
 - [ ] `GET /.well-known/openid-configuration`.
 
+### C4 — Kelengkapan spec
+
+Endpoint dan pekerjaan spec awal yang belum ada.
+
+- [ ] `PATCH /role-assignments/{assignmentId}`: ubah `scope_values`/`scope_labels`; izin diperiksa untuk nilai lama dan baru, event `role_assignment.deleted` + `.created`.
+- [ ] `GET /companies/{companyId}/roles/{roleId}/permissions`.
+- [ ] `GET /solutions/{solutionId}/catalog-version`: versi katalog permission dan role.
+- [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate` (platform admin); key lama `retiring` sampai token terakhirnya kedaluwarsa. Worker mengubahnya menjadi `retired`.
+- [ ] `KeyStore` production (KMS atau Vault). Menunggu pilihan penyedia.
+- [ ] Pengelolaan webhook: list/detail/ubah/hapus, rotate secret, kirim uji, riwayat dan retry delivery, `GET /event-types`. Diperlukan sebelum solution mengandalkan event B1 dan B4.
+
 ### D1 — Impersonation
 
 - [ ] `POST /admin/impersonations` (platform admin; `company_id`, `user_id`, `solution`, `scope: read_only|full`, `reason` wajib), maks 30 menit, tanpa refresh token. Target tidak boleh platform admin, dan solution tujuan tidak boleh console serta harus mengaktifkan `supports_impersonation` (default mati), karena solution ikut menegakkan `act_scope`.
 - [ ] Sesi menyimpan `impersonator_user_id` dan scope; token memuat `act` dan `act_scope`. Hak mengikuti **target**. Validasi per request juga memeriksa pelaku masih platform admin aktif.
 - [ ] Platform menolak operasi tulis untuk `read_only`, dan menolak perubahan password, identifier, undangan, sesi, serta SSO untuk semua scope. Solution menegakkan `act_scope` sendiri.
 - [ ] Dapat diakhiri lebih awal; mulai dan berakhir tercatat di audit dan event. Audit operasi menyimpan pelaku asli.
+
+### Aturan on-prem
+
+Berlaku untuk semua fase, mengikuti [licensing](../domain/licensing.md). `ReadOnlyGuard` sendiri dikerjakan di Fase 17.
+
+| Operasi | Saat license `read_only` / `invalid` |
+|---|---|
+| Login, refresh, logout, switch company, SSO, kelola sesi sendiri | **Boleh**; admin harus dapat masuk untuk mengunggah license |
+| Lockout, rate limit, riwayat token, audit | **Boleh**; bukan data bisnis |
+| Lupa/reset/ganti password sendiri, verifikasi email, aktivasi akun | **Boleh** |
+| Member, undangan, identifier oleh admin, branch, role, assignment | Ditolak |
+| `permissions/sync`, `roles/sync` | Ditolak |
+
+- Menambah member yang melewati limit license ditolak; data lama tetap dapat diubah. Limit diperiksa saat member menjadi `active`, termasuk saat menerima undangan.
+- Registrasi mandiri mati. Email opsional (`MAIL_ENABLED=false`); link reset dan aktivasi diserahkan admin.
+- Impersonation mati secara default di `on_prem`, karena platform admin adalah pihak pelanggan. Diaktifkan lewat config; audit tetap wajib.
+
+### Penyimpangan dari spec awal
+
+| Spec awal | Menjadi | Fase | Alasan |
+|---|---|---|---|
+| Refresh ditolak bila member/company tidak aktif | Berhasil tanpa `cid` | A1 | User dapat memilih company lain tanpa login ulang |
+| Satu `permission_catalog_version` untuk semua sync | `role_catalog_version` terpisah | A2 | Bila versinya sama, sync role terlewat setelah sync permission |
+| `users.email` wajib | Boleh kosong | B3 | Akun tanpa email; **menunggu keputusan** |
+| Status member `invited`, `active`, `inactive` | Tambah `suspended` | B4 | Menghentikan akses tanpa menghapus role |
+| Claim token user | Tambah `act`, `act_scope` | D1 | Solution perlu mengenali impersonation |
 
 ## 7. Aturan pengerjaan
 
@@ -309,7 +349,6 @@ Migrasi: `add_permission_allowed_scopes`.
 | Perubahan | Fase | Terdampak |
 |---|---|---|
 | Member/company nonaktif: 403 → 401, refresh tanpa `cid` | A1 | Solution, console |
-| Solution menerima event company tanpa subscription | A1 | Penerima webhook |
 | Password minimal 12 | B2 | Form, seeder, test |
 | `email` nullable | B3 | Semua solution |
 | Menambah akun yang ada menghasilkan `invited` | B4 | Solution, console |

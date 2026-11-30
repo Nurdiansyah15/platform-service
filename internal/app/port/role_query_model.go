@@ -27,6 +27,8 @@ type RoleReadItem struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 
+	GrantToCompanyAdmin bool
+
 	PermissionCount int
 	MemberCount     int
 }

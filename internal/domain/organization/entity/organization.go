@@ -14,10 +14,12 @@ import (
 
 // Company adalah entitas tertinggi (menggantikan tenant).
 type Company struct {
-	ID        string
-	Name      string
-	Slug      valueobject.Slug
-	Status    valueobject.CompanyStatus
+	ID     string
+	Name   string
+	Slug   valueobject.Slug
+	Status valueobject.CompanyStatus
+	// Timezone — nama IANA; nil = default milik solution.
+	Timezone  *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -28,6 +30,8 @@ type Branch struct {
 	Name      string
 	Code      valueobject.OrgCode
 	Status    valueobject.OrgStatus
+	// Timezone — nama IANA; nil = ikut company.
+	Timezone  *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt *time.Time
@@ -148,4 +152,27 @@ func validateOrgUnit(p OrgUnitParams) (string, valueobject.OrgCode, valueobject.
 		return "", valueobject.OrgCode{}, "", err
 	}
 	return name, code, status, nil
+}
+
+// SetTimezone mengganti zona waktu; nil = tidak diubah, "" = dikosongkan.
+func (c *Company) SetTimezone(raw *string, now time.Time) error {
+	return setTimezone(&c.Timezone, &c.UpdatedAt, raw, now)
+}
+
+// SetTimezone mengganti zona waktu; nil = tidak diubah, "" = dikosongkan (ikut company).
+func (b *Branch) SetTimezone(raw *string, now time.Time) error {
+	return setTimezone(&b.Timezone, &b.UpdatedAt, raw, now)
+}
+
+func setTimezone(target **string, updatedAt *time.Time, raw *string, now time.Time) error {
+	if raw == nil {
+		return nil
+	}
+	tz, err := valueobject.NewTimezone(*raw)
+	if err != nil {
+		return err
+	}
+	*target = tz
+	*updatedAt = now.UTC()
+	return nil
 }

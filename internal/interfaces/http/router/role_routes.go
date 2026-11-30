@@ -17,6 +17,8 @@ func RegisterRoleRoutes(r Routes, h *api.RoleHandler) {
 	g.PATCH("/roles/:roleId", middleware.RequirePlatformAdmin(), h.UpdateGlobal)
 	g.DELETE("/roles/:roleId", middleware.RequirePlatformAdmin(), h.DeleteGlobal)
 	g.PUT("/roles/:roleId/permissions", middleware.RequirePlatformAdmin(), h.ReplaceGlobalPermissions)
+	// User: hanya platform admin (dicek usecase). Service: catalog:sync milik solution tersebut.
+	g.PUT("/solutions/:solutionId/roles/sync", middleware.RequireUserOrService(scopeCatalogSync), h.Sync)
 
 	company := g.Group("", middleware.RequireUserOrService(scopeRolesWrite))
 	company.GET("/companies/:companyId/solutions/:solutionId/roles", h.ListForCompany)

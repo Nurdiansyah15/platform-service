@@ -6,6 +6,8 @@ type CreateOrgUnitRequest struct {
 	Name   string `json:"name" binding:"required,max=255"`
 	Code   string `json:"code" binding:"required,max=100"`
 	Status string `json:"status" binding:"omitempty,oneof=active inactive"`
+	// Timezone — nama IANA, mis. Asia/Jakarta. Kosong = ikut company.
+	Timezone *string `json:"timezone" binding:"omitempty,max=64"`
 }
 
 type ListOrgUnitQuery struct {
@@ -19,6 +21,8 @@ type UpdateOrgUnitRequest struct {
 	Name   *string `json:"name" binding:"omitempty,max=255"`
 	Code   *string `json:"code" binding:"omitempty,max=100"`
 	Status *string `json:"status" binding:"omitempty,oneof=active inactive"`
+	// Timezone — nama IANA, mis. Asia/Jakarta. "" = ikut company.
+	Timezone *string `json:"timezone" binding:"omitempty,max=64"`
 }
 
 type BranchIDParam struct {
@@ -30,11 +34,13 @@ type CompanyIDParam struct {
 }
 
 type BranchResponse struct {
-	ID        string    `json:"id"`
-	CompanyID string    `json:"company_id"`
-	Name      string    `json:"name"`
-	Code      string    `json:"code"`
-	Status    string    `json:"status"`
+	ID        string `json:"id"`
+	CompanyID string `json:"company_id"`
+	Name      string `json:"name"`
+	Code      string `json:"code"`
+	Status    string `json:"status"`
+	// Timezone — null = ikut company.
+	Timezone  *string   `json:"timezone"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

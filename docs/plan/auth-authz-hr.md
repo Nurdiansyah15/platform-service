@@ -33,6 +33,10 @@ Pelengkap [plan platform](auth-authz.md), khusus HR-SYSTEM-API (`development` `b
 | `MintImpersonationToken` | Impersonation (D1) |
 | Kode `module:action` | Tetap; format platform menerima `:` |
 
+## Webhook
+
+Event company dan user hanya dikirim untuk company yang punya subscription HR (boleh plan gratis). Buat subscription itu saat company mulai memakai HR.
+
 ## Keputusan milik HR
 
 - Apakah role admin HR ditandai `grant_to_company_admin`, yang juga memberi akses payroll ke `company_admin`.

@@ -22,16 +22,17 @@ func NewPostgresCompanyRepository(db *sql.DB) *PostgresCompanyRepository {
 
 func (r *PostgresCompanyRepository) Save(ctx context.Context, c *entity.Company) error {
 	const q = `
-		INSERT INTO companies (id, name, slug, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO companies (id, name, slug, status, created_at, updated_at, timezone)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			slug = EXCLUDED.slug,
-			status = EXCLUDED.status
+			status = EXCLUDED.status,
+			timezone = EXCLUDED.timezone
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
-		c.ID, c.Name, c.Slug.Value(), c.Status.String(), c.CreatedAt, c.UpdatedAt,
+		c.ID, c.Name, c.Slug.Value(), c.Status.String(), c.CreatedAt, c.UpdatedAt, c.Timezone,
 	).Scan(&c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -48,8 +49,8 @@ func (r *PostgresCompanyRepository) FindByID(ctx context.Context, id string) (*e
 		slug, status string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT id, name, slug, status, created_at, updated_at FROM companies WHERE id = $1`, id,
-	).Scan(&c.ID, &c.Name, &slug, &status, &c.CreatedAt, &c.UpdatedAt)
+		`SELECT id, name, slug, status, created_at, updated_at, timezone FROM companies WHERE id = $1`, id,
+	).Scan(&c.ID, &c.Name, &slug, &status, &c.CreatedAt, &c.UpdatedAt, &c.Timezone)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeCompanyNotFound)
@@ -89,12 +90,20 @@ func (r *PostgresCompanyMemberRepository) Save(ctx context.Context, m *entity.Co
 }
 
 func (r *PostgresCompanyMemberRepository) Find(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error) {
+	return r.find(ctx, companyID, userID, "")
+}
+
+func (r *PostgresCompanyMemberRepository) FindForUpdate(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error) {
+	return r.find(ctx, companyID, userID, " FOR NO KEY UPDATE")
+}
+
+func (r *PostgresCompanyMemberRepository) find(ctx context.Context, companyID, userID, lock string) (*entity.CompanyMember, error) {
 	var (
 		m      entity.CompanyMember
 		status string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT company_id, user_id, status, joined_at FROM company_members WHERE company_id = $1 AND user_id = $2`,
+		`SELECT company_id, user_id, status, joined_at FROM company_members WHERE company_id = $1 AND user_id = $2`+lock,
 		companyID, userID,
 	).Scan(&m.CompanyID, &m.UserID, &status, &m.JoinedAt)
 	if err != nil {
@@ -120,17 +129,18 @@ func NewPostgresBranchRepository(db *sql.DB) *PostgresBranchRepository {
 
 func (r *PostgresBranchRepository) Save(ctx context.Context, b *entity.Branch) error {
 	const q = `
-		INSERT INTO branches (id, company_id, name, code, status, created_at, updated_at, deleted_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO branches (id, company_id, name, code, status, created_at, updated_at, deleted_at, timezone)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			code = EXCLUDED.code,
 			status = EXCLUDED.status,
-			deleted_at = EXCLUDED.deleted_at
+			deleted_at = EXCLUDED.deleted_at,
+			timezone = EXCLUDED.timezone
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
-		b.ID, b.CompanyID, b.Name, b.Code.Value(), b.Status.String(), b.CreatedAt, b.UpdatedAt, b.DeletedAt,
+		b.ID, b.CompanyID, b.Name, b.Code.Value(), b.Status.String(), b.CreatedAt, b.UpdatedAt, b.DeletedAt, b.Timezone,
 	).Scan(&b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -147,9 +157,9 @@ func (r *PostgresBranchRepository) FindByID(ctx context.Context, id string) (*en
 		code, status string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, company_id, name, code, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, name, code, status, created_at, updated_at, deleted_at, timezone
 		FROM branches WHERE id = $1 AND deleted_at IS NULL`, id,
-	).Scan(&b.ID, &b.CompanyID, &b.Name, &code, &status, &b.CreatedAt, &b.UpdatedAt, &b.DeletedAt)
+	).Scan(&b.ID, &b.CompanyID, &b.Name, &code, &status, &b.CreatedAt, &b.UpdatedAt, &b.DeletedAt, &b.Timezone)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeBranchNotFound)

@@ -125,3 +125,61 @@ type EffectivePermissionResponse struct {
 	Group  *PermissionGroupRef      `json:"group"`
 	Grants []EffectiveGrantResponse `json:"grants"`
 }
+
+// PermissionHoldersQuery — scope_type kosong = company. Token service memakai solution client;
+// token user wajib solution_id.
+type PermissionHoldersQuery struct {
+	Permission string  `form:"permission" binding:"required,max=150"`
+	ScopeType  string  `form:"scope_type" binding:"omitempty,max=30"`
+	ScopeID    string  `form:"scope_id" binding:"omitempty,max=150"`
+	ParentID   string  `form:"parent_id" binding:"omitempty,uuid"`
+	SolutionID *string `form:"solution_id" binding:"omitempty,uuid"`
+	Page       *int    `form:"page"`
+	Limit      *int    `form:"limit"`
+}
+
+type PermissionHolderResponse struct {
+	UserID string `json:"user_id"`
+	Name   string `json:"name"`
+	// GrantedBy — code role yang memberi izin.
+	GrantedBy []string `json:"granted_by"`
+}
+
+const (
+	BulkOperationAssign = "assign"
+	BulkOperationRevoke = "revoke"
+
+	BulkStatusAssigned  = "assigned"
+	BulkStatusRevoked   = "revoked"
+	BulkStatusUnchanged = "unchanged"
+	BulkStatusFailed    = "failed"
+)
+
+type BulkRoleAssignmentRequest struct {
+	Operation string `json:"operation" binding:"required,oneof=assign revoke"`
+	RoleID    string `json:"role_id" binding:"required,uuid"`
+	// ScopeValues — assign: sama dengan assign satu user. revoke: hanya assignment dengan nilai
+	// yang persis sama; tidak dikirim = semua assignment role ini.
+	ScopeValues map[string]string `json:"scope_values"`
+	ScopeLabels map[string]string `json:"scope_labels"`
+	UserIDs     []string          `json:"user_ids" binding:"required,min=1,max=200,dive,uuid"`
+}
+
+type BulkRoleAssignmentResult struct {
+	UserID string `json:"user_id"`
+	// Status — assigned | revoked | unchanged (sudah sesuai) | failed.
+	Status string `json:"status"`
+	// ErrorCode — diisi bila failed, mis. DOMAIN_AUTHZ_ASSIGNMENT_NOT_MEMBER.
+	ErrorCode *string `json:"error_code"`
+}
+
+type BulkRoleAssignmentResponse struct {
+	Succeeded int                        `json:"succeeded"`
+	Failed    int                        `json:"failed"`
+	Results   []BulkRoleAssignmentResult `json:"results"`
+}
+
+// ReplaceRoleAssignmentsRequest — seluruh role user pada satu solution. [] = cabut semua.
+type ReplaceRoleAssignmentsRequest struct {
+	Assignments []CreateRoleAssignmentRequest `json:"assignments" binding:"required,max=100,dive"`
+}

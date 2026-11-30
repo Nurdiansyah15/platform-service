@@ -48,7 +48,7 @@ func (r *PostgresOrganizationQuery) list(ctx context.Context, table, parentColum
 	}
 
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(
-		`SELECT id, %s, name, code, status, created_at, updated_at FROM %s %s ORDER BY %s %s, id LIMIT %d OFFSET %d`,
+		`SELECT id, %s, name, code, status, created_at, updated_at, timezone FROM %s %s ORDER BY %s %s, id LIMIT %d OFFSET %d`,
 		parentColumn, table, w.sql(), sortColumn, sortType, limit, offset), w.args...)
 	if err != nil {
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
@@ -58,7 +58,7 @@ func (r *PostgresOrganizationQuery) list(ctx context.Context, table, parentColum
 	items := make([]port.OrgUnitReadItem, 0, limit)
 	for rows.Next() {
 		var it port.OrgUnitReadItem
-		if err := rows.Scan(&it.ID, &it.ParentID, &it.Name, &it.Code, &it.Status, &it.CreatedAt, &it.UpdatedAt); err != nil {
+		if err := rows.Scan(&it.ID, &it.ParentID, &it.Name, &it.Code, &it.Status, &it.CreatedAt, &it.UpdatedAt, &it.Timezone); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
 		}
 		items = append(items, it)

@@ -45,6 +45,7 @@ type SolutionResponse struct {
 	Description              *string   `json:"description"`
 	Status                   string    `json:"status"`
 	PermissionCatalogVersion *string   `json:"permission_catalog_version"`
+	RoleCatalogVersion       *string   `json:"role_catalog_version"`
 	LaunchURL                *string   `json:"launch_url"`
 	IconURL                  *string   `json:"icon_url"`
 	RedirectURIs             []string  `json:"redirect_uris"`

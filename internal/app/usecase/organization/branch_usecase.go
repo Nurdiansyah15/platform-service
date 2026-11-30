@@ -38,8 +38,12 @@ func (uc *BranchUseCase) Create(ctx context.Context, actor *principal.Principal,
 	if err := ensurePermission(ctx, uc.deps.Admin, actor, companyID, authzconstant.PermBranchManage, authzservice.CompanyScope(companyID)); err != nil {
 		return nil, err
 	}
-	b, err := entity.NewBranch(company.ID, entity.OrgUnitParams{Name: req.Name, Code: req.Code, Status: req.Status}, uc.now())
+	now := uc.now()
+	b, err := entity.NewBranch(company.ID, entity.OrgUnitParams{Name: req.Name, Code: req.Code, Status: req.Status}, now)
 	if err != nil {
+		return nil, mapCompanyDomainError(err)
+	}
+	if err := b.SetTimezone(req.Timezone, now); err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
 
@@ -47,14 +51,7 @@ func (uc *BranchUseCase) Create(ctx context.Context, actor *principal.Principal,
 		if err := uc.deps.Branches.Save(ctx, b); err != nil {
 			return err
 		}
-		return uc.deps.Outbox.Append(ctx, port.OutboxEvent{
-			EventType: event.TypeBranchCreated,
-			CompanyID: &company.ID,
-			Payload: event.BranchPayload{
-				ID: b.ID, CompanyID: b.CompanyID, Code: b.Code.Value(), Name: b.Name,
-				Status: b.Status.String(), UpdatedAt: b.UpdatedAt,
-			},
-		})
+		return uc.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchCreated, b))
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
@@ -80,10 +77,22 @@ func (uc *BranchUseCase) List(ctx context.Context, actor *principal.Principal, c
 	out := make([]dto.BranchResponse, 0, len(items))
 	for _, it := range items {
 		out = append(out, dto.BranchResponse{
-			ID: it.ID, CompanyID: it.ParentID, Name: it.Name, Code: it.Code, Status: it.Status, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
+			ID: it.ID, CompanyID: it.ParentID, Name: it.Name, Code: it.Code, Status: it.Status, Timezone: it.Timezone, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
 		})
 	}
 	return out, meta, nil
+}
+
+// Get mengambil satu branch. Branch milik company yang tidak bisa diakses dilaporkan 404.
+//
+// Required — auth: user (platform admin, atau member active dengan cid = company branch) atau service | scope: org:read
+func (uc *BranchUseCase) Get(ctx context.Context, actor *principal.Principal, branchID string) (*dto.BranchResponse, error) {
+	b, err := uc.accessibleBranch(ctx, actor, branchID)
+	if err != nil {
+		return nil, err
+	}
+	resp := toBranchResponse(b)
+	return &resp, nil
 }
 
 // Update mengubah nama / kode / status branch. Branch milik company yang tidak bisa diakses
@@ -95,7 +104,11 @@ func (uc *BranchUseCase) Update(ctx context.Context, actor *principal.Principal,
 	if err != nil {
 		return nil, err
 	}
-	if err := b.Update(req.Name, req.Code, req.Status, uc.now()); err != nil {
+	now := uc.now()
+	if err := b.Update(req.Name, req.Code, req.Status, now); err != nil {
+		return nil, mapCompanyDomainError(err)
+	}
+	if err := b.SetTimezone(req.Timezone, now); err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
@@ -172,7 +185,7 @@ func branchEvent(eventType string, b *entity.Branch) port.OutboxEvent {
 		CompanyID: &b.CompanyID,
 		Payload: event.BranchPayload{
 			ID: b.ID, CompanyID: b.CompanyID, Code: b.Code.Value(), Name: b.Name,
-			Status: b.Status.String(), UpdatedAt: b.UpdatedAt,
+			Status: b.Status.String(), Timezone: b.Timezone, UpdatedAt: b.UpdatedAt,
 		},
 		OccurredAt: b.UpdatedAt,
 	}

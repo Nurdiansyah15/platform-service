@@ -12,7 +12,6 @@ import (
 	"platform-service/internal/app/principal"
 	"platform-service/internal/domain/authz/constant"
 	"platform-service/internal/domain/authz/entity"
-	"platform-service/internal/domain/authz/event"
 	authzrepo "platform-service/internal/domain/authz/repository"
 	authzservice "platform-service/internal/domain/authz/service"
 	"platform-service/internal/domain/authz/valueobject"
@@ -22,7 +21,7 @@ import (
 	orgservice "platform-service/internal/domain/organization/service"
 	permrepo "platform-service/internal/domain/permission/repository"
 	permservice "platform-service/internal/domain/permission/service"
-	roleconstant "platform-service/internal/domain/role/constant"
+	roleentity "platform-service/internal/domain/role/entity"
 	rolerepo "platform-service/internal/domain/role/repository"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
@@ -33,6 +32,7 @@ type AuthzDeps struct {
 	Outbox        port.EventOutbox
 	Assignments   authzrepo.RoleAssignmentRepository
 	Grants        authzrepo.GrantReader
+	Holders       authzrepo.PermissionGrantReader
 	Scopes        *authzservice.ScopeValidator
 	Roles         rolerepo.RoleRepository
 	Members       orgrepo.CompanyMemberRepository
@@ -45,6 +45,8 @@ type AuthzDeps struct {
 	// Permissions & PermissionGroups — info tampilan (nama, grup) untuk effective permissions.
 	Permissions      permrepo.PermissionRepository
 	PermissionGroups permrepo.PermissionGroupRepository
+	// CompanyAdmin memberi role turunan saat company_admin diberikan.
+	CompanyAdmin *CompanyAdminGranter
 	// Admin menegakkan permission platform role.assign untuk token user.
 	Admin *authzservice.CompanyAdminPolicy
 }
@@ -69,66 +71,26 @@ func (uc *AuthzUseCase) AssignRole(ctx context.Context, actor *principal.Princip
 	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
-	if active, err := uc.isActiveMember(ctx, companyID, userID); err != nil {
-		return nil, mapAuthzDomainError(err)
-	} else if !active {
-		return nil, mapAuthzDomainError(domainerr.New(constant.CodeAssignmentNotMember))
-	}
-
-	r, err := uc.deps.Roles.FindByID(ctx, req.RoleID)
-	if err != nil {
-		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
-			return nil, mapAuthzDomainError(domainerr.New(constant.CodeAssignmentRoleUnavailable))
-		}
-		return nil, mapAuthzDomainError(err)
-	}
-	// Custom role hanya bisa di-assign di company pemilik; token service hanya role solution-nya.
-	if (!r.IsGlobal() && !r.IsOwnedBy(companyID)) || (actor.IsService() && actor.SolutionID != r.SolutionID) {
-		return nil, mapAuthzDomainError(domainerr.New(constant.CodeAssignmentRoleUnavailable))
-	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution role.
-	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, r.SolutionID)
-	// if err != nil {
-	// 	return nil, mapAuthzDomainError(err)
-	// }
-	// if !usable {
-	// 	return nil, mapAuthzDomainError(domainerr.New(constant.CodeAssignmentNotSubscribed))
-	// }
-
-	var a *entity.RoleAssignment
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		// Kunci role sebelum membaca scope_type-nya: perubahan permission role yang berjalan
-		// bersamaan tidak boleh membuat nilai scope assignment ini tidak lengkap.
-		if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
-			if isDomainCode(err, roleconstant.CodeRoleNotFound) {
-				return domainerr.New(constant.CodeAssignmentRoleUnavailable)
-			}
+	var (
+		a *entity.RoleAssignment
+		r *roleentity.Role
+	)
+	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
 			return err
 		}
-		roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
-		if err != nil {
+		var err error
+		if r, err = uc.roleForAssign(ctx, actor, companyID, req.RoleID); err != nil {
 			return err
 		}
-		values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, req.ScopeValues, req.ScopeLabels)
-		if err != nil {
+		var created bool
+		if a, created, err = uc.assign(ctx, actor, companyID, userID, r, req.ScopeValues, req.ScopeLabels); err != nil {
 			return err
 		}
-		if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
-			return err
+		if !created {
+			return domainerr.New(constant.CodeAssignmentDuplicate)
 		}
-		a = entity.NewRoleAssignment(companyID, userID, r.ID, values, labels, uc.now())
-		if err := uc.deps.Assignments.Create(ctx, a); err != nil {
-			return err
-		}
-		return uc.deps.Outbox.Append(ctx, port.OutboxEvent{
-			EventType:  event.TypeRoleAssignmentCreated,
-			CompanyID:  &companyID,
-			SolutionID: &r.SolutionID,
-			Payload: event.RoleAssignmentPayload{
-				ID: a.ID, CompanyID: companyID, UserID: userID, RoleID: r.ID, RoleCode: r.Code.Value(),
-				SolutionID: r.SolutionID, ScopeValues: a.Scopes, ScopeLabels: a.Labels, CreatedAt: a.CreatedAt,
-			},
-		})
+		return nil
 	})
 	if err != nil {
 		return nil, mapAuthzDomainError(err)
@@ -177,30 +139,7 @@ func (uc *AuthzUseCase) RevokeAssignment(ctx context.Context, actor *principal.P
 	if actor.IsService() && actor.SolutionID != a.Role.SolutionID {
 		return notFound
 	}
-	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, a.RoleID)
-	if err != nil {
-		return mapAuthzDomainError(err)
-	}
-	if err := uc.ensureCanAssign(ctx, actor, a.CompanyID, a.Role.SolutionID, assignScope(a.CompanyID, roleScopes, a.Scopes)); err != nil {
-		return err
-	}
-
-	now := uc.now()
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Assignments.Delete(ctx, a.ID); err != nil {
-			return err
-		}
-		return uc.deps.Outbox.Append(ctx, port.OutboxEvent{
-			EventType:  event.TypeRoleAssignmentDeleted,
-			CompanyID:  &a.CompanyID,
-			SolutionID: &a.Role.SolutionID,
-			Payload: event.RoleAssignmentPayload{
-				ID: a.ID, CompanyID: a.CompanyID, UserID: a.UserID, RoleID: a.RoleID, RoleCode: a.Role.Code,
-				SolutionID: a.Role.SolutionID, ScopeValues: a.Scopes, ScopeLabels: a.Labels, CreatedAt: a.CreatedAt,
-			},
-			OccurredAt: now,
-		})
-	})
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error { return uc.revoke(ctx, actor, a) })
 	if err != nil {
 		return mapAuthzDomainError(err)
 	}
@@ -216,14 +155,8 @@ func (uc *AuthzUseCase) EffectivePermissions(ctx context.Context, actor *princip
 	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
-	solutionID := actor.SolutionID
-	if !actor.IsService() {
-		if req.SolutionID == nil {
-			return nil, mapAuthzDomainError(domainerr.New(constant.CodeSolutionRequired))
-		}
-		solutionID = *req.SolutionID
-	}
-	if _, err := uc.deps.Solutions.FindByID(ctx, solutionID); err != nil {
+	solutionID, err := uc.targetSolution(ctx, actor, req)
+	if err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
 

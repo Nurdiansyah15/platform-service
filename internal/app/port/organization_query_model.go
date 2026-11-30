@@ -23,6 +23,7 @@ type OrgUnitReadItem struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Timezone  *string
 }
 
 type OrganizationQueryReadModel interface {

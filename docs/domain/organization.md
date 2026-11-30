@@ -15,6 +15,7 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 - Semua user yang login boleh membuat company. Pembuat yang bukan platform admin otomatis menjadi member aktif dengan role `company_admin`, dalam transaksi yang sama.
 - Perubahan status company hanya boleh dilakukan platform admin.
 - Company yang tidak `active` tidak memberi hak apa pun: token user ditolak, grant kosong, dan semua sesinya dilepas dari company. Assignment tidak dihapus, sehingga hak kembali saat diaktifkan.
+- `timezone` opsional (nama IANA) di company dan branch. Branch tanpa timezone mengikuti company; company tanpa timezone mengikuti default solution. Mengirim `""` mengosongkan nilai.
 
 ## Member
 

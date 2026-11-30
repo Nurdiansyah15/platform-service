@@ -195,3 +195,115 @@ func (h *AuthzHandler) EffectivePermissions(c *gin.Context) {
 	}
 	respond.OK(c, "effective permissions", items)
 }
+
+// PermissionHolders godoc
+//
+//	@Summary	List permission holders
+//	@Description	Member active yang memegang permission pada scope tertentu; hasilnya sama dengan authz/check per user. Untuk memilih penerima notifikasi, bukan keputusan akses. Token user wajib solution_id.
+//	@Tags	Authorization
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	companyId path string true "Company ID"
+//	@Param	permission query string true "Code permission"
+//	@Param	scope_type query string false "company (default) | branch | scope type custom"
+//	@Param	scope_id query string false "Nilai scope"
+//	@Param	parent_id query string false "Branch induk (scope custom ber-parent branch)"
+//	@Param	solution_id query string false "Solution (wajib untuk token user)"
+//	@Param	page query int false "Halaman"
+//	@Param	limit query int false "Jumlah per halaman (default 50, maks 200)"
+//	@Success	200	{object}	respond.SuccessBody{data=[]dto.PermissionHolderResponse,meta=dto.Meta}
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/companies/{companyId}/permission-holders [get]
+func (h *AuthzHandler) PermissionHolders(c *gin.Context) {
+	var param dto.CompanyIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var q dto.PermissionHoldersQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, meta, err := h.useCase.PermissionHolders(c.Request.Context(), actor, param.CompanyID, q)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.SuccessWithMeta(c, 200, "permission holders", resp, meta)
+}
+
+// BulkAssign godoc
+//
+//	@Summary	Assign / revoke a role for many members
+//	@Description	Satu role untuk maks. 200 user. Setiap user diproses sendiri; kegagalan satu user tidak membatalkan yang lain. Kesalahan role, scope, atau izin menolak seluruh request.
+//	@Tags	Authorization
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	companyId path string true "Company ID"
+//	@Param	body body dto.BulkRoleAssignmentRequest true "Operasi"
+//	@Success	200	{object}	respond.SuccessBody{data=dto.BulkRoleAssignmentResponse}
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/companies/{companyId}/role-assignments/bulk [post]
+func (h *AuthzHandler) BulkAssign(c *gin.Context) {
+	var param dto.CompanyIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.BulkRoleAssignmentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.BulkAssign(c.Request.Context(), actor, param.CompanyID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "role assignments processed", resp)
+}
+
+// ReplaceAssignments godoc
+//
+//	@Summary	Replace role assignments of a company member
+//	@Description	Mengganti seluruh role user pada satu solution secara atomik. Token user wajib solution_id; token service memakai solution client.
+//	@Tags	Authorization
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	companyId path string true "Company ID"
+//	@Param	userId path string true "User ID"
+//	@Param	solution_id query string false "Solution (wajib untuk token user)"
+//	@Param	body body dto.ReplaceRoleAssignmentsRequest true "Seluruh assignment"
+//	@Success	200	{object}	respond.SuccessBody{data=[]dto.RoleAssignmentDetailResponse}
+//	@Failure	401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/companies/{companyId}/users/{userId}/role-assignments [put]
+func (h *AuthzHandler) ReplaceAssignments(c *gin.Context) {
+	var param dto.CompanyUserParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var q dto.SolutionFilterQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.ReplaceRoleAssignmentsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.ReplaceAssignments(c.Request.Context(), actor, param.CompanyID, param.UserID, q, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "role assignments replaced", resp)
+}

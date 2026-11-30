@@ -26,6 +26,7 @@ const (
 	CodeBranchNotFound      domainerr.Code = "DOMAIN_BRANCH_NOT_FOUND"
 	CodeBranchCodeDuplicate domainerr.Code = "DOMAIN_BRANCH_CODE_DUPLICATE"
 
+	CodeTimezoneInvalid      domainerr.Code = "DOMAIN_ORG_TIMEZONE_INVALID"
 	CodeOrgCodeInvalid       domainerr.Code = "DOMAIN_ORG_CODE_INVALID"
 	CodeOrgNameInvalid       domainerr.Code = "DOMAIN_ORG_NAME_INVALID"
 	CodeOrgStatusInvalid     domainerr.Code = "DOMAIN_ORG_STATUS_INVALID"
@@ -34,7 +35,8 @@ const (
 )
 
 const (
-	NameMaxLength = 255
-	SlugMaxLength = 100
-	CodeMaxLength = 100
+	NameMaxLength     = 255
+	SlugMaxLength     = 100
+	CodeMaxLength     = 100
+	TimezoneMaxLength = 64
 )

@@ -146,6 +146,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	consoleLocator := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	adminPolicy := authzservice.NewCompanyAdminPolicy(grantReader, consoleLocator)
 	outbox := persistence.NewPostgresEventOutbox()
+	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, consoleLocator, subscriptionRepo, outbox)
 
 	webhookCipher, err := crypto.NewAESCipher(cfg.Webhook.SecretKey)
 	if err != nil {
@@ -219,8 +220,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		// (GATE-SUBSCRIPTION nonaktif sementara).
 		Subscriptions: subscriptionRepo,
 		Admin:         adminPolicy,
-		Roles:         roleRepo,
-		Console:       consoleLocator,
+		CompanyAdmin:  companyAdmin,
 		Hasher:        hasher,
 	}
 	companyUC := organization.NewCompanyUseCase(orgDeps)
@@ -244,6 +244,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Query:         addonQuery,
 	})
 	subscriptionUC := subscription.NewSubscriptionUseCase(subscription.SubscriptionDeps{
+		CompanyAdmin:       companyAdmin,
 		Tx:                 transactor,
 		Outbox:             outbox,
 		Subscriptions:      subscriptionRepo,
@@ -262,6 +263,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Solutions: solutionRepo, Query: permissionQuery,
 	})
 	roleUC := role.NewRoleUseCase(role.RoleDeps{
+		CompanyAdmin:    companyAdmin,
+		Console:         consoleLocator,
 		Tx:              transactor,
 		Outbox:          outbox,
 		Roles:           roleRepo,
@@ -277,6 +280,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Admin:           adminPolicy,
 	})
 	authzUC := authz.NewAuthzUseCase(authz.AuthzDeps{
+		CompanyAdmin:  companyAdmin,
+		Holders:       grantReader,
 		Companies:     companyRepo,
 		Tx:            transactor,
 		Outbox:        outbox,

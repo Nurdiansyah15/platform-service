@@ -11,6 +11,7 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
+	permconstant "platform-service/internal/domain/permission/constant"
 	"platform-service/internal/domain/role/constant"
 	"platform-service/internal/domain/role/entity"
 	"platform-service/internal/domain/role/event"
@@ -28,12 +29,13 @@ func mapRoleDomainError(err error) error {
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeRoleSystemImmutable, constant.CodeRoleCompanyNotSubscribed,
-		authzconstant.CodeAdminPermissionDenied:
+		authzconstant.CodeAdminPermissionDenied, constant.CodeRoleSyncForbidden:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeRoleCodeDuplicate, constant.CodeRoleScopeInUse:
+	case constant.CodeRoleCodeDuplicate, constant.CodeRoleScopeInUse, constant.CodeRoleSourceConflict, constant.CodeRoleInUse:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeRoleCodeInvalid, constant.CodeRoleNameInvalid, constant.CodeRolePermissionUnknown,
-		constant.CodeRolePermissionDuplicate, constant.CodeRolePermissionDeprecated, constant.CodeRolePermissionScopeInvalid:
+		constant.CodeRolePermissionDuplicate, constant.CodeRolePermissionDeprecated, constant.CodeRolePermissionScopeInvalid,
+		constant.CodeRoleCodeRepeated, constant.CodeRoleCompanyAdminGrantInvalid, permconstant.CodeCatalogVersionInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)
@@ -72,7 +74,8 @@ func toRoleResponse(r *entity.Role) dto.RoleResponse {
 	return dto.RoleResponse{
 		ID: r.ID, SolutionID: r.SolutionID, CompanyID: r.CompanyID, Code: r.Code.Value(), Name: r.Name,
 		Description: r.Description, IsSystem: r.IsSystem, Scope: roleScope(r.CompanyID, r.IsSystem),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		GrantToCompanyAdmin: r.GrantToCompanyAdmin,
+		CreatedAt:           r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
 

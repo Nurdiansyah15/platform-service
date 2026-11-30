@@ -16,6 +16,8 @@ type CompanyMemberRepository interface {
 	// Save insert/update keanggotaan (upsert per company_id + user_id).
 	Save(ctx context.Context, m *entity.CompanyMember) error
 	Find(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error)
+	// FindForUpdate seperti Find, tetapi mengunci baris sampai transaksi selesai.
+	FindForUpdate(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error)
 	// HasActiveAccess — user member active dari company yang active.
 	HasActiveAccess(ctx context.Context, companyID, userID string) (bool, error)
 }

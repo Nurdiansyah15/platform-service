@@ -437,3 +437,36 @@ func (h *RoleHandler) DeleteForCompany(c *gin.Context) {
 	}
 	respond.OK(c, "role deleted", nil)
 }
+
+// Sync godoc
+//
+//	@Summary	Sync system roles
+//	@Description	Dipanggil solution saat deploy, setelah sync permission. Replace-all role sistem, idempotent per version; satu kesalahan menolak seluruh sync. Role yang hilang dihapus, atau 409 bila masih diberikan.
+//	@Tags	Roles
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	solutionId path string true "Solution ID"
+//	@Param	body body dto.SyncRolesRequest true "Seluruh role sistem"
+//	@Success	200	{object}	respond.SuccessBody{data=dto.SyncRolesResponse}
+//	@Failure	401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/solutions/{solutionId}/roles/sync [put]
+func (h *RoleHandler) Sync(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.SyncRolesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Sync(c.Request.Context(), actor, param.SolutionID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "role catalog synced", resp)
+}

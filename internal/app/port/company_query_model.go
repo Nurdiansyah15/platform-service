@@ -22,6 +22,7 @@ type CompanyReadItem struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Timezone  *string
 	// MemberCount — jumlah member active.
 	MemberCount int
 }
@@ -29,7 +30,8 @@ type CompanyReadItem struct {
 type CompanyMemberListReadQuery struct {
 	CompanyID string
 	Status    *string
-	Search    *string // email / nama user
+	Search    *string  // email / nama user
+	UserIDs   []string // kosong = semua
 	dto.PaginationParams
 }
 

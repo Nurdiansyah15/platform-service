@@ -7,10 +7,9 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/authz"
 	sessionrepo "platform-service/internal/domain/authsession/repository"
 	authzconstant "platform-service/internal/domain/authz/constant"
-	authzentity "platform-service/internal/domain/authz/entity"
-	authzevent "platform-service/internal/domain/authz/event"
 	authzrepo "platform-service/internal/domain/authz/repository"
 	authzservice "platform-service/internal/domain/authz/service"
 	domainerr "platform-service/internal/domain/errors"
@@ -19,7 +18,6 @@ import (
 	"platform-service/internal/domain/organization/event"
 	orgrepo "platform-service/internal/domain/organization/repository"
 	"platform-service/internal/domain/organization/service"
-	rolerepo "platform-service/internal/domain/role/repository"
 	userrepo "platform-service/internal/domain/user/repository"
 )
 
@@ -42,9 +40,8 @@ type OrganizationDeps struct {
 	// Admin menegakkan permission platform (company.manage, member.manage, branch.manage)
 	// untuk token user pada operasi tulis.
 	Admin *authzservice.CompanyAdminPolicy
-	// Roles & Console dipakai memberi role company_admin ke pembuat company.
-	Roles   rolerepo.RoleRepository
-	Console authzservice.ConsoleSolution
+	// CompanyAdmin memberi company_admin (dan role turunannya) ke pembuat company.
+	CompanyAdmin *authz.CompanyAdminGranter
 	// Hasher dipakai saat membuat akun user dari company (CreateUser).
 	Hasher port.PasswordHasher
 }
@@ -71,6 +68,10 @@ func (uc *CompanyUseCase) Create(ctx context.Context, actor *principal.Principal
 		return nil, mapCompanyDomainError(err)
 	}
 
+	if err := c.SetTimezone(req.Timezone, now); err != nil {
+		return nil, mapCompanyDomainError(err)
+	}
+
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Companies.Save(ctx, c); err != nil {
 			return err
@@ -91,7 +92,7 @@ func (uc *CompanyUseCase) Create(ctx context.Context, actor *principal.Principal
 		if err := uc.deps.Outbox.Append(ctx, memberAddedEvent(m)); err != nil {
 			return err
 		}
-		return uc.grantCompanyAdmin(ctx, c.ID, actor.UserID, now)
+		return uc.deps.CompanyAdmin.GrantCompanyAdmin(ctx, c.ID, actor.UserID, now)
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
@@ -118,7 +119,7 @@ func (uc *CompanyUseCase) List(ctx context.Context, actor *principal.Principal, 
 	for _, it := range items {
 		out = append(out, dto.CompanyResponse{
 			ID: it.ID, Name: it.Name, Slug: it.Slug, Status: it.Status, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
-			MemberCount: it.MemberCount,
+			Timezone: it.Timezone, MemberCount: it.MemberCount,
 		})
 	}
 	return out, meta, nil
@@ -179,6 +180,10 @@ func (uc *CompanyUseCase) Update(ctx context.Context, actor *principal.Principal
 		}
 	}
 
+	if err := c.SetTimezone(req.Timezone, now); err != nil {
+		return nil, mapCompanyDomainError(err)
+	}
+
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Companies.Save(ctx, c); err != nil {
 			return err
@@ -198,40 +203,13 @@ func (uc *CompanyUseCase) Update(ctx context.Context, actor *principal.Principal
 	return &resp, nil
 }
 
-// grantCompanyAdmin memberi role sistem company_admin (solution console) scope company.
-// Panggil di dalam transaksi.
-func (uc *CompanyUseCase) grantCompanyAdmin(ctx context.Context, companyID, userID string, now time.Time) error {
-	consoleID, err := uc.deps.Console.ConsoleSolutionID(ctx)
-	if err != nil {
-		return err
-	}
-	r, err := uc.deps.Roles.FindGlobalByCode(ctx, consoleID, authzconstant.CompanyAdminRoleCode)
-	if err != nil {
-		return err
-	}
-	// company_admin hanya berisi permission ber-scope company → tanpa nilai scope.
-	a := authzentity.NewRoleAssignment(companyID, userID, r.ID, nil, nil, now)
-	if err := uc.deps.RoleAssignments.Create(ctx, a); err != nil {
-		return err
-	}
-	return uc.deps.Outbox.Append(ctx, port.OutboxEvent{
-		EventType:  authzevent.TypeRoleAssignmentCreated,
-		CompanyID:  &companyID,
-		SolutionID: &consoleID,
-		Payload: authzevent.RoleAssignmentPayload{
-			ID: a.ID, CompanyID: companyID, UserID: userID, RoleID: r.ID, RoleCode: r.Code.Value(),
-			SolutionID: consoleID, ScopeValues: a.Scopes, CreatedAt: a.CreatedAt,
-		},
-	})
-}
-
 func companyEvent(eventType string, c *entity.Company) port.OutboxEvent {
 	companyID := c.ID
 	return port.OutboxEvent{
 		EventType: eventType,
 		CompanyID: &companyID,
 		Payload: event.CompanyPayload{
-			ID: c.ID, Slug: c.Slug.Value(), Name: c.Name, Status: c.Status.String(), UpdatedAt: c.UpdatedAt,
+			ID: c.ID, Slug: c.Slug.Value(), Name: c.Name, Status: c.Status.String(), Timezone: c.Timezone, UpdatedAt: c.UpdatedAt,
 		},
 		OccurredAt: c.UpdatedAt,
 	}

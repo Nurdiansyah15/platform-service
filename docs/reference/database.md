@@ -96,6 +96,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `description` | `TEXT` | NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `permission_catalog_version` | `VARCHAR(50)` | NULL |
+| `role_catalog_version` | `VARCHAR(50)` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `launch_url` | `TEXT` | NULL |
@@ -190,6 +191,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `name` | `VARCHAR(255)` | NOT NULL |
 | `slug` | `VARCHAR(100)` | NOT NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `timezone` | `VARCHAR(64)` | NULL; nama IANA |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -218,6 +220,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `name` | `VARCHAR(255)` | NOT NULL |
 | `code` | `VARCHAR(100)` | NOT NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `timezone` | `VARCHAR(64)` | NULL; nama IANA |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `deleted_at` | `TIMESTAMPTZ` | NULL |
@@ -501,12 +504,16 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `name` | `VARCHAR(255)` | NOT NULL |
 | `description` | `TEXT` | NULL |
 | `is_system` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `grant_to_company_admin` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `company_admin_granted_at` | `TIMESTAMPTZ` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `deleted_at` | `TIMESTAMPTZ` | NULL |
 
 - `uq_roles_id_solution`: `UNIQUE (id, solution_id)`
 - `ck_roles_system_global`: `CHECK (NOT is_system OR company_id IS NULL)`
+- `ck_roles_company_admin_grant_system`: `CHECK (NOT grant_to_company_admin OR is_system)`
+- `uq_roles_company_admin_grant`: unique `(solution_id)` `WHERE grant_to_company_admin AND deleted_at IS NULL`
 - unique index `uq_roles_global_code`: `(solution_id, code) WHERE company_id IS NULL AND deleted_at IS NULL`
 - unique index `uq_roles_company_code`: `(solution_id, company_id, code) WHERE company_id IS NOT NULL AND deleted_at IS NULL`
 - index `idx_roles_solution_id`: `(solution_id)`

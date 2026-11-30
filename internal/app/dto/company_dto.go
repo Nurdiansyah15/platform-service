@@ -5,6 +5,8 @@ import "time"
 type CreateCompanyRequest struct {
 	Name string `json:"name" binding:"required,max=255"`
 	Slug string `json:"slug" binding:"required,max=100"`
+	// Timezone — nama IANA, mis. Asia/Jakarta.
+	Timezone *string `json:"timezone" binding:"omitempty,max=64"`
 }
 
 type ListCompanyQuery struct {
@@ -18,6 +20,8 @@ type UpdateCompanyRequest struct {
 	Name   *string `json:"name" binding:"omitempty,max=255"`
 	Slug   *string `json:"slug" binding:"omitempty,max=100"`
 	Status *string `json:"status" binding:"omitempty,oneof=active suspended closed"`
+	// Timezone — nama IANA, mis. Asia/Jakarta. "" = dikosongkan.
+	Timezone *string `json:"timezone" binding:"omitempty,max=64"`
 }
 
 type CompanyResponse struct {
@@ -27,6 +31,7 @@ type CompanyResponse struct {
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	Timezone  *string   `json:"timezone"`
 	// MemberCount — jumlah member active (hanya diisi di list).
 	MemberCount int `json:"member_count"`
 }
@@ -50,6 +55,8 @@ type CreateCompanyUserRequest struct {
 type ListCompanyMemberQuery struct {
 	Status *string `form:"status" binding:"omitempty,oneof=invited active inactive"`
 	Search *string `form:"search"`
+	// UserIDs — diulang (user_ids=a&user_ids=b); tanpa limit, semua hasil dikembalikan sekaligus.
+	UserIDs []string `form:"user_ids" binding:"omitempty,max=100,dive,uuid"`
 	PaginationParams
 }
 

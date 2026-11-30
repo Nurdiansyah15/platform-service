@@ -6,6 +6,7 @@ import (
 	"time"
 
 	domainerr "platform-service/internal/domain/errors"
+	subvo "platform-service/internal/domain/subscription/valueobject"
 	"platform-service/internal/domain/webhook/constant"
 	"platform-service/internal/domain/webhook/entity"
 )
@@ -42,36 +43,25 @@ func NewPostgresWebhookDeliveryRepository(db *sql.DB) *PostgresWebhookDeliveryRe
 	return &PostgresWebhookDeliveryRepository{db: db}
 }
 
-// eventRoutedToSolution — aturan routing spec §2.9 (e = events; %[1]s = solution id):
+// eventRoutedToSolution — aturan routing spec §2.9 (e = events; %[1]s = solution id, %[2]s = status live):
 //   - event milik solution tersebut;
-//   - event company (solution_id NULL);
-//   - event user (company & solution NULL, payload.user_id) bila user anggota aktif suatu company.
-//
-// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution. Saat
-// diaktifkan lagi, pakai versi di bawah dan kirim liveStatuses sebagai argumen %[2]s di FanOut
-// dan PostgresEventQuery.List.
+//   - event company (solution_id NULL) dari company yang berlangganan (live) solution tersebut;
+//   - event user (company & solution NULL, payload.user_id) bila user anggota aktif company
+//     yang berlangganan solution tersebut.
 const eventRoutedToSolution = `(
 	e.solution_id = %[1]s
-	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL)
+	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL AND EXISTS (
+		SELECT 1 FROM subscriptions s
+		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
 	OR (e.solution_id IS NULL AND e.company_id IS NULL AND EXISTS (
 		SELECT 1 FROM company_members tm
-		WHERE tm.user_id::text = e.payload->>'user_id' AND tm.status = 'active'))
+		JOIN subscriptions s ON s.company_id = tm.company_id
+		WHERE tm.user_id::text = e.payload->>'user_id' AND tm.status = 'active'
+		  AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
 )`
 
-// const eventRoutedToSolution = `(
-// 	e.solution_id = %[1]s
-// 	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL AND EXISTS (
-// 		SELECT 1 FROM subscriptions s
-// 		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
-// 	OR (e.solution_id IS NULL AND e.company_id IS NULL AND EXISTS (
-// 		SELECT 1 FROM company_members tm
-// 		JOIN subscriptions s ON s.company_id = tm.company_id
-// 		WHERE tm.user_id::text = e.payload->>'user_id' AND tm.status = 'active'
-// 		  AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
-// )`
-//
-// // liveStatuses — subscription yang masih berjalan menerima event company.
-// var liveStatuses = []string{string(subvo.StatusTrialing), string(subvo.StatusActive), string(subvo.StatusPastDue)}
+// liveStatuses — subscription yang masih berjalan menerima event company.
+var liveStatuses = []string{string(subvo.StatusTrialing), string(subvo.StatusActive), string(subvo.StatusPastDue)}
 
 func (r *PostgresWebhookDeliveryRepository) FanOut(ctx context.Context, now time.Time, limit int) (int, error) {
 	res, err := execFromContext(ctx, r.db).ExecContext(ctx, `
@@ -80,11 +70,11 @@ func (r *PostgresWebhookDeliveryRepository) FanOut(ctx context.Context, now time
 		FROM webhook_endpoints w
 		JOIN events e ON e.event_type = ANY(w.event_types) AND e.occurred_at >= w.created_at
 		WHERE w.status = 'active'
-		  AND `+sprintf(eventRoutedToSolution, "w.solution_id")+`
+		  AND `+sprintf(eventRoutedToSolution, "w.solution_id", "$2")+`
 		  AND NOT EXISTS (SELECT 1 FROM webhook_deliveries d WHERE d.event_id = e.id AND d.webhook_endpoint_id = w.id)
 		ORDER BY e.occurred_at
-		LIMIT $2
-		ON CONFLICT (event_id, webhook_endpoint_id) DO NOTHING`, now.UTC(), limit)
+		LIMIT $3
+		ON CONFLICT (event_id, webhook_endpoint_id) DO NOTHING`, now.UTC(), liveStatuses, limit)
 	if err != nil {
 		return 0, domainerr.Wrap(constant.CodeWebhookPersistenceFailed, err)
 	}

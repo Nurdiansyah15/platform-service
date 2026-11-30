@@ -931,6 +931,77 @@
             }
         },
         "/api/v1/branches/{branchId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Branch milik company yang tidak bisa diakses dilaporkan 404.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Branches"
+                ],
+                "summary": "Get branch",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Branch ID",
+                        "name": "branchId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.BranchResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
             "delete": {
                 "security": [
                     {
@@ -1736,6 +1807,16 @@
                         "description": "asc | desc",
                         "name": "sort_type",
                         "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Filter user (maks 100)",
+                        "name": "user_ids",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2069,6 +2150,210 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.CompanyMemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/permission-holders": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Member active yang memegang permission pada scope tertentu; hasilnya sama dengan authz/check per user. Untuk memilih penerima notifikasi, bukan keputusan akses. Token user wajib solution_id.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authorization"
+                ],
+                "summary": "List permission holders",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Code permission",
+                        "name": "permission",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "company (default) | branch | scope type custom",
+                        "name": "scope_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Nilai scope",
+                        "name": "scope_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Branch induk (scope custom ber-parent branch)",
+                        "name": "parent_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution (wajib untuk token user)",
+                        "name": "solution_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Halaman",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Jumlah per halaman (default 50, maks 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.PermissionHolderResponse"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/definitions/dto.Meta"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/role-assignments/bulk": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Satu role untuk maks. 200 user. Setiap user diproses sendiri; kegagalan satu user tidak membatalkan yang lain. Kesalahan role, scope, atau izin menolak seluruh request.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authorization"
+                ],
+                "summary": "Assign / revoke a role for many members",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Operasi",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BulkRoleAssignmentRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.BulkRoleAssignmentResponse"
                                         }
                                     }
                                 }
@@ -3584,6 +3869,108 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mengganti seluruh role user pada satu solution secara atomik. Token user wajib solution_id; token service memakai solution client.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authorization"
+                ],
+                "summary": "Replace role assignments of a company member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution (wajib untuk token user)",
+                        "name": "solution_id",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Seluruh assignment",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReplaceRoleAssignmentsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.RoleAssignmentDetailResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
@@ -6868,6 +7255,94 @@
                 }
             }
         },
+        "/api/v1/solutions/{solutionId}/roles/sync": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Dipanggil solution saat deploy, setelah sync permission. Replace-all role sistem, idempotent per version; satu kesalahan menolak seluruh sync. Role yang hilang dihapus, atau 409 bila masih diberikan.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Sync system roles",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Seluruh role sistem",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncRolesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SyncRolesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/solutions/{solutionId}/scope-types": {
             "get": {
                 "security": [
@@ -8487,7 +8962,85 @@
                 "status": {
                     "type": "string"
                 },
+                "timezone": {
+                    "description": "Timezone — null = ikut company.",
+                    "type": "string"
+                },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.BulkRoleAssignmentRequest": {
+            "type": "object",
+            "required": [
+                "operation",
+                "role_id",
+                "user_ids"
+            ],
+            "properties": {
+                "operation": {
+                    "type": "string",
+                    "enum": [
+                        "assign",
+                        "revoke"
+                    ]
+                },
+                "role_id": {
+                    "type": "string"
+                },
+                "scope_labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "scope_values": {
+                    "description": "ScopeValues — assign: sama dengan assign satu user. revoke: hanya assignment dengan nilai\nyang persis sama; tidak dikirim = semua assignment role ini.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "user_ids": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "dto.BulkRoleAssignmentResponse": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BulkRoleAssignmentResult"
+                    }
+                },
+                "succeeded": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.BulkRoleAssignmentResult": {
+            "type": "object",
+            "properties": {
+                "error_code": {
+                    "description": "ErrorCode — diisi bila failed, mis. DOMAIN_AUTHZ_ASSIGNMENT_NOT_MEMBER.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status — assigned | revoked | unchanged (sudah sesuai) | failed.",
+                    "type": "string"
+                },
+                "user_id": {
                     "type": "string"
                 }
             }
@@ -8550,6 +9103,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "timezone": {
                     "type": "string"
                 },
                 "updated_at": {
@@ -8699,6 +9255,11 @@
                 "slug": {
                     "type": "string",
                     "maxLength": 100
+                },
+                "timezone": {
+                    "description": "Timezone — nama IANA, mis. Asia/Jakarta.",
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },
@@ -8754,6 +9315,11 @@
                         "active",
                         "inactive"
                     ]
+                },
+                "timezone": {
+                    "description": "Timezone — nama IANA, mis. Asia/Jakarta. Kosong = ikut company.",
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },
@@ -9499,6 +10065,24 @@
                 }
             }
         },
+        "dto.PermissionHolderResponse": {
+            "type": "object",
+            "properties": {
+                "granted_by": {
+                    "description": "GrantedBy — code role yang memberi izin.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.PermissionResponse": {
             "type": "object",
             "properties": {
@@ -9601,6 +10185,21 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/dto.BenefitValueInput"
+                    }
+                }
+            }
+        },
+        "dto.ReplaceRoleAssignmentsRequest": {
+            "type": "object",
+            "required": [
+                "assignments"
+            ],
+            "properties": {
+                "assignments": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                        "$ref": "#/definitions/dto.CreateRoleAssignmentRequest"
                     }
                 }
             }
@@ -9864,6 +10463,10 @@
                 "description": {
                     "type": "string"
                 },
+                "grant_to_company_admin": {
+                    "description": "GrantToCompanyAdmin — role sistem yang otomatis diberikan ke pemegang company_admin.",
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -10109,6 +10712,9 @@
                         "type": "string"
                     }
                 },
+                "role_catalog_version": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string"
                 },
@@ -10324,6 +10930,87 @@
                 }
             }
         },
+        "dto.SyncRolesRequest": {
+            "type": "object",
+            "required": [
+                "roles",
+                "version"
+            ],
+            "properties": {
+                "roles": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                        "$ref": "#/definitions/dto.SystemRoleDefinition"
+                    }
+                },
+                "version": {
+                    "description": "Version — versi katalog role; sama dengan versi tersimpan → tidak ada perubahan.",
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
+        "dto.SyncRolesResponse": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "description": "Changed — false bila versi sama dengan versi tersimpan (sync dilewati).",
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "integer"
+                },
+                "granted_to_company_admins": {
+                    "description": "GrantedToCompanyAdmins — jumlah pemegang company_admin yang diberi role bertanda\ngrant_to_company_admin (hanya saat role pertama kali ditandai).",
+                    "type": "integer"
+                },
+                "removed": {
+                    "type": "integer"
+                },
+                "unchanged": {
+                    "type": "integer"
+                },
+                "updated": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SystemRoleDefinition": {
+            "type": "object",
+            "required": [
+                "code",
+                "name",
+                "permissions"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "grant_to_company_admin": {
+                    "description": "GrantToCompanyAdmin — role otomatis diberikan ke pemegang company_admin (maks. satu role,\nhanya permission ber-scope company).",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.RolePermissionInput"
+                    }
+                }
+            }
+        },
         "dto.TokenExchangeRequest": {
             "type": "object",
             "required": [
@@ -10382,6 +11069,11 @@
                         "suspended",
                         "closed"
                     ]
+                },
+                "timezone": {
+                    "description": "Timezone — nama IANA, mis. Asia/Jakarta. \"\" = dikosongkan.",
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },
@@ -10420,6 +11112,11 @@
                         "active",
                         "inactive"
                     ]
+                },
+                "timezone": {
+                    "description": "Timezone — nama IANA, mis. Asia/Jakarta. \"\" = ikut company.",
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },

@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/authz"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzrepo "platform-service/internal/domain/authz/repository"
 	authzservice "platform-service/internal/domain/authz/service"
@@ -19,7 +20,6 @@ import (
 	"platform-service/internal/domain/role/entity"
 	"platform-service/internal/domain/role/event"
 	rolerepo "platform-service/internal/domain/role/repository"
-	roleservice "platform-service/internal/domain/role/service"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
@@ -40,6 +40,9 @@ type RoleDeps struct {
 	Query         port.RoleQueryReadModel
 	// Assignments — assignment role ikut dihapus saat role dihapus.
 	Assignments authzrepo.RoleAssignmentRepository
+	// CompanyAdmin memberi role bertanda grant_to_company_admin; Console menolak sync role console.
+	CompanyAdmin *authz.CompanyAdminGranter
+	Console      authzservice.ConsoleSolution
 	// Admin menegakkan permission platform role.manage untuk token user.
 	Admin *authzservice.CompanyAdminPolicy
 }
@@ -406,35 +409,11 @@ func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, i
 		if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
 			return err
 		}
-		catalog, err := uc.deps.Permissions.ListBySolution(ctx, r.SolutionID)
+		grants, current, err := uc.resolvePermissions(ctx, r, in)
 		if err != nil {
 			return err
 		}
-		scopeTypes, err := uc.deps.ScopeTypes.ListBySolution(ctx, r.SolutionID)
-		if err != nil {
-			return err
-		}
-		current, err := uc.deps.RolePermissions.Current(ctx, r.ID)
-		if err != nil {
-			return err
-		}
-		grants, err := roleservice.ResolvePermissions(in, catalog, scopeTypes, current)
-		if err != nil {
-			return err
-		}
-		if added := roleservice.AddedScopeTypes(current, grants); len(added) > 0 {
-			missing, err := uc.deps.Assignments.HasMissingScope(ctx, r.ID, added)
-			if err != nil {
-				return err
-			}
-			if missing {
-				return domainerr.New(constant.CodeRoleScopeInUse)
-			}
-		}
-		if err := uc.deps.RolePermissions.ReplaceAll(ctx, r.ID, r.SolutionID, grants); err != nil {
-			return err
-		}
-		return uc.deps.Outbox.Append(ctx, roleEvent(event.TypeRolePermissionsChanged, r, grants))
+		return uc.applyPermissions(ctx, r, grants, current)
 	})
 	if err != nil {
 		return nil, mapRoleDomainError(err)
@@ -452,7 +431,7 @@ func (uc *RoleUseCase) list(ctx context.Context, q port.RoleListReadQuery) ([]dt
 		out = append(out, dto.RoleResponse{
 			ID: it.ID, SolutionID: it.SolutionID, CompanyID: it.CompanyID, Code: it.Code, Name: it.Name,
 			Description: it.Description, IsSystem: it.IsSystem, Scope: roleScope(it.CompanyID, it.IsSystem),
-			CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, PermissionCount: it.PermissionCount, MemberCount: it.MemberCount,
+			CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt, GrantToCompanyAdmin: it.GrantToCompanyAdmin, PermissionCount: it.PermissionCount, MemberCount: it.MemberCount,
 		})
 	}
 	return out, meta, nil

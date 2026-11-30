@@ -20,6 +20,7 @@ type SolutionReadItem struct {
 	Description              *string
 	Status                   string
 	PermissionCatalogVersion *string
+	RoleCatalogVersion       *string
 	LaunchURL                *string
 	IconURL                  *string
 	RedirectURIs             []string
