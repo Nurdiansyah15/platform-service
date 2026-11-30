@@ -219,3 +219,9 @@ type UpdatePermissionRequest struct {
 	// Status — deprecated = "hapus" (tidak bisa ditambahkan ke role baru); active = aktifkan lagi.
 	Status *string `json:"status" binding:"omitempty,oneof=active deprecated"`
 }
+
+// CatalogVersionResponse — versi katalog yang terakhir di-sync; null = belum pernah.
+type CatalogVersionResponse struct {
+	PermissionCatalogVersion *string `json:"permission_catalog_version"`
+	RoleCatalogVersion       *string `json:"role_catalog_version"`
+}

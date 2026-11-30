@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Menampilkan kredensial yang hanya terlihat sekali; tidak bisa ditutup sebelum user
 // menyatakan sudah menyimpannya.
-defineProps<{ title: string; clientId: string; secret: string }>()
+defineProps<{ title: string; clientId: string; secret: string; idLabel?: string; secretLabel?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const saved = ref(false)
 </script>
@@ -17,12 +17,12 @@ const saved = ref(false)
           title="Simpan secret sekarang"
           description="Secret hanya ditampilkan sekali. Setelah ditutup, secret tidak bisa dilihat lagi (rotate untuk membuat yang baru)."
         />
-        <UFormField label="client_id">
+        <UFormField :label="idLabel ?? 'client_id'">
           <div class="flex items-center rounded-md border border-default px-3 py-2">
             <CopyText :value="clientId" mono />
           </div>
         </UFormField>
-        <UFormField label="client_secret">
+        <UFormField :label="secretLabel ?? 'client_secret'">
           <div class="flex items-center rounded-md border border-default px-3 py-2">
             <CopyText :value="secret" mono />
           </div>

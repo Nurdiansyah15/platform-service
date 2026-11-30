@@ -27,5 +27,6 @@ func RegisterRoleRoutes(r Routes, h *api.RoleHandler) {
 	company.GET("/companies/:companyId/roles/:roleId/members", h.ListHolders)
 	company.PATCH("/companies/:companyId/roles/:roleId", h.UpdateForCompany)
 	company.DELETE("/companies/:companyId/roles/:roleId", h.DeleteForCompany)
+	company.GET("/companies/:companyId/roles/:roleId/permissions", h.ListCompanyRolePermissions)
 	company.PUT("/companies/:companyId/roles/:roleId/permissions", h.ReplaceCompanyRolePermissions)
 }

@@ -58,7 +58,18 @@ Body memiliki bentuk yang sama dengan item `GET /events`: `id`, `type`, `company
 
 `GET /events` menyediakan polling dan replay untuk token service ber-scope `events:read`. Filternya `since`, `event_type`, dan `company_id`, dengan cursor di `meta.next_cursor` dan `limit` 1–200.
 
-Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](../roadmap.md).
+## Pengelolaan
+
+Semua khusus platform admin (console: **Solution → Webhook**), kecuali `GET /event-types` yang terbuka untuk token apa pun.
+
+- **Ubah.** Jenis event yang baru dipilih hanya menerima event sejak perubahan (`event_type_since`).
+- **Matikan** menghentikan pengiriman. Delivery yang sudah antre dilanjutkan saat diaktifkan lagi, tetapi event yang terjadi selama dimatikan tidak dikirim; ambil lewat `GET /events`.
+- **Ganti secret** berlaku seketika. Pengiriman yang ditolak penerima selama pergantian dicoba ulang dengan secret baru.
+- **Kirim uji** mengirim `webhook.test` bertanda tangan langsung dari API, juga saat dimatikan, dan tidak masuk riwayat. `solution_id` terisi, `company_id` null.
+- **Kirim ulang** (`POST /webhook-deliveries/{id}/retry`) memberi jatah percobaan baru, juga untuk yang sudah sukses. 409 bila masih antre atau endpoint dimatikan.
+- **Hapus** bersifat soft delete: secret dibuang, riwayat disimpan, dan pengiriman tersisa dibatalkan.
+
+Pembersihan event dan delivery lama [belum tersedia](../roadmap.md).
 
 ## Payload
 

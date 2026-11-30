@@ -8,7 +8,11 @@ const (
 	CodeWebhookEventTypeInvalid  domainerr.Code = "DOMAIN_WEBHOOK_EVENT_TYPE_INVALID"
 	CodeWebhookPersistenceFailed domainerr.Code = "DOMAIN_WEBHOOK_PERSISTENCE_FAILED"
 	CodeWebhookQueryFailed       domainerr.Code = "DOMAIN_WEBHOOK_QUERY_FAILED"
-	CodeEventCursorInvalid       domainerr.Code = "DOMAIN_EVENT_CURSOR_INVALID"
+	// CodeWebhookDisabled — retry ditolak karena endpoint dimatikan.
+	CodeWebhookDisabled    domainerr.Code = "DOMAIN_WEBHOOK_DISABLED"
+	CodeDeliveryNotFound   domainerr.Code = "DOMAIN_WEBHOOK_DELIVERY_NOT_FOUND"
+	CodeDeliveryPending    domainerr.Code = "DOMAIN_WEBHOOK_DELIVERY_PENDING"
+	CodeEventCursorInvalid domainerr.Code = "DOMAIN_EVENT_CURSOR_INVALID"
 )
 
 // EventTypes adalah katalog event (spec §2.9). Endpoint hanya boleh berlangganan event ini.
@@ -24,6 +28,16 @@ var EventTypes = []string{
 	"usage.limit_reached",
 	"license.installed", "license.state_changed", "license.expiring",
 }
+
+// NotEmittedEventTypes — terdaftar di katalog, tetapi belum pernah ditulis platform.
+var NotEmittedEventTypes = map[string]bool{
+	"company.deleted":            true,
+	"subscription_addon.updated": true, "subscription_addon.removed": true,
+	"license.installed": true, "license.state_changed": true, "license.expiring": true,
+}
+
+// EventTypeTest — event kirim uji; tidak dapat dilanggan dan tidak disimpan di outbox.
+const EventTypeTest = "webhook.test"
 
 // Kebijakan retry pengiriman.
 const (

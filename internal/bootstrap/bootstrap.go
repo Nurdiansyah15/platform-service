@@ -371,6 +371,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Events:           persistence.NewPostgresEventQuery(opts.DB),
 		Cipher:           webhookCipher,
 		AllowInsecureURL: cfg.Webhook.AllowInsecureURL,
+		Deliveries:       persistence.NewPostgresWebhookDeliveryRepository(opts.DB),
+		Query:            persistence.NewPostgresWebhookQuery(opts.DB),
+		Sender:           webhookinfra.NewHTTPSender(cfg.Webhook.Timeout),
 		Tx:               transactor,
 		Audit:            auditLog,
 	})

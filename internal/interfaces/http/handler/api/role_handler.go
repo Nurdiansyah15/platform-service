@@ -470,3 +470,30 @@ func (h *RoleHandler) Sync(c *gin.Context) {
 	}
 	respond.OK(c, "role catalog synced", resp)
 }
+
+// ListCompanyRolePermissions godoc
+//
+//	@Summary	List role permissions in company
+//	@Description	Permission role global atau custom milik company, dilihat dari company.
+//	@Tags	Roles
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Param	companyId	path	string	true	"Company ID"
+//	@Param	roleId	path	string	true	"Role ID"
+//	@Success	200	{object}	respond.SuccessBody{data=[]dto.RolePermissionResponse}
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/companies/{companyId}/roles/{roleId}/permissions [get]
+func (h *RoleHandler) ListCompanyRolePermissions(c *gin.Context) {
+	var param dto.CompanyRoleParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	items, err := h.useCase.ListPermissionsForCompany(c.Request.Context(), actor, param.CompanyID, param.RoleID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "role permissions", items)
+}

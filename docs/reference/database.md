@@ -691,9 +691,12 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `secret_encrypted` | `TEXT` | NOT NULL |
 | `event_types` | `TEXT[]` | NOT NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
+| `event_type_since` | `JSONB` | NOT NULL DEFAULT '{}'; jenis event → waktu mulai menerima |
+| `deleted_at` | `TIMESTAMPTZ` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
+- `ck_webhook_endpoints_event_type_since`: `CHECK (jsonb_typeof(event_type_since) = 'object')`
 - `ck_webhook_endpoints_status`: `CHECK (status IN ('active', 'disabled'))`
 - index `idx_webhook_endpoints_solution_id`: `(solution_id)`
 
@@ -714,6 +717,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 
 - `uq_webhook_deliveries_event_endpoint`: `UNIQUE (event_id, webhook_endpoint_id)`
 - `ck_webhook_deliveries_status`: `CHECK (status IN ('pending', 'success', 'failed', 'dead'))`
+- index `idx_webhook_deliveries_endpoint`: `(webhook_endpoint_id, created_at DESC, id)`
 - index `idx_webhook_deliveries_pending`: `(next_attempt_at) WHERE status IN ('pending', 'failed')`
 
 ### `auth_authorization_codes`

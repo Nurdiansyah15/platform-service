@@ -35,6 +35,10 @@ const (
 	ActionSolutionCreated        = "solution.created"
 	ActionSolutionUpdated        = "solution.updated"
 	ActionWebhookEndpointCreated = "webhook_endpoint.created"
+	ActionWebhookEndpointUpdated = "webhook_endpoint.updated"
+	ActionWebhookEndpointDeleted = "webhook_endpoint.deleted"
+	ActionWebhookSecretRotated   = "webhook_endpoint.secret_rotated"
+	ActionWebhookDeliveryRetried = "webhook_endpoint.delivery_retried"
 )
 
 const (

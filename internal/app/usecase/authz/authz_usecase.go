@@ -96,10 +96,7 @@ func (uc *AuthzUseCase) AssignRole(ctx context.Context, actor *principal.Princip
 	if err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
-	return &dto.RoleAssignmentResponse{
-		ID: a.ID, CompanyID: companyID, UserID: userID, RoleID: r.ID, RoleCode: r.Code.Value(), SolutionID: r.SolutionID,
-		ScopeValues: a.Scopes, ScopeLabels: a.Labels, CreatedAt: a.CreatedAt,
-	}, nil
+	return toAssignmentResponse(a), nil
 }
 
 // ListAssignments menampilkan role assignment user di company. Token service hanya melihat
@@ -126,21 +123,21 @@ func (uc *AuthzUseCase) ListAssignments(ctx context.Context, actor *principal.Pr
 //
 // Required — auth: user (platform admin / member dengan permission role.assign di scope tsb) atau service | scope: roles:write
 func (uc *AuthzUseCase) RevokeAssignment(ctx context.Context, actor *principal.Principal, assignmentID string) error {
-	notFound := mapAuthzDomainError(domainerr.New(constant.CodeAssignmentNotFound))
-	a, err := uc.deps.Assignments.FindByID(ctx, assignmentID)
+	a, err := uc.visibleAssignment(ctx, actor, assignmentID)
 	if err != nil {
-		return mapAuthzDomainError(err)
+		return err
 	}
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), a.CompanyID); err != nil {
-		if isDomainCode(err, orgconstant.CodeCompanyAccessDenied) {
-			return notFound
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		// Dikunci per member lalu dimuat ulang: assignment dapat diganti PATCH yang bersamaan.
+		if err := uc.lockMemberIfAny(ctx, a.CompanyID, a.UserID); err != nil {
+			return err
 		}
-		return mapAuthzDomainError(err)
-	}
-	if actor.IsService() && actor.SolutionID != a.Role.SolutionID {
-		return notFound
-	}
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error { return uc.revoke(ctx, actor, a) })
+		current, err := uc.deps.Assignments.FindByID(ctx, a.ID)
+		if err != nil {
+			return err
+		}
+		return uc.revoke(ctx, actor, current)
+	})
 	if err != nil {
 		return mapAuthzDomainError(err)
 	}

@@ -9,6 +9,7 @@ const scopeCatalogSync = "catalog:sync"
 
 // RegisterPermissionRoutes — Permissions & Catalog Sync (spec §3.13, §3.20).
 func RegisterPermissionRoutes(r Routes, h *api.PermissionHandler) {
+	r.Authenticated.GET("/solutions/:solutionId/catalog-version", h.CatalogVersion)
 	r.Authenticated.GET("/solutions/:solutionId/permissions", h.List)
 	r.Authenticated.POST("/solutions/:solutionId/permissions", middleware.RequirePlatformAdmin(), h.Create)
 	r.Authenticated.GET("/permissions/:permissionId", h.Get)

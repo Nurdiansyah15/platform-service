@@ -417,3 +417,29 @@ func (h *PermissionHandler) UpdateScopeType(c *gin.Context) {
 	}
 	respond.OK(c, "scope type updated", resp)
 }
+
+// CatalogVersion godoc
+//
+//	@Summary	Get catalog versions
+//	@Description	Versi katalog permission dan role sistem yang terakhir di-sync (null = belum pernah).
+//	@Tags	Permissions
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Param	solutionId	path	string	true	"Solution ID"
+//	@Success	200	{object}	respond.SuccessBody{data=dto.CatalogVersionResponse}
+//	@Failure	401,404,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/solutions/{solutionId}/catalog-version [get]
+func (h *PermissionHandler) CatalogVersion(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.CatalogVersion(c.Request.Context(), actor, param.SolutionID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "catalog version", resp)
+}

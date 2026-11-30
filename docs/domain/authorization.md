@@ -91,6 +91,8 @@ Token user hanya boleh memberikan hak yang ia pegang sendiri (`CompanyAdminPolic
 
 **Ganti seluruhnya** (`PUT .../users/{userId}/role-assignments`): hanya untuk satu solution, atomik. Assignment dengan role dan nilai scope yang sama dipertahankan beserta labelnya. Izin diperiksa untuk setiap penambahan dan pencabutan.
 
+**Ubah scope** (`PATCH /role-assignments/{id}`): mengganti `scope_values` / `scope_labels`. Assignment lama dicabut dan yang baru dibuat dengan **ID baru** dalam satu transaksi, dengan event `role_assignment.deleted` + `.created`. Hak pelaku diperiksa untuk nilai lama dan baru, dan anti eskalasi berlaku. Tanpa perubahan, assignment tetap dan tidak ada event. Pencabutan dan perubahan diserialkan lewat kunci baris member.
+
 ## Evaluasi
 
 | Grant | Memenuhi cek |

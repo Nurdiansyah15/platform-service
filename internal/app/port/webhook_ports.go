@@ -3,6 +3,8 @@ package port
 import (
 	"context"
 	"time"
+
+	"platform-service/internal/app/dto"
 )
 
 // SecretCipher mengenkripsi secret yang harus bisa dibaca ulang (mis. secret HMAC webhook).
@@ -45,4 +47,25 @@ type EventReadItem struct {
 
 type EventQueryReadModel interface {
 	List(ctx context.Context, q EventListReadQuery) ([]EventReadItem, error)
+}
+
+type WebhookListReadQuery struct {
+	SolutionID string
+	Status     *string
+	dto.PaginationParams
+}
+
+type WebhookDeliveryListReadQuery struct {
+	WebhookID string
+	Status    *string
+	EventType *string
+	dto.PaginationParams
+}
+
+type WebhookQueryReadModel interface {
+	// List mengabaikan endpoint terhapus.
+	List(ctx context.Context, q WebhookListReadQuery) ([]dto.WebhookResponse, dto.Meta, error)
+	ListDeliveries(ctx context.Context, q WebhookDeliveryListReadQuery) ([]dto.WebhookDeliveryResponse, dto.Meta, error)
+	// FindDelivery — tidak ada → CodeDeliveryNotFound.
+	FindDelivery(ctx context.Context, id string) (*dto.WebhookDeliveryResponse, error)
 }

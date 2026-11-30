@@ -80,6 +80,13 @@ type AuthzCheckBatchResponse struct {
 	Results   []AuthzCheckResult `json:"results"`
 }
 
+// UpdateRoleAssignmentRequest — field yang tidak dikirim dipertahankan; label ikut dikosongkan bila
+// scope_values berubah dan scope_labels tidak dikirim.
+type UpdateRoleAssignmentRequest struct {
+	ScopeValues map[string]string `json:"scope_values"`
+	ScopeLabels map[string]string `json:"scope_labels"`
+}
+
 type RoleAssignmentIDParam struct {
 	AssignmentID string `uri:"assignmentId" binding:"required,uuid"`
 }

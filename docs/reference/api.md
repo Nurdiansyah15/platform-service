@@ -170,6 +170,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 
 | Method | Path | MVP | Akses | Catatan |
 |---|---|:-:|---|---|
+| GET | `/solutions/{solutionId}/catalog-version` |  | User / service | Versi katalog permission & role |
 | PUT | `/solutions/{solutionId}/permissions/sync` | ✓ | Service `catalog:sync`, atau platform admin | Replace-all, idempotent |
 | PUT | `/solutions/{solutionId}/roles/sync` |  | Service `catalog:sync`, atau platform admin | Role sistem; replace-all, idempotent |
 | GET | `/solutions/{solutionId}/permissions` |  | Token valid |  |
@@ -202,6 +203,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | PATCH | `/companies/{companyId}/roles/{roleId}` |  | Member dengan `role.manage`, atau service `roles:write` |  |
 | DELETE | `/companies/{companyId}/roles/{roleId}` |  | Member dengan `role.manage`, atau service `roles:write` | Soft delete |
 | GET | `/companies/{companyId}/roles/{roleId}/members` |  | Member, atau service `roles:write` | Pemegang role |
+| GET | `/companies/{companyId}/roles/{roleId}/permissions` |  | Member, atau service `roles:write` | Role global atau custom milik company |
 | PUT | `/companies/{companyId}/roles/{roleId}/permissions` | ✓ | Member dengan `role.manage`, atau service `roles:write` | Replace-all |
 
 ## Assignment & authz
@@ -212,6 +214,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/companies/{companyId}/users/{userId}/role-assignments` | ✓ | Member dengan `role.assign`, atau service `roles:write` |  |
 | PUT | `/companies/{companyId}/users/{userId}/role-assignments` |  | Member dengan `role.assign`, atau service `roles:write` | Ganti seluruh role user pada satu solution |
 | POST | `/companies/{companyId}/role-assignments/bulk` |  | Member dengan `role.assign`, atau service `roles:write` | Satu role, maks 200 user; [anti eskalasi](../domain/authorization.md#anti-eskalasi) berlaku untuk semua pemberian |
+| PATCH | `/role-assignments/{assignmentId}` |  | Member dengan `role.assign`, atau service `roles:write` | Ubah scope; hasilnya ber-ID baru |
 | DELETE | `/role-assignments/{assignmentId}` |  | Member dengan `role.assign`, atau service `roles:write` |  |
 | GET | `/companies/{companyId}/users/{userId}/effective-permissions` |  | Member, atau service `authz:check` |  |
 | GET | `/companies/{companyId}/permission-holders` |  | Member, atau service `authz:check` | Pemegang permission pada scope |
@@ -223,6 +226,13 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | Method | Path | MVP | Akses | Catatan |
 |---|---|:-:|---|---|
 | POST | `/solutions/{solutionId}/webhooks` | ✓ | Platform admin | Secret tampil sekali |
+| GET | `/solutions/{solutionId}/webhooks` |  | Platform admin |  |
+| GET, PATCH, DELETE | `/webhooks/{webhookId}` |  | Platform admin |  |
+| POST | `/webhooks/{webhookId}/rotate-secret` |  | Platform admin | Secret tampil sekali |
+| POST | `/webhooks/{webhookId}/test` |  | Platform admin | 200 walau penerima gagal; lihat `success` |
+| GET | `/webhooks/{webhookId}/deliveries` |  | Platform admin | Filter `status`, `event_type` |
+| POST | `/webhook-deliveries/{deliveryId}/retry` |  | Platform admin | 409 bila antre / dimatikan |
+| GET | `/event-types` |  | User / service | `emitted` = sudah ditulis platform |
 | GET | `/events` | ✓ | Service `events:read` | Cursor |
 | GET | `/admin/summary` |  | Platform admin |  |
 

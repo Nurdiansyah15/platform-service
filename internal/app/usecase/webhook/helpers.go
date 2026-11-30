@@ -37,13 +37,20 @@ func mapWebhookDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case constant.CodeWebhookNotFound, solutionconstant.CodeSolutionNotFound:
+	case constant.CodeWebhookDisabled, constant.CodeDeliveryPending:
+		return apperror.Conflict(string(de.Code), err)
+	case constant.CodeWebhookNotFound, constant.CodeDeliveryNotFound, solutionconstant.CodeSolutionNotFound:
 		return apperror.NotFound(string(de.Code))
 	case constant.CodeWebhookURLInvalid, constant.CodeWebhookEventTypeInvalid, constant.CodeEventCursorInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)
 	}
+}
+
+func isDomainCode(err error, code domainerr.Code) bool {
+	var de *domainerr.DomainError
+	return errors.As(err, &de) && de.Code == code
 }
 
 func toWebhookResponse(e *entity.Endpoint) dto.WebhookResponse {

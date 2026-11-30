@@ -13,6 +13,11 @@ const STATUS: Record<string, StatusMeta> = {
   suspended: { label: 'Ditangguhkan', color: 'warning' },
   closed: { label: 'Ditutup', color: 'error' },
   revoked: { label: 'Dicabut', color: 'error' },
+  disabled: { label: 'Dimatikan', color: 'neutral' },
+  pending: { label: 'Antre', color: 'info' },
+  success: { label: 'Terkirim', color: 'success' },
+  failed: { label: 'Gagal, akan diulang', color: 'warning' },
+  dead: { label: 'Gagal', color: 'error' },
   deprecated: { label: 'Usang', color: 'warning' },
 }
 

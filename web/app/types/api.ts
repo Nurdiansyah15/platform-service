@@ -201,6 +201,50 @@ export interface UpdateSolutionClientRequest {
   scopes?: string[]
 }
 
+// ── Webhook ─────────────────────────────────────────────────────────────────
+export interface WebhookResponse {
+  id: string
+  solution_id: string
+  url: string
+  event_types: string[]
+  status: 'active' | 'disabled'
+  created_at: string
+  updated_at: string
+}
+
+export interface WebhookWithSecretResponse extends WebhookResponse {
+  secret: string
+}
+
+export interface WebhookTestResponse {
+  success: boolean
+  status_code: number | null
+  error: string | null
+  duration_ms: number
+}
+
+export interface WebhookDeliveryResponse {
+  id: string
+  webhook_id: string
+  event_id: string
+  event_type: string
+  company_id: string | null
+  status: 'pending' | 'success' | 'failed' | 'dead'
+  attempt_count: number
+  next_attempt_at: string | null
+  last_response_code: number | null
+  last_error: string | null
+  delivered_at: string | null
+  occurred_at: string
+  created_at: string
+}
+
+export interface EventTypeResponse {
+  type: string
+  /** false = terdaftar di katalog tetapi belum pernah ditulis platform. */
+  emitted: boolean
+}
+
 /** Scope service yang dikenal platform (spec §2.8). */
 export const SERVICE_SCOPES = [
   'users:read',

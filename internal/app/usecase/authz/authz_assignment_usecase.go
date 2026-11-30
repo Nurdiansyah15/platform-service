@@ -103,6 +103,9 @@ func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal,
 			return nil
 		}
 
+		if err := uc.lockMemberIfAny(ctx, companyID, userID); err != nil {
+			return err
+		}
 		items, err := uc.deps.Assignments.ListByMember(ctx, companyID, userID, r.SolutionID)
 		if err != nil {
 			return err
@@ -200,6 +203,101 @@ func (uc *AuthzUseCase) ReplaceAssignments(ctx context.Context, actor *principal
 		return nil, mapAuthzDomainError(err)
 	}
 	return items, nil
+}
+
+// UpdateAssignment mengganti nilai / label scope assignment. Assignment lama dicabut dan yang baru
+// dibuat (ID baru) dalam satu transaksi, sehingga hak pelaku diperiksa untuk keduanya dan event
+// deleted / created yang tiba tidak berurutan tidak saling membatalkan. Tanpa perubahan → tetap.
+//
+// Required — auth: user (platform admin / member dengan permission role.assign di scope lama & baru) atau service milik solution role | scope: roles:write
+func (uc *AuthzUseCase) UpdateAssignment(ctx context.Context, actor *principal.Principal, assignmentID string, req dto.UpdateRoleAssignmentRequest) (*dto.RoleAssignmentResponse, error) {
+	seen, err := uc.visibleAssignment(ctx, actor, assignmentID)
+	if err != nil {
+		return nil, err
+	}
+	var result *entity.RoleAssignment
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.lockMember(ctx, seen.CompanyID, seen.UserID); err != nil {
+			return err
+		}
+		a, err := uc.deps.Assignments.FindByID(ctx, seen.ID)
+		if err != nil {
+			return err
+		}
+		r, err := uc.roleForAssign(ctx, actor, a.CompanyID, a.RoleID)
+		if err != nil {
+			return err
+		}
+		values, labels := a.Scopes, a.Labels
+		if req.ScopeValues != nil {
+			values = normalizeScopes(req.ScopeValues)
+			if !maps.Equal(values, a.Scopes) {
+				labels = nil
+			}
+		}
+		if req.ScopeLabels != nil {
+			labels = req.ScopeLabels
+		}
+		if maps.Equal(values, a.Scopes) && maps.Equal(labels, a.Labels) {
+			roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, a.RoleID)
+			if err != nil {
+				return err
+			}
+			result = a
+			return uc.ensureCanAssign(ctx, actor, a.CompanyID, a.Role.SolutionID, assignScope(a.CompanyID, roleScopes, a.Scopes))
+		}
+		if err := uc.revoke(ctx, actor, a); err != nil {
+			return err
+		}
+		next, created, err := uc.assign(ctx, actor, a.CompanyID, a.UserID, r, values, labels)
+		if err != nil {
+			return err
+		}
+		if !created {
+			return domainerr.New(constant.CodeAssignmentDuplicate)
+		}
+		result = next
+		return nil
+	})
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	return toAssignmentResponse(result), nil
+}
+
+// visibleAssignment memuat assignment; milik company yang tidak bisa diakses (atau role solution
+// lain untuk token service) → 404.
+func (uc *AuthzUseCase) visibleAssignment(ctx context.Context, actor *principal.Principal, id string) (*entity.RoleAssignment, error) {
+	notFound := mapAuthzDomainError(domainerr.New(constant.CodeAssignmentNotFound))
+	a, err := uc.deps.Assignments.FindByID(ctx, id)
+	if err != nil {
+		return nil, mapAuthzDomainError(err)
+	}
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), a.CompanyID); err != nil {
+		if isDomainCode(err, orgconstant.CodeCompanyAccessDenied) {
+			return nil, notFound
+		}
+		return nil, mapAuthzDomainError(err)
+	}
+	if actor.IsService() && actor.SolutionID != a.Role.SolutionID {
+		return nil, notFound
+	}
+	return a, nil
+}
+
+// lockMemberIfAny seperti lockMember, tetapi bukan member bukan kesalahan (pencabutan).
+func (uc *AuthzUseCase) lockMemberIfAny(ctx context.Context, companyID, userID string) error {
+	if err := uc.lockMember(ctx, companyID, userID); err != nil && !isDomainCode(err, constant.CodeAssignmentNotMember) {
+		return err
+	}
+	return nil
+}
+
+func toAssignmentResponse(a *entity.RoleAssignment) *dto.RoleAssignmentResponse {
+	return &dto.RoleAssignmentResponse{
+		ID: a.ID, CompanyID: a.CompanyID, UserID: a.UserID, RoleID: a.RoleID, RoleCode: a.Role.Code, SolutionID: a.Role.SolutionID,
+		ScopeValues: a.Scopes, ScopeLabels: a.Labels, CreatedAt: a.CreatedAt,
+	}
 }
 
 // roleForAssign memuat role yang boleh diberikan di company: custom role hanya di company

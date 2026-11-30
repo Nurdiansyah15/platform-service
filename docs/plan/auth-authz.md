@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, B1–B4, dan C1–C3 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, B1–B4, dan C1–C4 selesai (signing key & KMS ditunda) (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -313,16 +313,20 @@ Migrasi: `add_last_company_and_email_registrations`.
 
 ### C4 — Kelengkapan spec
 
-Endpoint dan pekerjaan spec awal yang belum ada.
+Endpoint dan pekerjaan spec awal yang belum ada. Selesai 2026-12-01 **kecuali signing key dan `KeyStore` production**, yang ditunda (keputusan 2026-12-01).
 
-- [ ] `PATCH /role-assignments/{assignmentId}`: ubah `scope_values`/`scope_labels`; izin diperiksa untuk nilai lama dan baru, event `role_assignment.deleted` + `.created`.
-- [ ] `GET /companies/{companyId}/roles/{roleId}/permissions`.
-- [ ] `GET /solutions/{solutionId}/catalog-version`: versi katalog permission dan role.
-- [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate` (platform admin); key lama `retiring` sampai token terakhirnya kedaluwarsa. Worker mengubahnya menjadi `retired`.
-- [ ] `KeyStore` production (KMS atau Vault). Menunggu pilihan penyedia.
-- [ ] Pengelolaan webhook: list/detail/ubah/hapus, rotate secret, kirim uji, riwayat dan retry delivery, `GET /event-types`. Diperlukan sebelum solution mengandalkan event B1 dan B4.
+- [x] `PATCH /role-assignments/{assignmentId}`: ubah `scope_values`/`scope_labels`; izin diperiksa untuk nilai lama dan baru, event `role_assignment.deleted` + `.created`. Assignment hasil perubahan ber-ID baru, agar dua event itu aman walau tiba tidak berurutan.
+- [x] `GET /companies/{companyId}/roles/{roleId}/permissions`.
+- [x] `GET /solutions/{solutionId}/catalog-version`: versi katalog permission dan role.
+- [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate` (platform admin); key lama `retiring` sampai token terakhirnya kedaluwarsa. Worker mengubahnya menjadi `retired`. **Ditunda.**
+- [ ] `KeyStore` production (KMS atau Vault). Menunggu pilihan penyedia. **Ditunda.**
+- [x] Pengelolaan webhook: list/detail/ubah/hapus, rotate secret, kirim uji, riwayat dan retry delivery, `GET /event-types`. Diperlukan sebelum solution mengandalkan event B1 dan B4.
+
+Migrasi: `add_webhook_management`.
 
 ### D1 — Impersonation
+
+**Ditunda** (keputusan 2026-12-01).
 
 - [ ] `POST /admin/impersonations` (platform admin; `company_id`, `user_id`, `solution`, `scope: read_only|full`, `reason` wajib), maks 30 menit, tanpa refresh token. Target tidak boleh platform admin, dan solution tujuan tidak boleh console serta harus mengaktifkan `supports_impersonation` (default mati), karena solution ikut menegakkan `act_scope`.
 - [ ] Sesi menyimpan `impersonator_user_id` dan scope; token memuat `act` dan `act_scope`. Hak mengikuti **target**. Validasi per request juga memeriksa pelaku masih platform admin aktif.

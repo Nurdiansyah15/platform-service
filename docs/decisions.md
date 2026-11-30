@@ -64,6 +64,7 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | C2 | Array Postgres dibaca lewat `to_jsonb`, bukan `pgtype.Map` bersama (2026-12-01) | `pgtype.Map` tidak aman dipakai antar goroutine |
 | C2 | Pengisian permission role diperiksa pada level company (2026-12-01) | Role dapat dipegang orang lain di cabang mana pun |
 | C2 | `allowed_scopes` tidak mengubah role yang sudah ada (2026-12-01) | Perubahan katalog tidak mencabut hak diam-diam |
+| C4 | `PATCH` assignment membuat ID baru (2026-12-01) | Event deleted dan created yang tiba terbalik tidak saling membatalkan |
 | A2 | Role sistem solution di-sync replace-all; role yang masih dipakai tidak dapat dihapus (2026-11-30) | User tidak kehilangan hak karena deploy |
 | A2 | `grant_to_company_admin` dipilih solution dan hanya di-backfill sekali (2026-11-30) | Pencabutan manual tidak dibatalkan sync berikutnya |
 | A2 | `permission-holders` memakai `Evaluate` yang sama dengan authz check (2026-11-30) | Hasil keduanya selalu sejalan |
@@ -78,5 +79,8 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 0 | Outbox menolak penulisan di luar transaksi | Event tidak mungkin terpisah dari perubahan data |
 | 2 | Private key diakses lewat port bergaya KMS | Implementasi dapat diganti tanpa mengubah usecase |
 | 16 | Aturan routing dipakai bersama fan-out dan `GET /events` | Keduanya selalu konsisten |
+| C4 | Jenis event baru dan endpoint yang diaktifkan lagi tidak menerima event lama (2026-12-01) | Penerima tidak dibanjiri; yang terlewat diambil lewat `GET /events` |
+| C4 | Secret webhook langsung berganti tanpa masa tumpang tindih (2026-12-01) | Retry otomatis menutup jeda pergantian |
+| C4 | Error pengiriman tidak memuat URL (2026-12-01) | Path dan query URL webhook sering berisi token |
 | 16 | Secret webhook dienkripsi, bukan di-hash | Diperlukan kembali untuk membuat HMAC |
 | — | Migrator internal menggantikan golang-migrate (2026-11-24) | Migrasi dari branch lain dengan timestamp lebih tua tetap dijalankan |

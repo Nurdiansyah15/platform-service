@@ -44,6 +44,10 @@ const ACTIONS: Record<string, string> = {
   'solution.created': 'Solution dibuat',
   'solution.updated': 'Solution diubah',
   'webhook_endpoint.created': 'Webhook dibuat',
+  'webhook_endpoint.updated': 'Webhook diubah',
+  'webhook_endpoint.deleted': 'Webhook dihapus',
+  'webhook_endpoint.secret_rotated': 'Secret webhook diganti',
+  'webhook_endpoint.delivery_retried': 'Pengiriman webhook diulang',
 }
 
 export function auditActionLabel(action: string): string {

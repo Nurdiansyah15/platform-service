@@ -3,12 +3,15 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"time"
 
 	domainerr "platform-service/internal/domain/errors"
 	subvo "platform-service/internal/domain/subscription/valueobject"
 	"platform-service/internal/domain/webhook/constant"
 	"platform-service/internal/domain/webhook/entity"
+	"platform-service/internal/domain/webhook/valueobject"
 )
 
 // PostgresWebhookEndpointRepository implements repository.EndpointRepository.
@@ -20,14 +23,56 @@ func NewPostgresWebhookEndpointRepository(db *sql.DB) *PostgresWebhookEndpointRe
 	return &PostgresWebhookEndpointRepository{db: db}
 }
 
+func (r *PostgresWebhookEndpointRepository) FindByID(ctx context.Context, id string) (*entity.Endpoint, error) {
+	return r.findOne(ctx, webhookEndpointSelect, id)
+}
+
+func (r *PostgresWebhookEndpointRepository) FindByIDForUpdate(ctx context.Context, id string) (*entity.Endpoint, error) {
+	return r.findOne(ctx, webhookEndpointSelect+` FOR UPDATE`, id)
+}
+
+const webhookEndpointSelect = `SELECT id, solution_id, url, secret_encrypted, to_jsonb(event_types), event_type_since, status, created_at, updated_at
+	FROM webhook_endpoints WHERE id = $1 AND deleted_at IS NULL`
+
+func (r *PostgresWebhookEndpointRepository) findOne(ctx context.Context, q, id string) (*entity.Endpoint, error) {
+	var (
+		e      entity.Endpoint
+		since  []byte
+		status string
+	)
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, id).Scan(&e.ID, &e.SolutionID, &e.URL, &e.SecretEncrypted,
+		jsonStrings{&e.EventTypes}, &since, &status, &e.CreatedAt, &e.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domainerr.New(constant.CodeWebhookNotFound)
+		}
+		return nil, domainerr.Wrap(constant.CodeWebhookQueryFailed, err)
+	}
+	if err := json.Unmarshal(since, &e.EventTypeSince); err != nil {
+		return nil, domainerr.Wrap(constant.CodeWebhookQueryFailed, err)
+	}
+	e.Status = valueobject.EndpointStatus(status)
+	return &e, nil
+}
+
 func (r *PostgresWebhookEndpointRepository) Save(ctx context.Context, e *entity.Endpoint) error {
+	since := []byte("{}")
+	if len(e.EventTypeSince) > 0 {
+		var err error
+		if since, err = json.Marshal(e.EventTypeSince); err != nil {
+			return domainerr.Wrap(constant.CodeWebhookPersistenceFailed, err)
+		}
+	}
 	_, err := execFromContext(ctx, r.db).ExecContext(ctx, `
-		INSERT INTO webhook_endpoints (id, solution_id, url, secret_encrypted, event_types, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO webhook_endpoints (id, solution_id, url, secret_encrypted, event_types, status, created_at, updated_at,
+			event_type_since, deleted_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
 		ON CONFLICT (id) DO UPDATE SET
 			url = EXCLUDED.url, secret_encrypted = EXCLUDED.secret_encrypted,
-			event_types = EXCLUDED.event_types, status = EXCLUDED.status`,
-		e.ID, e.SolutionID, e.URL, e.SecretEncrypted, e.EventTypes, string(e.Status), e.CreatedAt, e.UpdatedAt)
+			event_types = EXCLUDED.event_types, status = EXCLUDED.status,
+			event_type_since = EXCLUDED.event_type_since, deleted_at = EXCLUDED.deleted_at`,
+		e.ID, e.SolutionID, e.URL, e.SecretEncrypted, e.EventTypes, string(e.Status), e.CreatedAt, e.UpdatedAt,
+		string(since), e.DeletedAt)
 	if err != nil {
 		return domainerr.Wrap(constant.CodeWebhookPersistenceFailed, err)
 	}
@@ -69,7 +114,8 @@ func (r *PostgresWebhookDeliveryRepository) FanOut(ctx context.Context, now time
 		SELECT e.id, w.id, 'pending', $1
 		FROM webhook_endpoints w
 		JOIN events e ON e.event_type = ANY(w.event_types) AND e.occurred_at >= w.created_at
-		WHERE w.status = 'active'
+			AND e.occurred_at >= COALESCE((w.event_type_since ->> e.event_type)::timestamptz, w.created_at)
+		WHERE w.status = 'active' AND w.deleted_at IS NULL
 		  AND `+sprintf(eventRoutedToSolution, "w.solution_id", "$2")+`
 		  AND NOT EXISTS (SELECT 1 FROM webhook_deliveries d WHERE d.event_id = e.id AND d.webhook_endpoint_id = w.id)
 		ORDER BY e.occurred_at
@@ -91,7 +137,7 @@ func (r *PostgresWebhookDeliveryRepository) ClaimDue(ctx context.Context, now ti
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
 		WITH due AS (
 			SELECT d.id FROM webhook_deliveries d
-			JOIN webhook_endpoints w ON w.id = d.webhook_endpoint_id AND w.status = 'active'
+			JOIN webhook_endpoints w ON w.id = d.webhook_endpoint_id AND w.status = 'active' AND w.deleted_at IS NULL
 			WHERE d.status IN ('pending', 'failed') AND d.next_attempt_at <= $1
 			ORDER BY d.next_attempt_at
 			LIMIT $3
@@ -121,6 +167,33 @@ func (r *PostgresWebhookDeliveryRepository) ClaimDue(ctx context.Context, now ti
 		return nil, domainerr.Wrap(constant.CodeWebhookQueryFailed, err)
 	}
 	return out, nil
+}
+
+func (r *PostgresWebhookDeliveryRepository) FindForUpdate(ctx context.Context, id string) (*entity.DeliveryState, error) {
+	var (
+		d      entity.DeliveryState
+		status string
+	)
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT id, event_id, webhook_endpoint_id, status FROM webhook_deliveries WHERE id = $1 FOR UPDATE`, id).
+		Scan(&d.ID, &d.EventID, &d.EndpointID, &status)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domainerr.New(constant.CodeDeliveryNotFound)
+		}
+		return nil, domainerr.Wrap(constant.CodeWebhookQueryFailed, err)
+	}
+	d.Status = valueobject.DeliveryStatus(status)
+	return &d, nil
+}
+
+func (r *PostgresWebhookDeliveryRepository) Requeue(ctx context.Context, id string, now time.Time) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, `
+		UPDATE webhook_deliveries SET status = 'pending', attempt_count = 0, next_attempt_at = $2, delivered_at = NULL
+		WHERE id = $1`, id, now.UTC()); err != nil {
+		return domainerr.Wrap(constant.CodeWebhookPersistenceFailed, err)
+	}
+	return nil
 }
 
 func (r *PostgresWebhookDeliveryRepository) SaveOutcome(ctx context.Context, id string, o entity.Outcome) error {

@@ -52,3 +52,60 @@ type CursorMeta struct {
 	Limit      int     `json:"limit"`
 	NextCursor *string `json:"next_cursor"`
 }
+
+type WebhookIDParam struct {
+	WebhookID string `uri:"webhookId" binding:"required,uuid"`
+}
+
+type WebhookDeliveryIDParam struct {
+	DeliveryID string `uri:"deliveryId" binding:"required,uuid"`
+}
+
+type ListWebhookQuery struct {
+	Status *string `form:"status" binding:"omitempty,oneof=active disabled"`
+	PaginationParams
+}
+
+// UpdateWebhookRequest — field nil tidak diubah.
+type UpdateWebhookRequest struct {
+	URL *string `json:"url" binding:"omitempty,max=2048"`
+	// EventTypes — jenis yang baru dipilih hanya menerima event sejak perubahan ini.
+	EventTypes *[]string `json:"event_types" binding:"omitempty,min=1,max=50,dive,required,max=100"`
+	// Status — disabled menghentikan pengiriman; event selama dimatikan tidak dikirim setelah aktif lagi.
+	Status *string `json:"status" binding:"omitempty,oneof=active disabled"`
+}
+
+type WebhookTestResponse struct {
+	Success    bool    `json:"success"`
+	StatusCode *int    `json:"status_code"`
+	Error      *string `json:"error"`
+	DurationMS int64   `json:"duration_ms"`
+}
+
+type ListWebhookDeliveryQuery struct {
+	Status    *string `form:"status" binding:"omitempty,oneof=pending success failed dead"`
+	EventType *string `form:"event_type" binding:"omitempty,max=100"`
+	PaginationParams
+}
+
+type WebhookDeliveryResponse struct {
+	ID               string     `json:"id"`
+	WebhookID        string     `json:"webhook_id"`
+	EventID          string     `json:"event_id"`
+	EventType        string     `json:"event_type"`
+	CompanyID        *string    `json:"company_id"`
+	Status           string     `json:"status"`
+	AttemptCount     int        `json:"attempt_count"`
+	NextAttemptAt    *time.Time `json:"next_attempt_at"`
+	LastResponseCode *int       `json:"last_response_code"`
+	LastError        *string    `json:"last_error"`
+	DeliveredAt      *time.Time `json:"delivered_at"`
+	OccurredAt       time.Time  `json:"occurred_at"`
+	CreatedAt        time.Time  `json:"created_at"`
+}
+
+type EventTypeResponse struct {
+	Type string `json:"type"`
+	// Emitted — false bila terdaftar di katalog tetapi belum pernah ditulis platform.
+	Emitted bool `json:"emitted"`
+}

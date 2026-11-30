@@ -17,7 +17,7 @@ Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau
 | L5 — Entitlement & Usage (read) | 0 selesai, 3 belum |
 | L6 — RBAC | 13 selesai, 3 belum |
 | L7 — Service Auth & Keys | 1 selesai, 3 belum |
-| L8 — Webhooks & Events | 0 selesai, 5 belum |
+| L8 — Webhooks & Events | 4 selesai, 1 belum |
 | L9 — License | 0 selesai, 2 belum |
 | Endpoint pembantu UI console | ✅ Selesai |
 
@@ -462,10 +462,10 @@ Pola sama: usecase + handler + handler test wajib.
 - [ ] `GET /companies/{companyId}/roles/{roleId}/permissions` (sementara: `GET /roles/{roleId}/permissions`)
 - [x] `POST /solutions/{solutionId}/permissions`, `GET/PATCH /permissions/{permissionId}` (2026-11-24) — permission `manual` (platform admin), kolom `source` sync|manual; sync tidak menyentuh permission manual dan ditolak 409 bila memuat code-nya; permission sync read-only (PATCH 409); hapus = `status: deprecated`. Test: `catalog_sync_handler_test.go`, `catalog_sync_test.go`
 - [x] `PUT /solutions/{solutionId}/roles/sync` — role sistem milik solution, versi tersimpan, `grant_to_company_admin` (2026-11-30)
-- [ ] `GET /solutions/{solutionId}/catalog-version`
+- [x] `GET /solutions/{solutionId}/catalog-version`, `GET /companies/{companyId}/roles/{roleId}/permissions`
 - [x] `GET /companies/{companyId}/permission-holders`, `POST /companies/{companyId}/role-assignments/bulk`, `PUT /companies/{companyId}/users/{userId}/role-assignments` (2026-11-30, [plan A2](plan/auth-authz.md#a2--otorisasi-untuk-solution))
 - [x] `GET /companies/{companyId}/users/{userId}/role-assignments`, `DELETE /role-assignments/{assignmentId}`
-- [ ] `PATCH /role-assignments/{assignmentId}` (sementara: cabut lalu assign ulang)
+- [x] `PATCH /role-assignments/{assignmentId}`
 - [x] `GET /companies/{companyId}/users/{userId}/effective-permissions` (`solution_id` wajib untuk token user)
 - [x] Scope custom per solution & permission group (2026-11-24, direvisi): scope di `role_permissions.scope_type` (company | branch | scope type custom), nilai di `user_role_assignments.scope_values` (JSONB); permission tanpa scope; sync katalog menerima `scope_types` (parent `company`/`branch`) dan `groups`; check menerima `parent_id`
   - [x] `GET /solutions/{solutionId}/permission-groups`
@@ -482,10 +482,10 @@ Pola sama: usecase + handler + handler test wajib.
 - [ ] Key store production (KMS atau Vault)
 
 ### L8 — Webhooks & Events
-- [ ] `GET /solutions/{solutionId}/webhooks`, `GET/PATCH/DELETE /webhooks/{webhookId}`
-- [ ] `POST /webhooks/{webhookId}/rotate-secret`, `POST /webhooks/{webhookId}/test`
-- [ ] `GET /webhooks/{webhookId}/deliveries`, `POST /webhook-deliveries/{deliveryId}/retry`
-- [ ] `GET /event-types`
+- [x] `GET /solutions/{solutionId}/webhooks`, `GET/PATCH/DELETE /webhooks/{webhookId}`
+- [x] `POST /webhooks/{webhookId}/rotate-secret`, `POST /webhooks/{webhookId}/test`
+- [x] `GET /webhooks/{webhookId}/deliveries`, `POST /webhook-deliveries/{deliveryId}/retry`
+- [x] `GET /event-types` (2026-12-01, [plan C4](plan/auth-authz.md#c4--kelengkapan-spec))
 - [ ] Pembersihan event dan delivery lama
 
 ### L9 — License

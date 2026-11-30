@@ -271,6 +271,21 @@ func (uc *PermissionUseCase) ListScopeTypes(ctx context.Context, actor *principa
 	return out, nil
 }
 
+// CatalogVersion menampilkan versi katalog permission & role sistem solution. Solution inactive
+// disembunyikan dari non-admin.
+//
+// Required — auth: user / service (token valid apa pun) | scope: -
+func (uc *PermissionUseCase) CatalogVersion(ctx context.Context, actor *principal.Principal, solutionID string) (*dto.CatalogVersionResponse, error) {
+	sol, err := uc.deps.Solutions.FindByID(ctx, solutionID)
+	if err != nil {
+		return nil, mapPermissionDomainError(err)
+	}
+	if !sol.IsActive() && !isPlatformAdmin(actor) {
+		return nil, mapPermissionDomainError(domainerr.New(solutionconstant.CodeSolutionNotFound))
+	}
+	return &dto.CatalogVersionResponse{PermissionCatalogVersion: sol.PermissionCatalogVersion, RoleCatalogVersion: sol.RoleCatalogVersion}, nil
+}
+
 // ensureSolutionVisible — solution harus ada; solution inactive disembunyikan dari non-admin.
 func (uc *PermissionUseCase) ensureSolutionVisible(ctx context.Context, actor *principal.Principal, solutionID string) error {
 	sol, err := uc.deps.Solutions.FindByID(ctx, solutionID)

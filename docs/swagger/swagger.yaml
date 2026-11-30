@@ -465,6 +465,13 @@ definitions:
       user_id:
         type: string
     type: object
+  dto.CatalogVersionResponse:
+    properties:
+      permission_catalog_version:
+        type: string
+      role_catalog_version:
+        type: string
+    type: object
   dto.ChangePlanRequest:
     properties:
       plan_id:
@@ -1086,6 +1093,15 @@ definitions:
         type: string
       solution_id:
         type: string
+      type:
+        type: string
+    type: object
+  dto.EventTypeResponse:
+    properties:
+      emitted:
+        description: Emitted — false bila terdaftar di katalog tetapi belum pernah
+          ditulis platform.
+        type: boolean
       type:
         type: string
     type: object
@@ -2351,6 +2367,17 @@ definitions:
     required:
     - allowed_scopes
     type: object
+  dto.UpdateRoleAssignmentRequest:
+    properties:
+      scope_labels:
+        additionalProperties:
+          type: string
+        type: object
+      scope_values:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
   dto.UpdateRoleRequest:
     properties:
       description:
@@ -2456,6 +2483,29 @@ definitions:
         type: string
     required:
     - status
+    type: object
+  dto.UpdateWebhookRequest:
+    properties:
+      event_types:
+        description: EventTypes — jenis yang baru dipilih hanya menerima event sejak
+          perubahan ini.
+        items:
+          type: string
+        maxItems: 50
+        minItems: 1
+        type: array
+      status:
+        description: Status — disabled menghentikan pengiriman; event selama dimatikan
+          tidak dikirim setelah aktif lagi.
+        enum:
+        - active
+        - disabled
+        type: string
+      url:
+        maxLength: 2048
+        type: string
+    required:
+    - event_types
     type: object
   dto.UsageReportResponse:
     properties:
@@ -2565,6 +2615,65 @@ definitions:
         type: string
     required:
     - token
+    type: object
+  dto.WebhookDeliveryResponse:
+    properties:
+      attempt_count:
+        type: integer
+      company_id:
+        type: string
+      created_at:
+        type: string
+      delivered_at:
+        type: string
+      event_id:
+        type: string
+      event_type:
+        type: string
+      id:
+        type: string
+      last_error:
+        type: string
+      last_response_code:
+        type: integer
+      next_attempt_at:
+        type: string
+      occurred_at:
+        type: string
+      status:
+        type: string
+      webhook_id:
+        type: string
+    type: object
+  dto.WebhookResponse:
+    properties:
+      created_at:
+        type: string
+      event_types:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      solution_id:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+    type: object
+  dto.WebhookTestResponse:
+    properties:
+      duration_ms:
+        type: integer
+      error:
+        type: string
+      status_code:
+        type: integer
+      success:
+        type: boolean
     type: object
   dto.WebhookWithSecretResponse:
     properties:
@@ -4971,6 +5080,55 @@ paths:
       tags:
       - Roles
   /api/v1/companies/{companyId}/roles/{roleId}/permissions:
+    get:
+      description: Permission role global atau custom milik company, dilihat dari
+        company.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Role ID
+        in: path
+        name: roleId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.RolePermissionResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List role permissions in company
+      tags:
+      - Roles
     put:
       consumes:
       - application/json
@@ -5962,6 +6120,32 @@ paths:
       summary: Replace role assignments of a company member
       tags:
       - Authorization
+  /api/v1/event-types:
+    get:
+      description: Katalog event yang dapat dilanggan webhook.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.EventTypeResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List event types
+      tags:
+      - Events
   /api/v1/events:
     get:
       description: Event yang relevan untuk solution pemanggil, urut occurred_at naik.
@@ -6420,6 +6604,61 @@ paths:
       security:
       - BearerAuth: []
       summary: Revoke role assignment
+      tags:
+      - Authorization
+    patch:
+      consumes:
+      - application/json
+      description: 'Mengganti scope_values / scope_labels. Perubahan menghasilkan
+        assignment baru: data.id berbeda dari assignmentId, dengan event role_assignment.deleted
+        + created. Hak pelaku diperiksa untuk nilai lama dan baru.'
+      parameters:
+      - description: Role assignment ID
+        in: path
+        name: assignmentId
+        required: true
+        type: string
+      - description: Scope
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateRoleAssignmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.RoleAssignmentResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Change the scope of a role assignment
       tags:
       - Authorization
   /api/v1/roles/{roleId}:
@@ -7363,6 +7602,45 @@ paths:
       summary: Create benefit
       tags:
       - Benefits
+  /api/v1/solutions/{solutionId}/catalog-version:
+    get:
+      description: Versi katalog permission dan role sistem yang terakhir di-sync
+        (null = belum pernah).
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.CatalogVersionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get catalog versions
+      tags:
+      - Permissions
   /api/v1/solutions/{solutionId}/clients:
     get:
       parameters:
@@ -8140,6 +8418,54 @@ paths:
       tags:
       - Permissions
   /api/v1/solutions/{solutionId}/webhooks:
+    get:
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: active | disabled
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.WebhookResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List webhook endpoints
+      tags:
+      - Webhooks
     post:
       consumes:
       - application/json
@@ -8749,6 +9075,298 @@ paths:
       summary: Send email verification
       tags:
       - Users
+  /api/v1/webhook-deliveries/{deliveryId}/retry:
+    post:
+      description: Dijadwalkan sekarang dengan jatah percobaan baru. 409 bila masih
+        antre atau endpoint dimatikan.
+      parameters:
+      - description: Delivery ID
+        in: path
+        name: deliveryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.WebhookDeliveryResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Retry a webhook delivery
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{webhookId}:
+    delete:
+      description: Pengiriman yang tersisa tidak dikirim lagi.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Delete webhook endpoint
+      tags:
+      - Webhooks
+    get:
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.WebhookResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get webhook endpoint
+      tags:
+      - Webhooks
+    patch:
+      consumes:
+      - application/json
+      description: Jenis event baru, dan endpoint yang diaktifkan kembali, hanya menerima
+        event sejak perubahan.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateWebhookRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.WebhookResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update webhook endpoint
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{webhookId}/deliveries:
+    get:
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      - description: pending | success | failed | dead
+        in: query
+        name: status
+        type: string
+      - description: Jenis event
+        in: query
+        name: event_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.WebhookDeliveryResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List webhook deliveries
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{webhookId}/rotate-secret:
+    post:
+      description: Secret baru hanya tampil sekali; yang lama langsung tidak dipakai.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.WebhookWithSecretResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Rotate webhook secret
+      tags:
+      - Webhooks
+  /api/v1/webhooks/{webhookId}/test:
+    post:
+      description: Mengirim event webhook.test bertanda tangan sekarang juga dan melaporkan
+        hasilnya. 200 walau penerima gagal; lihat data.success.
+      parameters:
+      - description: Webhook ID
+        in: path
+        name: webhookId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.WebhookTestResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Send a test event
+      tags:
+      - Webhooks
   /healthz:
     get:
       produces:

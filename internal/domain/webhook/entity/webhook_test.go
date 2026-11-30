@@ -68,3 +68,24 @@ func TestNewEndpointURLAndEventTypes(t *testing.T) {
 	_, err = valueobject.NewEventTypes(nil)
 	assert.Error(t, err)
 }
+
+func TestEndpoint_Update_EventTypeSince(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 12, 1, h, 0, 0, 0, time.UTC) }
+	active, disabled := valueobject.EndpointActive, valueobject.EndpointDisabled
+	e := entity.NewEndpoint("s", "https://x.test", "enc", []string{"a"}, at(0))
+
+	assert.False(t, e.Update(nil, []string{"a"}, &active, at(1)), "tanpa perubahan")
+	assert.Equal(t, at(0), e.UpdatedAt)
+
+	assert.True(t, e.Update(nil, []string{"a", "b"}, nil, at(2)))
+	assert.Equal(t, map[string]time.Time{"b": at(2)}, e.EventTypeSince)
+	assert.True(t, e.Update(nil, []string{"a", "b", "c"}, nil, at(3)))
+	assert.Equal(t, map[string]time.Time{"b": at(2), "c": at(3)}, e.EventTypeSince, "waktu mulai lama dipertahankan")
+	assert.True(t, e.Update(nil, []string{"a", "c"}, nil, at(4)))
+	assert.Equal(t, map[string]time.Time{"c": at(3)}, e.EventTypeSince)
+
+	assert.True(t, e.Update(nil, nil, &disabled, at(5)))
+	assert.Equal(t, map[string]time.Time{"c": at(3)}, e.EventTypeSince)
+	assert.True(t, e.Update(nil, nil, &active, at(6)))
+	assert.Equal(t, map[string]time.Time{"a": at(6), "c": at(6)}, e.EventTypeSince)
+}

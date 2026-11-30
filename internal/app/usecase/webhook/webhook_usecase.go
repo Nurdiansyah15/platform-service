@@ -2,7 +2,6 @@ package webhook
 
 import (
 	"context"
-	"net/url"
 	"time"
 
 	"platform-service/internal/app/dto"
@@ -26,6 +25,10 @@ type WebhookDeps struct {
 	AllowInsecureURL bool
 	Tx               port.Transactor
 	Audit            port.AuditLog
+	Deliveries       webhookrepo.DeliveryRepository
+	Query            port.WebhookQueryReadModel
+	// Sender dipakai kirim uji.
+	Sender port.WebhookSender
 }
 
 type WebhookUseCase struct {
@@ -67,16 +70,7 @@ func (uc *WebhookUseCase) Create(ctx context.Context, solutionID string, req dto
 		if err := uc.deps.Endpoints.Save(ctx, e); err != nil {
 			return err
 		}
-		// Hanya host: path / query URL webhook sering memuat token.
-		host := ""
-		if parsed, err := url.Parse(e.URL); err == nil {
-			host = parsed.Host
-		}
-		return uc.deps.Audit.Record(ctx, port.AuditEntry{
-			Action: auditconstant.ActionWebhookEndpointCreated, SolutionID: &solutionID,
-			TargetType: auditconstant.TargetWebhookEndpoint, TargetID: e.ID,
-			Metadata: map[string]any{"host": host, "event_types": e.EventTypes},
-		})
+		return uc.deps.Audit.Record(ctx, endpointEntry(auditconstant.ActionWebhookEndpointCreated, e))
 	})
 	if err != nil {
 		return nil, mapWebhookDomainError(err)

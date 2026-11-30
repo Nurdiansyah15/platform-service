@@ -208,6 +208,18 @@ func (uc *RoleUseCase) ListHolders(ctx context.Context, actor *principal.Princip
 	return items, nil
 }
 
+// ListPermissionsForCompany menampilkan permission role (global atau custom milik company) dalam
+// konteks company. Role milik company / solution lain → 404.
+//
+// Required — auth: user (platform admin / member dengan cid) atau service milik solution | scope: roles:write
+func (uc *RoleUseCase) ListPermissionsForCompany(ctx context.Context, actor *principal.Principal, companyID, roleID string) ([]dto.RolePermissionResponse, error) {
+	r, err := uc.companyVisibleRole(ctx, actor, companyID, roleID)
+	if err != nil {
+		return nil, err
+	}
+	return uc.permissions(ctx, r.ID)
+}
+
 // UpdateForCompany mengubah nama / deskripsi custom role milik company.
 //
 // Required — auth: user (platform admin / member dengan permission role.manage) atau service milik solution | scope: roles:write

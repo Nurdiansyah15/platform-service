@@ -4,9 +4,11 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"platform-service/internal/app/port"
@@ -35,6 +37,11 @@ func (s *HTTPSender) Send(ctx context.Context, req port.WebhookRequest) (int, er
 	}
 	resp, err := s.client.Do(httpReq)
 	if err != nil {
+		// url.Error memuat URL lengkap; path / query-nya sering berisi token dan error ini di-log.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return 0, fmt.Errorf("webhook: kirim: %w", err)
 	}
 	defer resp.Body.Close()

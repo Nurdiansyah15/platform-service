@@ -15,9 +15,12 @@ type Endpoint struct {
 	URL             string
 	SecretEncrypted string
 	EventTypes      []string
-	Status          valueobject.EndpointStatus
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// EventTypeSince — jenis event → waktu mulai menerima; tanpa entri = CreatedAt.
+	EventTypeSince map[string]time.Time
+	DeletedAt      *time.Time
+	Status         valueobject.EndpointStatus
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func NewEndpoint(solutionID, url, secretEncrypted string, eventTypes []string, now time.Time) *Endpoint {
@@ -41,6 +44,12 @@ type Delivery struct {
 	OccurredAt      time.Time
 	URL             string
 	SecretEncrypted string
+}
+
+// DeliveryState — status satu delivery (untuk retry manual).
+type DeliveryState struct {
+	ID, EventID, EndpointID string
+	Status                  valueobject.DeliveryStatus
 }
 
 // Outcome adalah hasil satu percobaan pengiriman.

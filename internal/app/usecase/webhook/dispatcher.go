@@ -2,16 +2,13 @@ package webhook
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"platform-service/internal/app/port"
 	"platform-service/internal/domain/webhook/entity"
 	webhookrepo "platform-service/internal/domain/webhook/repository"
-	"platform-service/internal/domain/webhook/service"
 )
 
 // Header pengiriman webhook (spec §2.9).
@@ -88,21 +85,9 @@ func (d *Dispatcher) send(ctx context.Context, dl *entity.Delivery) (int, error)
 	if err != nil {
 		return 0, fmt.Errorf("webhook: dekripsi secret: %w", err)
 	}
-	body, err := json.Marshal(toEventItem(dl.EventID, dl.EventType, dl.CompanyID, dl.SolutionID, dl.OccurredAt, dl.Payload))
+	req, err := signedRequest(dl.URL, secret, toEventItem(dl.EventID, dl.EventType, dl.CompanyID, dl.SolutionID, dl.OccurredAt, dl.Payload), d.now())
 	if err != nil {
 		return 0, fmt.Errorf("webhook: marshal body: %w", err)
 	}
-	ts := d.now().Unix()
-	return d.deps.Sender.Send(ctx, port.WebhookRequest{
-		URL: dl.URL,
-		Headers: map[string]string{
-			"Content-Type":  "application/json",
-			"User-Agent":    "platform-webhooks/1",
-			HeaderEventID:   dl.EventID,
-			HeaderEventType: dl.EventType,
-			HeaderTimestamp: strconv.FormatInt(ts, 10),
-			HeaderSignature: service.Sign(secret, ts, body),
-		},
-		Body: body,
-	})
+	return d.deps.Sender.Send(ctx, req)
 }

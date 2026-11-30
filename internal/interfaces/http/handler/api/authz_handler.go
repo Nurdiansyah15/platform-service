@@ -307,3 +307,36 @@ func (h *AuthzHandler) ReplaceAssignments(c *gin.Context) {
 	}
 	respond.OK(c, "role assignments replaced", resp)
 }
+
+// UpdateAssignment godoc
+//
+//	@Summary	Change the scope of a role assignment
+//	@Description	Mengganti scope_values / scope_labels. Perubahan menghasilkan assignment baru: data.id berbeda dari assignmentId, dengan event role_assignment.deleted + created. Hak pelaku diperiksa untuk nilai lama dan baru.
+//	@Tags	Authorization
+//	@Security	BearerAuth
+//	@Accept	json
+//	@Produce	json
+//	@Param	assignmentId	path	string	true	"Role assignment ID"
+//	@Param	body	body	dto.UpdateRoleAssignmentRequest	true	"Scope"
+//	@Success	200	{object}	respond.SuccessBody{data=dto.RoleAssignmentResponse}
+//	@Failure	401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router	/api/v1/role-assignments/{assignmentId} [patch]
+func (h *AuthzHandler) UpdateAssignment(c *gin.Context) {
+	var param dto.RoleAssignmentIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.UpdateRoleAssignmentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.UpdateAssignment(c.Request.Context(), actor, param.AssignmentID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "role assignment updated", resp)
+}
