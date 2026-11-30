@@ -5,9 +5,11 @@ import (
 
 	"platform-service/internal/app/apperror"
 	"platform-service/internal/app/dto"
+	"platform-service/internal/app/port"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
 	"platform-service/internal/domain/user/entity"
+	"platform-service/internal/domain/user/event"
 )
 
 func mapUserDomainError(err error) error {
@@ -23,7 +25,7 @@ func mapUserDomainError(err error) error {
 	case constant.CodeUserEmailDuplicate:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeUserEmailInvalid, constant.CodeUserNameInvalid,
-		constant.CodeUserPasswordInvalid, constant.CodeUserStatusInvalid, constant.CodeUserCurrentPasswordInvalid:
+		constant.CodeUserPasswordInvalid, constant.CodeUserPasswordReused, constant.CodeUserStatusInvalid, constant.CodeUserCurrentPasswordInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)
@@ -46,5 +48,18 @@ func ToUserResponse(u *entity.User) dto.UserResponse {
 		HasPassword:     u.HasPassword(),
 		CreatedAt:       u.CreatedAt,
 		UpdatedAt:       u.UpdatedAt,
+		EmailVerifiedAt: u.EmailVerifiedAt,
+	}
+}
+
+// Event menyusun event user.* (dipakai juga usecase recovery).
+func Event(eventType string, u *entity.User) port.OutboxEvent {
+	return port.OutboxEvent{
+		EventType: eventType,
+		Payload: event.UserPayload{
+			UserID: u.ID, Email: u.Email.Value(), Name: u.Name, Status: u.Status.String(),
+			IsPlatformAdmin: u.IsPlatformAdmin, UpdatedAt: u.UpdatedAt,
+		},
+		OccurredAt: u.UpdatedAt,
 	}
 }

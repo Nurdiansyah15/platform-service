@@ -8,6 +8,7 @@ import (
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/authz"
+	"platform-service/internal/app/usecase/password"
 	sessionrepo "platform-service/internal/domain/authsession/repository"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzrepo "platform-service/internal/domain/authz/repository"
@@ -42,8 +43,8 @@ type OrganizationDeps struct {
 	Admin *authzservice.CompanyAdminPolicy
 	// CompanyAdmin memberi company_admin (dan role turunannya) ke pembuat company.
 	CompanyAdmin *authz.CompanyAdminGranter
-	// Hasher dipakai saat membuat akun user dari company (CreateUser).
-	Hasher port.PasswordHasher
+	// Passwords dipakai saat membuat akun user dari company (CreateUser).
+	Passwords *password.Manager
 }
 
 type CompanyUseCase struct {

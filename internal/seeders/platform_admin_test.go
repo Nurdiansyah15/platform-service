@@ -26,7 +26,7 @@ func TestMain(m *testing.M) {
 func TestPlatformAdminSeeder_Idempotent(t *testing.T) {
 	ctx := context.Background()
 	email := testhelper.UniqueEmail("seed-admin")
-	s := seeders.PlatformAdminSeeder{Email: email, Password: "Secret123!", Hasher: testhelper.TestPasswordHasher()}
+	s := seeders.PlatformAdminSeeder{Email: email, Password: "Secret123!abc", Hasher: testhelper.TestPasswordHasher()}
 
 	require.NoError(t, s.Run(ctx, testDB))
 	var firstHash string
@@ -57,7 +57,7 @@ func TestPlatformAdminSeeder_PromotesExistingUser(t *testing.T) {
 	_, err := testDB.ExecContext(ctx, `INSERT INTO users (email, name) VALUES ($1, 'Lama')`, email)
 	require.NoError(t, err)
 
-	require.NoError(t, seeders.PlatformAdminSeeder{Email: email, Password: "Secret123!", Hasher: testhelper.TestPasswordHasher()}.Run(ctx, testDB))
+	require.NoError(t, seeders.PlatformAdminSeeder{Email: email, Password: "Secret123!abc", Hasher: testhelper.TestPasswordHasher()}.Run(ctx, testDB))
 
 	var isAdmin bool
 	require.NoError(t, testDB.QueryRowContext(ctx, `SELECT is_platform_admin FROM users WHERE email = $1`, email).Scan(&isAdmin))

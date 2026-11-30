@@ -19,6 +19,8 @@ type User struct {
 	PasswordHash    *string // nil = user belum punya password (mis. diundang)
 	Status          valueobject.UserStatus
 	IsPlatformAdmin bool
+	// EmailVerifiedAt — nil = email belum terbukti milik user.
+	EmailVerifiedAt *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
@@ -26,7 +28,7 @@ type User struct {
 type NewUserParams struct {
 	Email           string
 	Name            string
-	PasswordHash    *string // sudah di-hash oleh usecase; validasi panjang via ValidatePassword
+	PasswordHash    *string // sudah di-hash oleh usecase; divalidasi PasswordPolicy
 	Status          string  // kosong → active
 	IsPlatformAdmin bool
 }
@@ -59,14 +61,6 @@ func NewUser(p NewUserParams, now time.Time) (*User, error) {
 	}, nil
 }
 
-// ValidatePassword memeriksa aturan password mentah sebelum di-hash.
-func ValidatePassword(raw string) error {
-	if utf8.RuneCountInString(raw) < constant.PasswordMinLength || len(raw) > constant.PasswordMaxLength {
-		return domainerr.New(constant.CodeUserPasswordInvalid)
-	}
-	return nil
-}
-
 func (u *User) IsActive() bool {
 	return u.Status == valueobject.UserStatusActive
 }
@@ -89,10 +83,23 @@ func (u *User) Update(name, email *string, now time.Time) error {
 		if err != nil {
 			return err
 		}
+		if e != u.Email {
+			u.EmailVerifiedAt = nil
+		}
 		u.Email = e
 	}
 	u.UpdatedAt = now.UTC()
 	return nil
+}
+
+// MarkEmailVerified menandai email terbukti milik user.
+func (u *User) MarkEmailVerified(now time.Time) {
+	if u.EmailVerifiedAt != nil {
+		return
+	}
+	t := now.UTC()
+	u.EmailVerifiedAt = &t
+	u.UpdatedAt = t
 }
 
 // SetPassword mengganti hash password (sudah divalidasi & di-hash oleh usecase).

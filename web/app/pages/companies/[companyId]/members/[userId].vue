@@ -102,6 +102,32 @@ async function setStatus(next: MemberStatus) {
   }
 }
 
+// ── Reset password ──
+const showReset = ref(false)
+const resetting = ref(false)
+const resetError = ref('')
+const resetResult = ref<{ delivery: string; link: string | null; expires_at: string } | null>(null)
+
+function openReset() {
+  resetResult.value = null
+  resetError.value = ''
+  showReset.value = true
+}
+
+async function issueReset(delivery: 'link' | 'email') {
+  resetting.value = true
+  resetError.value = ''
+  try {
+    resetResult.value = (await api.post<NonNullable<typeof resetResult.value>>(
+      `/api/v1/companies/${ctx.companyId.value}/users/${userId.value}/password-reset`, { delivery },
+    )).data
+  } catch (err) {
+    resetError.value = (err as { message?: string }).message || 'Gagal membuat tautan'
+  } finally {
+    resetting.value = false
+  }
+}
+
 // ── Assign role ──
 // Scope ditentukan role (scope_type tiap permission); saat memberi role, isi nilai untuk setiap
 // scope_type non-company yang dipakai role (cabang mana, departemen mana, ...).
@@ -245,7 +271,35 @@ function scopeLabel(type: string, id: string) {
   >
     <UAlert v-if="memberError" color="error" variant="subtle" :title="memberError" />
 
-    <template v-else>
+    <UModal v-model:open="showReset" title="Reset password" :description="member?.name" @after:leave="resetResult = null">
+      <template #body>
+        <div class="space-y-4">
+          <UAlert v-if="resetError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="resetError" />
+          <template v-if="resetResult?.link">
+            <UAlert
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-key-round"
+              title="Serahkan tautan ini langsung ke pemilik akun"
+              :description="`Siapa pun yang memegangnya dapat mengganti password. Hanya tampil sekali, berlaku sampai ${formatDate(resetResult.expires_at)}.`"
+            />
+            <div class="flex items-center rounded-md border border-default px-3 py-2">
+              <CopyText :value="resetResult.link" mono />
+            </div>
+          </template>
+          <UAlert v-else-if="resetResult" color="success" variant="subtle" icon="i-lucide-mail-check" title="Tautan reset dikirim ke email anggota" />
+          <template v-else>
+            <p class="text-sm text-muted">Anggota membuat password barunya sendiri lewat tautan sekali pakai. Setelah itu semua perangkatnya keluar.</p>
+            <div class="flex flex-wrap justify-end gap-2">
+              <UButton color="neutral" variant="outline" icon="i-lucide-mail" :loading="resetting" @click="issueReset('email')">Kirim ke email</UButton>
+              <UButton icon="i-lucide-link" :loading="resetting" @click="issueReset('link')">Buat tautan</UButton>
+            </div>
+          </template>
+        </div>
+      </template>
+    </UModal>
+
+    <template v-if="!memberError">
       <!-- Header anggota -->
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex min-w-0 items-center gap-3">
@@ -264,6 +318,15 @@ function scopeLabel(type: string, id: string) {
         </div>
         <div v-if="member && perms.can('member.manage')" class="flex gap-2">
           <UButton v-if="member.status !== 'active'" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
+          <UButton
+            v-if="member.status !== 'inactive' && member.user_id !== auth.user?.id"
+            icon="i-lucide-key-round"
+            color="neutral"
+            variant="soft"
+            @click="openReset"
+          >
+            Reset password
+          </UButton>
           <UButton v-if="member.status !== 'inactive'" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
             Keluarkan
           </UButton>

@@ -48,6 +48,11 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/auth/logout-all` |  | User | Mencabut semua sesi, termasuk sesi ini |
 | GET | `/auth/sessions` |  | User | Sesi aktif milik sendiri |
 | DELETE | `/auth/sessions/{sessionId}` |  | User | Milik sendiri; ikut mencabut turunan SSO |
+| GET | `/auth/password/policy` |  | Publik | Aturan password |
+| POST | `/auth/password/forgot` |  | Publik | Selalu 202 |
+| POST | `/auth/password/reset` |  | Publik (token) | Mencabut semua sesi |
+| POST | `/auth/email/verify` |  | Publik (token) |  |
+| POST | `/users/me/email/verification` |  | User | Kirim tautan verifikasi |
 | GET | `/auth/me` | ✓ | User | User dan sesi |
 | GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih |
 | POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru |
@@ -76,6 +81,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | PATCH | `/companies/{companyId}` |  | Member dengan `company.manage`, atau service `org:write` | `status` hanya platform admin |
 | GET | `/companies/{companyId}/summary` |  | Member, atau service `users:read` | Ringkasan jumlah |
 | GET | `/companies/{companyId}/members` | ✓ | Member, atau service `users:read` | Filter `user_ids` (maks 100) |
+| POST | `/companies/{companyId}/users/{userId}/password-reset` |  | Member dengan `member.manage`, atau service `users:write` | Link sekali pakai atau email |
 | POST | `/companies/{companyId}/members` | ✓ | Member dengan `member.manage`, atau service `users:write` | User yang sudah ada |
 | POST | `/companies/{companyId}/users` |  | Member dengan `member.manage`, atau service `users:write` | Buat user sekaligus member |
 | GET | `/companies/{companyId}/members/{userId}` |  | Member, atau service `users:read` |  |

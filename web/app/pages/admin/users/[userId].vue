@@ -89,7 +89,7 @@ function generate() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
   const buf = new Uint32Array(14)
   crypto.getRandomValues(buf)
-  newPassword.value = Array.from(buf, n => chars[n % chars.length]).join('')
+  newPassword.value = Array.from(buf, n => chars[n % chars.length]).join('') + '-a' + (buf[0]! % 8 + 2)
   showPassword.value = true
 }
 
@@ -169,6 +169,8 @@ async function addToCompany() {
     addingCompany.value = false
   }
 }
+
+const policy = usePasswordPolicy()
 </script>
 
 <template>
@@ -216,12 +218,12 @@ async function addToCompany() {
           <SectionCard title="Password" :description="user.has_password ? 'Set password baru untuk user ini.' : 'User belum punya password dan belum bisa login.'">
             <form class="space-y-3" @submit.prevent="resetPassword">
               <UFieldGroup class="w-full">
-                <UInput v-model="newPassword" :type="showPassword ? 'text' : 'password'" placeholder="Min. 8 karakter" class="flex-1" autocomplete="new-password" />
+                <UInput v-model="newPassword" :type="showPassword ? 'text' : 'password'" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" class="flex-1" autocomplete="new-password" />
                 <UButton color="neutral" variant="outline" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" aria-label="Tampilkan password" @click="showPassword = !showPassword" />
                 <UButton color="neutral" variant="outline" icon="i-lucide-wand-sparkles" @click="generate">Buat</UButton>
               </UFieldGroup>
               <div class="flex items-center gap-2">
-                <UButton type="submit" :loading="resetting" :disabled="newPassword.length < 8">Set password</UButton>
+                <UButton type="submit" :loading="resetting" :disabled="!!policy.check(newPassword)">Set password</UButton>
                 <CopyText v-if="newPassword && showPassword" :value="newPassword" label="Salin" />
               </div>
             </form>

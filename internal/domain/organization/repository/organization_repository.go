@@ -18,6 +18,8 @@ type CompanyMemberRepository interface {
 	Find(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error)
 	// FindForUpdate seperti Find, tetapi mengunci baris sampai transaksi selesai.
 	FindForUpdate(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error)
+	// HasOtherMembership — user member (aktif maupun diundang) di company lain.
+	HasOtherMembership(ctx context.Context, userID, companyID string) (bool, error)
 	// HasActiveAccess — user member active dari company yang active.
 	HasActiveAccess(ctx context.Context, companyID, userID string) (bool, error)
 }

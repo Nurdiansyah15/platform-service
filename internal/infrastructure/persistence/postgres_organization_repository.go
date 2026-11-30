@@ -188,3 +188,14 @@ func (r *PostgresCompanyMemberRepository) HasActiveAccess(ctx context.Context, c
 	}
 	return ok, nil
 }
+
+func (r *PostgresCompanyMemberRepository) HasOtherMembership(ctx context.Context, userID, companyID string) (bool, error) {
+	var ok bool
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM company_members WHERE user_id = $1 AND company_id <> $2 AND status <> 'inactive')`,
+		userID, companyID).Scan(&ok)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+	}
+	return ok, nil
+}

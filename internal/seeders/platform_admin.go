@@ -6,7 +6,9 @@ import (
 	"errors"
 
 	"platform-service/internal/app/port"
+	"platform-service/internal/app/usecase/password"
 	"platform-service/internal/app/usecase/user"
+	userservice "platform-service/internal/domain/user/service"
 	"platform-service/internal/infrastructure/crypto"
 	"platform-service/internal/infrastructure/persistence"
 )
@@ -36,7 +38,10 @@ func (s PlatformAdminSeeder) Run(ctx context.Context, db *sql.DB) error {
 		hasher = crypto.NewBcryptHasher(0)
 	}
 
-	uc := user.NewUserUseCase(user.UserDeps{Repo: persistence.NewPostgresUserRepository(db), Hasher: hasher})
+	uc := user.NewUserUseCase(user.UserDeps{
+		Repo: persistence.NewPostgresUserRepository(db), Tx: persistence.NewPostgresTransactor(db), Hasher: hasher,
+		Passwords: password.NewManager(userservice.DefaultPasswordPolicy, hasher, persistence.NewPostgresPasswordHistoryRepository(db)),
+	})
 	_, err := uc.EnsurePlatformAdmin(ctx, s.Email, name, s.Password)
 	return err
 }

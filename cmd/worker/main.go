@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"platform-service/internal/app/port"
+	"platform-service/internal/app/usecase/mail"
 	"platform-service/internal/bootstrap"
 	"platform-service/internal/config"
 	"platform-service/internal/infrastructure/database"
@@ -46,6 +47,15 @@ func main() {
 
 	// Terpisah dari siklus webhook agar keduanya tidak saling menahan.
 	go runCleaner(ctx, bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
+
+	if cfg.Mail.Enabled {
+		mailer, err := bootstrap.NewMailDispatcher(cfg, db, appLogger, nil)
+		if err != nil {
+			appLogger.Error("gagal bootstrap pengirim email", slog.Any("error", err))
+			os.Exit(1)
+		}
+		go runMailer(ctx, mailer, cfg.Webhook.PollInterval, appLogger)
+	}
 
 	appLogger.Info("webhook worker berjalan",
 		slog.Duration("poll_interval", cfg.Webhook.PollInterval),
@@ -86,6 +96,23 @@ func runCleaner(ctx context.Context, cleaner port.AuthDataCleaner, log *slog.Log
 			log.Error("pembersihan data auth gagal", slog.Any("error", err))
 		} else if n > 0 {
 			log.Info("pembersihan data auth", slog.Int64("rows", n))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func runMailer(ctx context.Context, d *mail.Dispatcher, interval time.Duration, log *slog.Logger) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		if n, err := d.RunOnce(ctx); err != nil && ctx.Err() == nil {
+			log.Error("siklus email gagal", slog.Any("error", err))
+		} else if n > 0 {
+			log.Info("siklus email", slog.Int("processed", n))
 		}
 		select {
 		case <-ctx.Done():

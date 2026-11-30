@@ -21,9 +21,12 @@ import (
 	"platform-service/internal/app/usecase/benefit"
 	"platform-service/internal/app/usecase/dashboard"
 	"platform-service/internal/app/usecase/entitlement"
+	"platform-service/internal/app/usecase/mail"
 	"platform-service/internal/app/usecase/organization"
+	"platform-service/internal/app/usecase/password"
 	"platform-service/internal/app/usecase/permission"
 	"platform-service/internal/app/usecase/plan"
+	"platform-service/internal/app/usecase/recovery"
 	"platform-service/internal/app/usecase/role"
 	"platform-service/internal/app/usecase/session"
 	"platform-service/internal/app/usecase/signingkey"
@@ -37,11 +40,14 @@ import (
 	"platform-service/internal/config"
 	authzservice "platform-service/internal/domain/authz/service"
 	entservice "platform-service/internal/domain/entitlement/service"
+	orgservice "platform-service/internal/domain/organization/service"
 	solutionservice "platform-service/internal/domain/solution/service"
+	userservice "platform-service/internal/domain/user/service"
 	"platform-service/internal/infrastructure/crypto"
 	i18n "platform-service/internal/infrastructure/i18n"
 	"platform-service/internal/infrastructure/jwttoken"
 	"platform-service/internal/infrastructure/keystore"
+	mailinfra "platform-service/internal/infrastructure/mail"
 	"platform-service/internal/infrastructure/persistence"
 	webhookinfra "platform-service/internal/infrastructure/webhook"
 	"platform-service/internal/interfaces/http/handler/api"
@@ -147,6 +153,12 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	consoleLocator := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	adminPolicy := authzservice.NewCompanyAdminPolicy(grantReader, consoleLocator)
 	outbox := persistence.NewPostgresEventOutbox()
+	mailQueue, err := newMailOutbox(cfg, opts.DB)
+	if err != nil {
+		return nil, err
+	}
+	tokenRepo := persistence.NewPostgresUserTokenRepository(opts.DB)
+	passwords := newPasswordManager(cfg, opts.DB, hasher)
 	revoker := session.NewRevoker(sessionRepo, outbox)
 	rateLimiter := persistence.NewPostgresRateLimiter(opts.DB)
 	loginGuard := persistence.NewPostgresLoginGuard(opts.DB, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration)
@@ -179,7 +191,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 	userUC := user.NewUserUseCase(user.UserDeps{
 		Repo: userRepo, Hasher: hasher, Tx: transactor, Outbox: outbox, Query: persistence.NewPostgresUserQuery(opts.DB),
-		Revoker: revoker, Guard: loginGuard,
+		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo,
 	})
 	authUC, err := auth.NewAuthUseCase(auth.AuthDeps{
 		SessionQuery:        persistence.NewPostgresSessionQuery(opts.DB),
@@ -232,7 +244,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Subscriptions: subscriptionRepo,
 		Admin:         adminPolicy,
 		CompanyAdmin:  companyAdmin,
-		Hasher:        hasher,
+		Passwords:     passwords,
 	}
 	companyUC := organization.NewCompanyUseCase(orgDeps)
 	memberUC := organization.NewCompanyMemberUseCase(orgDeps)
@@ -341,6 +353,10 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		AllowInsecureURL: cfg.Webhook.AllowInsecureURL,
 	})
 
+	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
+		DB: opts.DB, Passwords: passwords, Mail: mailQueue, Revoker: revoker, Guard: loginGuard, Limiter: rateLimiter,
+	})
+
 	// ── Authenticator ───────────────────────────────────────────────────────
 	// JWT diverifikasi dulu, lalu principal divalidasi ulang ke DB
 	// (user: sesi & status user; service: status client & scope terkini).
@@ -373,6 +389,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			JWKS:     api.NewJWKSHandler(signingKeyUC),
 			Auth:     api.NewAuthHandler(authUC),
 			User:     api.NewUserHandler(userUC),
+			Recovery: api.NewRecoveryHandler(recoveryUC),
 			Client:   api.NewSolutionClientHandler(clientUC),
 			Org:      api.NewOrganizationHandler(companyUC, memberUC, branchUC),
 			Benefit:  api.NewBenefitHandler(benefitUC),
@@ -392,6 +409,100 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 
 	return &App{Engine: engine, TokenIssuer: tokenIssuer, Users: userUC}, nil
+}
+
+func newMailOutbox(cfg *config.Config, db *sql.DB) (*persistence.PostgresEmailOutbox, error) {
+	cipher, err := crypto.NewAESCipher(cfg.Mail.SecretKey)
+	if err != nil {
+		if cfg.Mail.Enabled {
+			return nil, fmt.Errorf("bootstrap: mail cipher: %w", err)
+		}
+		// Email dimatikan: antrean tidak pernah dipakai, jadi kunci boleh kosong.
+		return persistence.NewPostgresEmailOutbox(db, nil, false), nil
+	}
+	return persistence.NewPostgresEmailOutbox(db, cipher, cfg.Mail.Enabled), nil
+}
+
+func newPasswordManager(cfg *config.Config, db *sql.DB, hasher port.PasswordHasher) *password.Manager {
+	return password.NewManager(userservice.PasswordPolicy{MinLength: cfg.Auth.PasswordMinLength, History: cfg.Auth.PasswordHistory},
+		hasher, persistence.NewPostgresPasswordHistoryRepository(db))
+}
+
+type recoveryParts struct {
+	DB        *sql.DB
+	Passwords *password.Manager
+	Mail      port.MailQueue
+	Revoker   *session.Revoker
+	Guard     port.LoginGuard
+	Limiter   port.RateLimiter
+}
+
+// newRecoveryUseCase dipakai API dan worker (pemrosesan lupa password).
+func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryUseCase {
+	solutionRepo := persistence.NewPostgresSolutionRepository(p.DB)
+	companyRepo := persistence.NewPostgresCompanyRepository(p.DB)
+	memberRepo := persistence.NewPostgresCompanyMemberRepository(p.DB)
+	console := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
+	return recovery.NewRecoveryUseCase(recovery.RecoveryDeps{
+		Tx:                 persistence.NewPostgresTransactor(p.DB),
+		Outbox:             persistence.NewPostgresEventOutbox(),
+		Users:              persistence.NewPostgresUserRepository(p.DB),
+		Tokens:             persistence.NewPostgresUserTokenRepository(p.DB),
+		Passwords:          p.Passwords,
+		Revoker:            p.Revoker,
+		Guard:              p.Guard,
+		Limiter:            p.Limiter,
+		Mail:               p.Mail,
+		Companies:          companyRepo,
+		Members:            memberRepo,
+		Access:             orgservice.NewAccessPolicy(memberRepo, companyRepo, persistence.NewPostgresSubscriptionRepository(p.DB)),
+		Admin:              authzservice.NewCompanyAdminPolicy(persistence.NewPostgresGrantReader(p.DB), console),
+		Console:            console,
+		Assignments:        persistence.NewPostgresRoleAssignmentRepository(p.DB),
+		Solutions:          solutionRepo,
+		ConsoleURL:         cfg.Auth.ConsoleURL,
+		EmailTTL:           cfg.Auth.ResetTokenTTL,
+		LinkTTL:            cfg.Auth.ResetLinkTTL,
+		LimitPerIdentifier: cfg.RateLimit.RecoveryPerIdentifier,
+	})
+}
+
+// NewMailDispatcher merangkai pengirim antrean email untuk cmd/worker (dan test). mailer nil =
+// SMTP, atau log bila SMTP_HOST kosong di luar production.
+func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mailer port.Mailer) (*mail.Dispatcher, error) {
+	bundle, err := i18n.Load(cfg.App.LocalesDir)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: load locales: %w", err)
+	}
+	outbox, err := newMailOutbox(cfg, db)
+	if err != nil {
+		return nil, err
+	}
+	if mailer == nil {
+		if cfg.Mail.SMTPHost == "" {
+			mailer = mailinfra.NewLogMailer(logger)
+		} else if mailer, err = mailinfra.NewSMTPMailer(mailinfra.SMTPConfig{
+			Host: cfg.Mail.SMTPHost, Port: cfg.Mail.SMTPPort, Username: cfg.Mail.SMTPUsername, Password: cfg.Mail.SMTPPassword,
+			From: cfg.Mail.From, TLS: cfg.Mail.SMTPTLS, Timeout: cfg.Mail.Timeout,
+		}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	sessions := persistence.NewPostgresAuthSessionRepository(db)
+	return mail.NewDispatcher(mail.Deps{
+		Outbox:   outbox,
+		Renderer: mailinfra.NewRenderer(bundle),
+		Mailer:   mailer,
+		Forgot: newRecoveryUseCase(cfg, recoveryParts{
+			DB: db, Mail: outbox, Passwords: newPasswordManager(cfg, db, crypto.NewBcryptHasher(0)),
+			Revoker: session.NewRevoker(sessions, persistence.NewPostgresEventOutbox()),
+			Guard:   persistence.NewPostgresLoginGuard(db, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration),
+			Limiter: persistence.NewPostgresRateLimiter(db),
+		}),
+		Logger: logger,
+		// Satu batch (20 email) dikirim berurutan.
+		Lease: cfg.Mail.Timeout*20 + time.Minute,
+	}), nil
 }
 
 // NewAuthDataCleaner merangkai pembersih data keamanan untuk cmd/worker (dan test).

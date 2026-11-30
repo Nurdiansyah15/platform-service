@@ -70,6 +70,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
             </template>
           </UInput>
         </UFormField>
+        <div class="text-right text-sm"><ULink to="/forgot-password" class="text-primary">Lupa password?</ULink></div>
         <UButton type="submit" block size="lg" :loading="loading">Masuk</UButton>
       </UForm>
 

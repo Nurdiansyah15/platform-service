@@ -31,6 +31,7 @@ type Config struct {
 	CORS      CORSConfig
 	Webhook   WebhookConfig
 	RateLimit RateLimitConfig
+	Mail      MailConfig
 }
 
 // WebhookConfig mengatur enkripsi secret & worker pengiriman webhook.
@@ -47,6 +48,9 @@ type WebhookConfig struct {
 // devWebhookSecretKey dipakai di luar production bila WEBHOOK_SECRET_KEY kosong.
 // JANGAN dipakai di production (Validate menolaknya).
 const devWebhookSecretKey = "ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQta2V5LTMyYiE="
+
+// devMailSecretKey dipakai di luar production bila MAIL_SECRET_KEY kosong.
+const devMailSecretKey = "ZGV2LW9ubHktbWFpbC1zZWNyZXQta2V5LTMyYnl0ZSE="
 
 type AppConfig struct {
 	Env             string
@@ -97,7 +101,25 @@ type AuthConfig struct {
 	ConsoleSolutionCode string
 	// LockoutMaxAttempts & LockoutDuration — kunci pemeriksaan password per akun.
 	LockoutMaxAttempts int
-	LockoutDuration    time.Duration
+	// PasswordMinLength & PasswordHistory — berlaku untuk password baru di semua solution.
+	PasswordMinLength, PasswordHistory int
+	// ResetTokenTTL — token lewat email; ResetLinkTTL — link yang diserahkan admin company.
+	ResetTokenTTL, ResetLinkTTL time.Duration
+	// ConsoleURL — alamat console; tujuan link di email.
+	ConsoleURL      string
+	LockoutDuration time.Duration
+}
+
+// MailConfig mengatur pengiriman email. Enabled=false untuk instalasi tanpa SMTP (mis. on-prem).
+type MailConfig struct {
+	Enabled bool
+	// SMTPHost kosong di luar production → email hanya ditulis ke log.
+	SMTPHost, SMTPPort, SMTPUsername, SMTPPassword string
+	SMTPTLS                                        string // starttls | tls | none
+	From                                           string
+	// SecretKey — kunci AES-256 (base64, 32 byte) untuk isi antrean email.
+	SecretKey string
+	Timeout   time.Duration
 }
 
 // RateLimitConfig — batas per jendela; 0 = tidak dibatasi.
@@ -110,6 +132,9 @@ type RateLimitConfig struct {
 	LoginPerIP int
 	// TokenPerIP — refresh, token-exchange, dan /oauth/token.
 	TokenPerIP int
+	// RecoveryPerIP — lupa/reset password & verifikasi email. RecoveryPerIdentifier — email per
+	// identifier per jam.
+	RecoveryPerIP, RecoveryPerIdentifier int
 }
 
 type CORSConfig struct {
@@ -141,6 +166,7 @@ func Load() (*Config, error) {
 		},
 		Auth: AuthConfig{
 			KeyStoreDir:         getEnv("KEYSTORE_DIR", "data/keys"),
+			ConsoleURL:          getEnv("CONSOLE_URL", "http://localhost:3000"),
 			ConsoleSolutionCode: getEnv("CONSOLE_SOLUTION_CODE", "platform-console"),
 		},
 		CORS: CORSConfig{
@@ -192,6 +218,38 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	if cfg.RateLimit.RecoveryPerIP, err = parseInt("RATE_LIMIT_RECOVERY_PER_IP", 60); err != nil {
+		return nil, err
+	}
+	if cfg.RateLimit.RecoveryPerIdentifier, err = parseInt("RATE_LIMIT_RECOVERY_PER_IDENTIFIER", 5); err != nil {
+		return nil, err
+	}
+	if cfg.Auth.PasswordMinLength, err = parseInt("PASSWORD_MIN_LENGTH", 12); err != nil {
+		return nil, err
+	}
+	if cfg.Auth.PasswordHistory, err = parseInt("PASSWORD_HISTORY_COUNT", 5); err != nil {
+		return nil, err
+	}
+	if cfg.Auth.ResetTokenTTL, err = parseDuration("RESET_TOKEN_TTL", "30m"); err != nil {
+		return nil, err
+	}
+	if cfg.Auth.ResetLinkTTL, err = parseDuration("RESET_LINK_TTL", "24h"); err != nil {
+		return nil, err
+	}
+	cfg.Mail = MailConfig{
+		Enabled:  getEnv("MAIL_ENABLED", "true") == "true",
+		SMTPHost: getEnv("SMTP_HOST", ""), SMTPPort: getEnv("SMTP_PORT", "587"),
+		SMTPUsername: getEnv("SMTP_USERNAME", ""), SMTPPassword: getEnv("SMTP_PASSWORD", ""),
+		SMTPTLS: getEnv("SMTP_TLS", "starttls"), From: getEnv("MAIL_FROM", "Platform <no-reply@localhost.localdomain>"),
+		SecretKey: getEnv("MAIL_SECRET_KEY", ""),
+	}
+	if cfg.Mail.SecretKey == "" && cfg.App.Env != "production" {
+		cfg.Mail.SecretKey = devMailSecretKey
+	}
+	if cfg.Mail.Timeout, err = parseDuration("SMTP_TIMEOUT", "20s"); err != nil {
+		return nil, err
+	}
+
 	if cfg.Webhook.PollInterval, err = parseDuration("WEBHOOK_POLL_INTERVAL", "2s"); err != nil {
 		return nil, err
 	}
@@ -227,11 +285,49 @@ func (c *Config) Validate() error {
 	if c.Auth.LockoutMaxAttempts < 1 || c.Auth.LockoutDuration <= 0 {
 		return fmt.Errorf("config: LOCKOUT_MAX_ATTEMPTS dan LOCKOUT_DURATION harus lebih dari 0")
 	}
+	if c.Auth.PasswordMinLength < 8 || c.Auth.PasswordMinLength > 64 || c.Auth.PasswordHistory < 0 {
+		return fmt.Errorf("config: PASSWORD_MIN_LENGTH harus 8-64 dan PASSWORD_HISTORY_COUNT tidak boleh negatif")
+	}
+	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute {
+		return fmt.Errorf("config: RESET_TOKEN_TTL dan RESET_LINK_TTL minimal 1m")
+	}
+	if err := c.validateMail(); err != nil {
+		return err
+	}
 	if c.RateLimit.Window < time.Second {
 		return fmt.Errorf("config: RATE_LIMIT_WINDOW minimal 1s")
 	}
 	if c.App.Env == "production" && (c.Webhook.SecretKey == "" || c.Webhook.SecretKey == devWebhookSecretKey) {
 		return fmt.Errorf("config: WEBHOOK_SECRET_KEY wajib diisi di production")
+	}
+	return nil
+}
+
+func (c *Config) validateMail() error {
+	switch c.Mail.SMTPTLS {
+	case "starttls", "tls", "none":
+	default:
+		return fmt.Errorf("config: SMTP_TLS harus starttls, tls, atau none")
+	}
+	u, err := url.Parse(c.Auth.ConsoleURL)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Fragment != "" || u.RawQuery != "" {
+		return fmt.Errorf("config: CONSOLE_URL tidak valid: %q", c.Auth.ConsoleURL)
+	}
+	if c.App.Env != "production" {
+		return nil
+	}
+	// Link reset & aktivasi membawa token, jadi console wajib https.
+	if c.App.DeploymentMode == DeploymentCloud && u.Scheme != "https" {
+		return fmt.Errorf("config: CONSOLE_URL wajib https di production")
+	}
+	if !c.Mail.Enabled {
+		return nil
+	}
+	if c.Mail.SMTPHost == "" || os.Getenv("MAIL_FROM") == "" {
+		return fmt.Errorf("config: SMTP_HOST dan MAIL_FROM wajib diisi di production (atau MAIL_ENABLED=false)")
+	}
+	if c.Mail.SecretKey == "" || c.Mail.SecretKey == devMailSecretKey {
+		return fmt.Errorf("config: MAIL_SECRET_KEY wajib diisi di production (atau MAIL_ENABLED=false)")
 	}
 	return nil
 }

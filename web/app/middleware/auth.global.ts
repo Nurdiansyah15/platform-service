@@ -1,4 +1,6 @@
-const PUBLIC_ROUTES = ['/login']
+const PUBLIC_ROUTES = ['/login', '/forgot-password']
+/** Tautan dari email / admin: terbuka juga saat sudah login. */
+const LINK_ROUTES = ['/reset-password', '/verify-email']
 
 /** Route lama → route baru (link lama tetap berfungsi). */
 function legacyRedirect(path: string, query: Record<string, unknown>, isAdmin: boolean, companyId: string | null) {
@@ -24,6 +26,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   // Dokumentasi integrasi terbuka untuk siapa pun, login atau tidak.
   if (to.path === '/docs' || to.path.startsWith('/docs/')) return
+
+  if (LINK_ROUTES.includes(to.path)) return
 
   if (PUBLIC_ROUTES.includes(to.path)) {
     if (auth.isAuthenticated) return navigateTo('/')

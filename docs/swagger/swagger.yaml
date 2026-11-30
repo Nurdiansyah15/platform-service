@@ -441,6 +441,28 @@ definitions:
       user_id:
         type: string
     type: object
+  dto.CompanyPasswordResetRequest:
+    properties:
+      delivery:
+        description: Delivery — link (diserahkan admin ke user) | email (butuh email
+          terverifikasi).
+        enum:
+        - link
+        - email
+        type: string
+    required:
+    - delivery
+    type: object
+  dto.CompanyPasswordResetResponse:
+    properties:
+      delivery:
+        type: string
+      expires_at:
+        type: string
+      link:
+        description: Link hanya tampil sekali, untuk delivery link.
+        type: string
+    type: object
   dto.CompanyResponse:
     properties:
       created_at:
@@ -580,7 +602,6 @@ definitions:
         type: string
       password:
         maxLength: 72
-        minLength: 8
         type: string
       status:
         description: 'Status member: active (default) atau invited.'
@@ -825,7 +846,6 @@ definitions:
         description: 'Password opsional: user tanpa password belum bisa login (mis.
           menunggu undangan).'
         maxLength: 72
-        minLength: 8
         type: string
       status:
         enum:
@@ -964,6 +984,19 @@ definitions:
       type:
         type: string
     type: object
+  dto.ForgotPasswordRequest:
+    properties:
+      identifier:
+        maxLength: 255
+        type: string
+      solution:
+        description: 'Solution — code solution asal (opsional): nama di email dan
+          tombol kembali.'
+        maxLength: 100
+        type: string
+    required:
+    - identifier
+    type: object
   dto.HealthResponse:
     properties:
       database:
@@ -1056,6 +1089,20 @@ definitions:
         type: string
       token_type:
         type: string
+    type: object
+  dto.PasswordPolicyResponse:
+    properties:
+      history:
+        description: History — jumlah password terakhir yang tidak boleh dipakai ulang.
+        type: integer
+      max_bytes:
+        type: integer
+      min_length:
+        type: integer
+      passphrase_min_length:
+        description: PassphraseMinLength — mulai panjang ini, gabungan huruf & angka/simbol
+          tidak diwajibkan.
+        type: integer
     type: object
   dto.PermissionDefinition:
     properties:
@@ -1280,6 +1327,23 @@ definitions:
     - benefit_code
     - idempotency_key
     - quantity
+    type: object
+  dto.ResetPasswordRequest:
+    properties:
+      new_password:
+        maxLength: 72
+        type: string
+      token:
+        maxLength: 200
+        type: string
+    required:
+    - new_password
+    - token
+    type: object
+  dto.ResetPasswordResponse:
+    properties:
+      return_url:
+        type: string
     type: object
   dto.RoleAssignmentDetailResponse:
     properties:
@@ -1858,7 +1922,6 @@ definitions:
         type: string
       password:
         maxLength: 72
-        minLength: 8
         type: string
     type: object
   dto.UpdateOrgUnitRequest:
@@ -2007,7 +2070,6 @@ definitions:
         type: string
       password:
         maxLength: 72
-        minLength: 8
         type: string
     type: object
   dto.UpdateUserStatusRequest:
@@ -2057,6 +2119,9 @@ definitions:
         type: string
       email:
         type: string
+      email_verified_at:
+        description: EmailVerifiedAt — null = belum terverifikasi.
+        type: string
       has_password:
         type: boolean
       id:
@@ -2095,6 +2160,9 @@ definitions:
         type: string
       email:
         type: string
+      email_verified_at:
+        description: EmailVerifiedAt — null = belum terverifikasi.
+        type: string
       has_password:
         type: boolean
       id:
@@ -2107,6 +2175,14 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  dto.VerifyEmailRequest:
+    properties:
+      token:
+        maxLength: 200
+        type: string
+    required:
+    - token
     type: object
   dto.WebhookWithSecretResponse:
     properties:
@@ -2398,6 +2474,44 @@ paths:
       summary: Companies selectable for the session's solution
       tags:
       - Auth
+  /api/v1/auth/email/verify:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.VerifyEmailRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ResetPasswordResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      summary: Verify email
+      tags:
+      - Auth
   /api/v1/auth/login:
     post:
       consumes:
@@ -2509,6 +2623,94 @@ paths:
       security:
       - BearerAuth: []
       summary: User & sesi saat ini
+      tags:
+      - Auth
+  /api/v1/auth/password/forgot:
+    post:
+      consumes:
+      - application/json
+      description: Selalu 202, baik akun ada maupun tidak. Link reset dikirim ke email
+        akun.
+      parameters:
+      - description: Identifier
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ForgotPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      summary: Forgot password
+      tags:
+      - Auth
+  /api/v1/auth/password/policy:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PasswordPolicyResponse'
+              type: object
+      summary: Password policy
+      tags:
+      - Auth
+  /api/v1/auth/password/reset:
+    post:
+      consumes:
+      - application/json
+      description: Token sekali pakai dari email atau link admin. Semua sesi dicabut.
+        Password yang melanggar aturan tidak menghanguskan token.
+      parameters:
+      - description: Token + password baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ResetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ResetPasswordResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      summary: Reset password
       tags:
       - Auth
   /api/v1/auth/refresh:
@@ -4628,6 +4830,67 @@ paths:
       summary: Effective permissions of a company member
       tags:
       - Authorization
+  /api/v1/companies/{companyId}/users/{userId}/password-reset:
+    post:
+      consumes:
+      - application/json
+      description: 'delivery=link: link sekali pakai, tampil sekali. delivery=email:
+        dikirim ke email terverifikasi. Platform admin, diri sendiri, dan (untuk link)
+        member company lain atau pemegang role console ditolak 403.'
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Cara penyerahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CompanyPasswordResetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.CompanyPasswordResetResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Reset a member's password
+      tags:
+      - Companies
   /api/v1/companies/{companyId}/users/{userId}/role-assignments:
     get:
       description: Token service hanya melihat role milik solution-nya; token user
@@ -7504,6 +7767,38 @@ paths:
       security:
       - BearerAuth: []
       summary: Update my profile
+      tags:
+      - Users
+  /api/v1/users/me/email/verification:
+    post:
+      description: Mengirim link verifikasi ke email sendiri. Sudah terverifikasi
+        → tidak ada efek.
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Send email verification
       tags:
       - Users
   /healthz:

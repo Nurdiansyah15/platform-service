@@ -28,6 +28,9 @@ func (f fakeMembers) Find(_ context.Context, companyID, userID string) (*entity.
 func (f fakeMembers) FindForUpdate(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error) {
 	return f.Find(ctx, companyID, userID)
 }
+func (f fakeMembers) HasOtherMembership(context.Context, string, string) (bool, error) {
+	return false, nil
+}
 func (f fakeMembers) HasActiveAccess(context.Context, string, string) (bool, error) {
 	return false, nil
 }

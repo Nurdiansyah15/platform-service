@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, dan B1 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, B1, dan B2 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -179,12 +179,14 @@ Selesai 2026-11-30. Berbeda dari rencana: lockout di tabel `login_guards` (bukan
 
 ### B2 — Email & reset password
 
+Selesai 2026-11-30. Tambahan dari rencana: akun lupa password dicari di worker; aturan link diperiksa lagi saat dipakai; perubahan user dikunci agar tidak saling menimpa; urutan kunci user → sesi.
+
 #### Fondasi
 
-- [ ] Port `Mailer`, adapter SMTP dan log (khusus non-production). Config `SMTP_*`, `MAIL_FROM`, `CONSOLE_URL`. Production menolak start bila SMTP kosong, kecuali `MAIL_ENABLED=false` (on-prem tanpa email).
-- [ ] `email_outbox`: payload dienkripsi AES dengan key sendiri (`MAIL_SECRET_KEY`), dihapus setelah terkirim atau gagal permanen. Worker mengirim dengan lease dan retry seperti webhook. Test memakai fake mailer. Siklus email dan webhook dijalankan terpisah agar yang satu tidak menahan yang lain.
-- [ ] `user_tokens`: `purpose` (`password_reset`, `activation`, `email_verification`), hash SHA-256, kedaluwarsa, sekali pakai. Token baru membatalkan token lama dengan purpose sama. Konsumsi dilakukan atomik (`UPDATE ... WHERE used_at IS NULL`).
-- [ ] Link selalu menuju `CONSOLE_URL` dan membawa token di **fragment** URL, agar tidak masuk log server atau referer. Alamat tujuan tidak pernah diambil dari request; `solution` opsional hanya menentukan tombol kembali ke `launch_url` terdaftar dan nama aplikasi di email.
+- [x] Port `Mailer`, adapter SMTP dan log (khusus non-production). Config `SMTP_*`, `MAIL_FROM`, `CONSOLE_URL`. Production menolak start bila SMTP kosong, kecuali `MAIL_ENABLED=false` (on-prem tanpa email).
+- [x] `email_outbox`: payload dienkripsi AES dengan key sendiri (`MAIL_SECRET_KEY`), dihapus setelah terkirim atau gagal permanen. Worker mengirim dengan lease dan retry seperti webhook. Test memakai fake mailer. Siklus email dan webhook dijalankan terpisah agar yang satu tidak menahan yang lain.
+- [x] `user_tokens`: `purpose` (`password_reset`, `activation`, `email_verification`), hash SHA-256, kedaluwarsa, sekali pakai. Token baru membatalkan token lama dengan purpose sama. Konsumsi dilakukan atomik (`UPDATE ... WHERE used_at IS NULL`).
+- [x] Link selalu menuju `CONSOLE_URL` dan membawa token di **fragment** URL, agar tidak masuk log server atau referer. Alamat tujuan tidak pernah diambil dari request; `solution` opsional hanya menentukan tombol kembali ke `launch_url` terdaftar dan nama aplikasi di email.
 
 #### Endpoint
 
@@ -377,6 +379,6 @@ Plan ini memakai usulan berikut sampai diputuskan lain.
 | 1 | ~~Identifier login?~~ | **Diputuskan:** email, telepon, username; masing-masing unik di seluruh platform | — |
 | 1b | ~~Identifier mana yang wajib diisi?~~ | **Diputuskan:** minimal satu dari ketiganya | — |
 | 2 | Akun yang sudah ada wajib menerima undangan? | Ya | Bila tidak, B4 menyusut ke aktivasi dan suspend |
-| 3 | Minimal password global 12? | Ya | Hanya mengubah config |
+| 3 | ~~Minimal password global 12?~~ | Diterapkan (`PASSWORD_MIN_LENGTH`) | Hanya mengubah config |
 | 4 | Registrasi mandiri dibuka? | Dibangun, default mati | Bila tidak perlu, hapus dari C3 |
 | 5 | Penyedia SMTP | Belum ditentukan | Menghambat B2 di production saja |

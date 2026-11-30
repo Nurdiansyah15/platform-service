@@ -71,6 +71,8 @@ func TestLoad_WebhookSecretKey(t *testing.T) {
 	assert.True(t, cfg.Webhook.AllowInsecureURL)
 
 	t.Setenv("APP_ENV", "production")
+	t.Setenv("MAIL_ENABLED", "false")
+	t.Setenv("CONSOLE_URL", "https://console.example.com")
 	_, err = config.Load()
 	assert.ErrorContains(t, err, "WEBHOOK_SECRET_KEY")
 
@@ -100,4 +102,44 @@ func TestLoad_AuthProtection(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+func TestLoad_Mail(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("WEBHOOK_SECRET_KEY", "dGVzdC1vbmx5LXdlYmhvb2stc2VjcmV0LWtleS0zMmI=")
+	ok := map[string]string{
+		"CONSOLE_URL": "https://console.example.com", "SMTP_HOST": "smtp.example.com", "MAIL_FROM": "Platform <a@example.com>",
+		"MAIL_SECRET_KEY": "dGVzdC1vbmx5LXdlYmhvb2stc2VjcmV0LWtleS0zMmI=",
+	}
+	set := func(t *testing.T) {
+		for k, v := range ok {
+			t.Setenv(k, v)
+		}
+	}
+	set(t)
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.True(t, cfg.Mail.Enabled)
+
+	for name, kv := range map[string][2]string{
+		"tanpa smtp": {"SMTP_HOST", ""}, "tanpa from": {"MAIL_FROM", ""}, "tanpa kunci": {"MAIL_SECRET_KEY", ""},
+		"console http": {"CONSOLE_URL", "http://console.example.com"}, "console fragment": {"CONSOLE_URL", "https://c.example.com/#x"},
+		"tls salah": {"SMTP_TLS", "ssl"}, "password pendek": {"PASSWORD_MIN_LENGTH", "4"}, "ttl": {"RESET_TOKEN_TTL", "1s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			set(t)
+			t.Setenv(kv[0], kv[1])
+			_, err := config.Load()
+			assert.Error(t, err)
+		})
+	}
+	t.Run("email dimatikan", func(t *testing.T) {
+		for _, k := range []string{"SMTP_HOST", "MAIL_FROM", "MAIL_SECRET_KEY"} {
+			t.Setenv(k, "")
+		}
+		t.Setenv("MAIL_ENABLED", "false")
+		_, err := config.Load()
+		assert.NoError(t, err)
+	})
 }

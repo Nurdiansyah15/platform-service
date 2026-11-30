@@ -16,6 +16,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | L1 | Console menjadi identity provider SSO dengan kode + PKCE | Token console tidak pernah berpindah ke solution |
 | L2 | Operasi tulis company memerlukan permission platform (2026-10-30) | Menggantikan keputusan Fase 15 bahwa semua member aktif boleh mengelola |
 | L2 | Role console hanya dikelola pemegang seluruh permission platform | Anti eskalasi hak |
+| B2 | Akun lupa password dicari di worker, bukan di request (2026-11-30) | Waktu respons tidak membocorkan keberadaan akun |
+| B2 | Reset oleh admin berupa link sekali pakai yang aturannya diperiksa lagi saat dipakai (2026-11-30) | Admin tidak tahu password; company tidak dapat mengambil alih akun yang kemudian dipakai company lain |
+| B2 | Kebijakan password global lewat config (2026-11-30) | Satu akun dipakai lintas solution |
 | B1 | Rate limit dan lockout di PostgreSQL (2026-11-30) | Tanpa Redis; hanya endpoint auth yang dibatasi |
 | B1 | Lockout di tabel sendiri dan dihitung sebelum password diperiksa (2026-11-30) | `users.updated_at` tidak berubah, akun ada dan tidak ada diperlakukan sama, tebakan paralel tidak lolos |
 | B1 | Batas per IP longgar, per identifier ketat (2026-11-30) | Satu kantor atau backend solution berbagi satu IP |

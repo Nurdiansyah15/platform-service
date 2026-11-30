@@ -6,7 +6,7 @@ type CreateUserRequest struct {
 	Email string `json:"email" binding:"required,max=255"`
 	Name  string `json:"name" binding:"required,max=255"`
 	// Password opsional: user tanpa password belum bisa login (mis. menunggu undangan).
-	Password        *string `json:"password" binding:"omitempty,min=8,max=72"`
+	Password        *string `json:"password" binding:"omitempty,max=72"`
 	Status          string  `json:"status" binding:"omitempty,oneof=active inactive suspended"`
 	IsPlatformAdmin bool    `json:"is_platform_admin"`
 }
@@ -20,6 +20,8 @@ type UserResponse struct {
 	HasPassword     bool      `json:"has_password"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+	// EmailVerifiedAt — null = belum terverifikasi.
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 }
 
 type UserIDParam struct {
@@ -37,7 +39,7 @@ type ListUserQuery struct {
 type UpdateUserRequest struct {
 	Email           *string `json:"email" binding:"omitempty,max=255"`
 	Name            *string `json:"name" binding:"omitempty,max=255"`
-	Password        *string `json:"password" binding:"omitempty,min=8,max=72"`
+	Password        *string `json:"password" binding:"omitempty,max=72"`
 	IsPlatformAdmin *bool   `json:"is_platform_admin"`
 }
 
@@ -48,7 +50,7 @@ type UpdateUserStatusRequest struct {
 // UpdateMeRequest — user mengubah datanya sendiri. Ganti password wajib menyertakan current_password.
 type UpdateMeRequest struct {
 	Name            *string `json:"name" binding:"omitempty,max=255"`
-	Password        *string `json:"password" binding:"omitempty,min=8,max=72"`
+	Password        *string `json:"password" binding:"omitempty,max=72"`
 	CurrentPassword *string `json:"current_password" binding:"required_with=Password,omitempty,max=72"`
 }
 

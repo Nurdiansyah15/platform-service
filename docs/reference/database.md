@@ -133,6 +133,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `password_hash` | `TEXT` | NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `is_platform_admin` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `email_verified_at` | `TIMESTAMPTZ` | NULL = belum terverifikasi |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -175,6 +176,46 @@ Hash refresh token yang sudah dirotasi, untuk mendeteksi pemakaian ulang.
 
 - index `idx_auth_refresh_token_history_session_id`: `(session_id)`
 - index `idx_auth_refresh_token_history_rotated_at`: `(rotated_at)`
+
+### `user_tokens`
+
+Token sekali pakai; hanya hash yang disimpan.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY |
+| `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
+| `purpose` | `VARCHAR(30)` | `password_reset`, `activation`, `email_verification` |
+| `token_hash` | `TEXT` | NOT NULL UNIQUE |
+| `delivered_via` | `VARCHAR(10)` | `email`, `link` |
+| `email` | `VARCHAR(255)` | Alamat tujuan; wajib bila `email` |
+| `company_id` | `UUID` | Penerbit link; wajib bila `link` |
+| `solution_id` | `UUID` | NULL REFERENCES solutions (id) |
+| `allow_privileged` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `expires_at`, `used_at`, `created_at` | `TIMESTAMPTZ` | |
+
+- `uq_user_tokens_live`: unique `(user_id, purpose) WHERE used_at IS NULL`
+- `ck_user_tokens_purpose`, `ck_user_tokens_delivered_via`, `ck_user_tokens_delivery`
+
+### `user_password_history`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY |
+| `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
+| `password_hash` | `TEXT` | NOT NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+
+### `email_outbox`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY |
+| `payload_encrypted` | `TEXT` | Terisi hanya saat `pending` (`ck_email_outbox_payload`) |
+| `status` | `VARCHAR(20)` | `pending`, `sent`, `dead` |
+| `attempt_count` | `INTEGER` | NOT NULL DEFAULT 0 |
+| `next_attempt_at`, `expires_at`, `created_at`, `finished_at` | `TIMESTAMPTZ` | |
+| `last_error` | `TEXT` | NULL |
 
 ### `login_guards`
 

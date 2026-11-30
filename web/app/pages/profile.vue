@@ -37,10 +37,26 @@ async function saveName(e: FormSubmitEvent<typeof profile>) {
   }
 }
 
+const policy = usePasswordPolicy()
+const verifying = ref(false)
+
+async function sendVerification() {
+  verifying.value = true
+  try {
+    await api.post('/api/v1/users/me/email/verification')
+    toast.add({ title: 'Tautan verifikasi dikirim', description: 'Periksa email kamu.', color: 'success' })
+  } catch (err) {
+    toastError(err, 'Gagal mengirim verifikasi')
+  } finally {
+    verifying.value = false
+  }
+}
+
 function validatePw(s: typeof pw): FormError[] {
   const errors: FormError[] = []
   if (!s.current) errors.push({ name: 'current', message: 'Wajib diisi' })
-  if (s.next.length < 8) errors.push({ name: 'next', message: 'Minimal 8 karakter' })
+  const weak = policy.check(s.next)
+  if (weak) errors.push({ name: 'next', message: weak })
   if (s.confirm !== s.next) errors.push({ name: 'confirm', message: 'Konfirmasi tidak sama' })
   return errors
 }
@@ -69,6 +85,12 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
       <UForm :state="profile" class="space-y-4" @submit="saveName">
         <UFormField label="Email" help="Hubungi admin platform untuk mengubah email.">
           <UInput :model-value="auth.user?.email" disabled class="w-full" />
+          <p v-if="auth.user?.email_verified_at" class="mt-1 flex items-center gap-1 text-xs text-success">
+            <UIcon name="i-lucide-badge-check" class="size-3.5" /> Terverifikasi
+          </p>
+          <UButton v-else class="mt-1" size="xs" variant="link" :loading="verifying" @click="sendVerification">
+            Verifikasi email
+          </UButton>
         </UFormField>
         <UFormField label="Nama" name="name" required>
           <UInput v-model="profile.name" class="w-full" />
@@ -79,7 +101,7 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
       </UForm>
     </SectionCard>
 
-    <SectionCard title="Ganti password" description="Gunakan minimal 8 karakter.">
+    <SectionCard title="Ganti password" :description="`${policy.hint.value} Perangkat lain otomatis keluar.`">
       <UForm ref="pwForm" :state="pw" :validate="validatePw" :validate-on="['blur']" class="space-y-4" @submit="savePassword">
         <UFormField label="Password saat ini" name="current" required>
           <UInput v-model="pw.current" type="password" autocomplete="current-password" class="w-full" />

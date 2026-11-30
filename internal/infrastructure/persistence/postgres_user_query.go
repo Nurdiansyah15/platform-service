@@ -43,7 +43,7 @@ func (r *PostgresUserQuery) List(ctx context.Context, q port.UserListReadQuery) 
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodeUserQueryFailed, err)
 	}
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(`
-		SELECT id, email, name, status, is_platform_admin, password_hash IS NOT NULL AND password_hash <> '', created_at, updated_at
+		SELECT id, email, name, status, is_platform_admin, password_hash IS NOT NULL AND password_hash <> '', created_at, updated_at, email_verified_at
 		FROM users %s ORDER BY %s %s, id LIMIT %d OFFSET %d`,
 		w.sql(), sortColumn, sortType, limit, offset), w.args...)
 	if err != nil {
@@ -54,7 +54,7 @@ func (r *PostgresUserQuery) List(ctx context.Context, q port.UserListReadQuery) 
 	items := make([]dto.UserResponse, 0, limit)
 	for rows.Next() {
 		var it dto.UserResponse
-		if err := rows.Scan(&it.ID, &it.Email, &it.Name, &it.Status, &it.IsPlatformAdmin, &it.HasPassword, &it.CreatedAt, &it.UpdatedAt); err != nil {
+		if err := rows.Scan(&it.ID, &it.Email, &it.Name, &it.Status, &it.IsPlatformAdmin, &it.HasPassword, &it.CreatedAt, &it.UpdatedAt, &it.EmailVerifiedAt); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeUserQueryFailed, err)
 		}
 		items = append(items, it)

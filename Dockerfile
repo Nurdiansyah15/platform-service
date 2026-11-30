@@ -42,5 +42,8 @@ ENTRYPOINT ["/seeder"]
 FROM alpine:3.20 AS worker
 RUN apk --no-cache add ca-certificates tzdata && adduser -D -u 10001 platform
 COPY --from=builder /out/worker /worker
+# Teks email dibaca dari LOCALES_DIR.
+COPY --from=builder /build/locales /locales
+WORKDIR /
 USER platform
 ENTRYPOINT ["/worker"]

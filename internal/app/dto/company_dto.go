@@ -47,7 +47,7 @@ type AddCompanyMemberRequest struct {
 type CreateCompanyUserRequest struct {
 	Name     string `json:"name" binding:"required,max=255"`
 	Email    string `json:"email" binding:"required,max=255"`
-	Password string `json:"password" binding:"required,min=8,max=72"`
+	Password string `json:"password" binding:"required,max=72"`
 	// Status member: active (default) atau invited.
 	Status string `json:"status" binding:"omitempty,oneof=active invited"`
 }

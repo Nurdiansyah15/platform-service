@@ -4,7 +4,7 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 
 ## User
 
-- Email unik dan disimpan lowercase. Password 8–72 karakter, disimpan sebagai hash bcrypt.
+- Email unik dan disimpan lowercase. Password mengikuti [kebijakan](authentication.md#pemulihan-akun) dan disimpan sebagai hash bcrypt.
 - Status: `active`, `inactive`, `suspended`. Hanya user `active` yang dapat memakai sesi.
 - User dibuat platform admin (`POST /users`) atau oleh pengelola company (`POST /companies/{companyId}/users`), yang sekaligus menjadikannya member.
 - Mengganti password sendiri wajib menyertakan `current_password`.

@@ -1,7 +1,6 @@
 package entity_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -44,10 +43,4 @@ func TestNewUser_Invalid(t *testing.T) {
 			testhelper.AssertDomainError(t, err, tt.want)
 		})
 	}
-}
-
-func TestValidatePassword(t *testing.T) {
-	assert.NoError(t, entity.ValidatePassword("Secret123"))
-	testhelper.AssertDomainError(t, entity.ValidatePassword("short"), constant.CodeUserPasswordInvalid)
-	testhelper.AssertDomainError(t, entity.ValidatePassword(strings.Repeat("a", 73)), constant.CodeUserPasswordInvalid)
 }

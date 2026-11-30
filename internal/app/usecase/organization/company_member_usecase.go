@@ -145,10 +145,7 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return nil, err
 	}
-	if err := userentity.ValidatePassword(req.Password); err != nil {
-		return nil, mapCompanyDomainError(err)
-	}
-	hash, err := uc.deps.Hasher.Hash(req.Password)
+	hash, err := uc.deps.Passwords.Prepare(ctx, nil, req.Password)
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
@@ -163,6 +160,9 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 	}
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Users.Save(ctx, u); err != nil {
+			return err
+		}
+		if err := uc.deps.Passwords.Record(ctx, u.ID, hash, now); err != nil {
 			return err
 		}
 		if err := uc.deps.Members.Save(ctx, m); err != nil {

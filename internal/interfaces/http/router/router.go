@@ -27,6 +27,7 @@ type Handlers struct {
 	Sub      *api.SubscriptionHandler
 	Usage    *api.UsageHandler
 	Ent      *api.EntitlementHandler
+	Recovery *api.RecoveryHandler
 	Perm     *api.PermissionHandler
 	Role     *api.RoleHandler
 	Authz    *api.AuthzHandler
@@ -56,6 +57,8 @@ type Routes struct {
 	// LoginLimit & TokenLimit — rate limit per IP (login; refresh & tukar kode). OAuthLimit sama
 	// dengan TokenLimit, tetapi respons 429-nya berformat OAuth.
 	LoginLimit, TokenLimit, OAuthLimit gin.HandlerFunc
+	// RecoveryLimit — lupa/reset password & verifikasi email.
+	RecoveryLimit gin.HandlerFunc
 }
 
 // Setup membangun engine Gin lengkap. Dipakai cmd/app dan testhelper — jangan
@@ -84,6 +87,7 @@ func Setup(d Deps) *gin.Engine {
 	v1 := r.Group("/api/v1")
 	limits := d.Config.RateLimit
 	routes := Routes{
+		RecoveryLimit: middleware.IPRateLimit(d.Limiter, "recovery", limits.RecoveryPerIP, limits.Window, nil),
 		LoginLimit:    middleware.IPRateLimit(d.Limiter, "login", limits.LoginPerIP, limits.Window, nil),
 		TokenLimit:    middleware.IPRateLimit(d.Limiter, "token", limits.TokenPerIP, limits.Window, nil),
 		OAuthLimit:    middleware.IPRateLimit(d.Limiter, "oauth", limits.TokenPerIP, limits.Window, api.WriteOAuthRateLimited),
@@ -102,6 +106,7 @@ func registerDomainRoutes(r Routes, h Handlers) {
 	RegisterJWKSRoutes(r, h.JWKS)
 	RegisterAuthRoutes(r, h.Auth)
 	RegisterUserRoutes(r, h.User)
+	RegisterRecoveryRoutes(r, h.Recovery)
 	RegisterSolutionClientRoutes(r, h.Client)
 	RegisterOrganizationRoutes(r, h.Org)
 	RegisterBenefitRoutes(r, h.Benefit)

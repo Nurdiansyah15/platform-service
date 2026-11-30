@@ -41,11 +41,14 @@ watch(showAdd, (v) => {
   }
 })
 
+const policy = usePasswordPolicy()
+
 function validateNewUser(): FormError[] {
   const errors: FormError[] = []
   if (!newUser.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
   if (!/^\S+@\S+\.\S+$/.test(newUser.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
-  if (newUser.password.length < 8) errors.push({ name: 'password', message: 'Password minimal 8 karakter' })
+  const weak = policy.check(newUser.password)
+  if (weak) errors.push({ name: 'password', message: weak })
   return errors
 }
 const canSubmitAdd = computed(() => addMode.value === 'existing' ? !!candidate.value : !validateNewUser().length)
@@ -210,7 +213,7 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
               <UInput v-model="newUser.email" type="email" placeholder="budi@perusahaan.com" class="w-full" />
             </UFormField>
             <UFormField label="Password awal" name="password" required help="Sampaikan ke user; ia bisa menggantinya di halaman profil.">
-              <UInput v-model="newUser.password" type="password" autocomplete="new-password" placeholder="Min. 8 karakter" class="w-full" />
+              <UInput v-model="newUser.password" type="password" autocomplete="new-password" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" class="w-full" />
             </UFormField>
           </UForm>
           <UFormField label="Status" help="Diundang = belum aktif; bisa diaktifkan nanti.">

@@ -53,6 +53,14 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `REFRESH_TOKEN_TTL` | `720h` | |
 | `TRUSTED_PROXIES` | kosong | IP/CIDR reverse proxy, dipisah koma. **Wajib** bila API di belakang proxy |
 | `LOCKOUT_MAX_ATTEMPTS`, `LOCKOUT_DURATION` | `5`, `15m` | [Lockout](domain/authentication.md#perlindungan-login) |
+| `PASSWORD_MIN_LENGTH`, `PASSWORD_HISTORY_COUNT` | `12`, `5` | Untuk password baru |
+| `CONSOLE_URL` | `http://localhost:3000` | Alamat console; tujuan link di email. Wajib https di production |
+| `RESET_TOKEN_TTL`, `RESET_LINK_TTL` | `30m`, `24h` | Umur token lewat email dan link dari admin |
+| `MAIL_ENABLED` | `true` | `false` untuk instalasi tanpa SMTP |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_TIMEOUT` | —, `587`, —, —, `starttls`, `20s` | `SMTP_TLS`: `starttls`, `tls`, atau `none`. Tanpa host di development, email ditulis ke log worker |
+| `MAIL_FROM` | — | Wajib di production |
+| `MAIL_SECRET_KEY` | — | AES-256 base64 (32 byte) untuk antrean email; wajib di production. Harus sama di API dan worker |
+| `RATE_LIMIT_RECOVERY_PER_IP`, `RATE_LIMIT_RECOVERY_PER_IDENTIFIER` | `60`, `5` | Per jendela; per jam |
 | `RATE_LIMIT_WINDOW` | `1m` | |
 | `RATE_LIMIT_LOGIN_PER_IDENTIFIER`, `RATE_LIMIT_LOGIN_PER_IP`, `RATE_LIMIT_TOKEN_PER_IP` | `10`, `60`, `600` | Per jendela; `0` = tidak dibatasi |
 | `KEYSTORE_DIR` | `data/keys` | Private key JWT |
@@ -87,6 +95,8 @@ Sebelum production:
 
 - [ ] `APP_ENV=production`
 - [ ] `ISSUER_URL` berupa URL HTTPS publik
+- [ ] `CONSOLE_URL`, `SMTP_*`, `MAIL_FROM`, dan `MAIL_SECRET_KEY` diisi, atau `MAIL_ENABLED=false`. Diperiksa saat start oleh API, worker, migrate, dan seeder
+- [ ] SPF dan DKIM domain `MAIL_FROM` benar, agar email tidak masuk spam
 - [ ] `TRUSTED_PROXIES` diisi bila API di belakang reverse proxy atau load balancer, dan hanya memuat alamat proxy itu
 - [ ] `WEBHOOK_SECRET_KEY` diisi dan disimpan aman; menggantinya membuat secret webhook lama tidak dapat didekripsi
 - [ ] `KEYSTORE_DIR` di volume persisten yang tercadangkan dan dipakai bersama semua replika API

@@ -67,6 +67,33 @@ Batas IP sengaja longgar, karena satu kantor di balik NAT atau backend solution 
 
 Worker membersihkan penghitung kedaluwarsa dan riwayat token setiap 10 menit.
 
+## Pemulihan akun
+
+**Kebijakan password** (`user/service.PasswordPolicy`, dipakai lewat `usecase/password.Manager`): minimal `PASSWORD_MIN_LENGTH` (12) karakter, maksimal 72 byte, gabungan huruf dan angka/simbol kecuali frasa ≥ 20 karakter, dan tidak sama dengan password sekarang maupun `PASSWORD_HISTORY_COUNT` (5) terakhir. Hanya berlaku untuk password baru.
+
+**Lupa password.** Request hanya menaruh pekerjaan ke antrean; akun dicari oleh worker. Langkah, respons (202), dan waktunya sama untuk akun yang ada maupun tidak.
+
+**Token** (`user_tokens`): 256 bit, hanya hash yang disimpan, sekali pakai, satu token hidup per tujuan. Token dari email berlaku `RESET_TOKEN_TTL` (30 menit), link dari admin `RESET_LINK_TTL` (24 jam). Semua token dibatalkan saat password atau email berubah. Password yang melanggar aturan tidak menghanguskan token.
+
+Link selalu menuju `CONSOLE_URL` (tidak pernah dari request) dan membawa token di fragment URL. Halaman verifikasi membutuhkan klik, agar pemindai tautan di server email tidak menghabiskan token.
+
+**Reset** mencabut semua sesi, membuka lockout, dan membatalkan token lain. Token dari email juga menandai email terverifikasi; link dari admin tidak.
+
+**Reset oleh company** (`POST /companies/{id}/users/{id}/password-reset`). Admin tidak pernah mengetahui password.
+
+| Target | `link` | `email` |
+|---|---|---|
+| Platform admin, diri sendiri, akun tidak aktif | 403 | 403 |
+| Member (aktif atau diundang) di company lain | 403 | Boleh |
+| Pemegang role console | Hanya pemegang seluruh permission platform; token service 403 | Boleh |
+| Email belum terverifikasi | Boleh | 422 |
+
+Aturan untuk link **diperiksa lagi saat dipakai**: link hangus bila pemilik akun bergabung ke company lain, dikeluarkan, atau naik menjadi pemegang role console/platform admin. Reset memegang kunci baris user, sehingga membership baru menunggu.
+
+**Email** dikirim worker dari `email_outbox` (isi terenkripsi, dihapus setelah selesai), maksimal 6 percobaan. Email kedaluwarsa tidak dikirim. Tanpa `SMTP_HOST` di luar production, email ditulis ke log worker. `MAIL_ENABLED=false` mematikan email; link dari admin tetap bisa.
+
+Urutan kunci di semua alur: **user → sesi**. Perubahan user selalu lewat `FindByIDForUpdate`, agar penyimpanan profil tidak menimpa password baru.
+
 ## SSO console ke solution
 
 Memakai authorization code dan PKCE (S256).

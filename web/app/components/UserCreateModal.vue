@@ -21,15 +21,18 @@ function generate() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
   const buf = new Uint32Array(14)
   crypto.getRandomValues(buf)
-  state.password = Array.from(buf, n => chars[n % chars.length]).join('')
+  state.password = Array.from(buf, n => chars[n % chars.length]).join('') + '-a' + (buf[0]! % 8 + 2)
   showPassword.value = true
 }
+
+const policy = usePasswordPolicy()
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
   if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
   if (!/^\S+@\S+\.\S+$/.test(s.email.trim())) errors.push({ name: 'email', message: 'Format email tidak valid' })
-  if (s.password && s.password.length < 8) errors.push({ name: 'password', message: 'Minimal 8 karakter' })
+  const weak = s.password ? policy.check(s.password) : ''
+  if (weak) errors.push({ name: 'password', message: weak })
   return errors
 }
 
@@ -66,7 +69,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
         </UFormField>
         <UFormField label="Password awal" name="password" help="Kosongkan bila belum ingin user login; bisa di-set nanti.">
           <UFieldGroup class="w-full">
-            <UInput v-model="state.password" :type="showPassword ? 'text' : 'password'" class="flex-1" placeholder="Min. 8 karakter" />
+            <UInput v-model="state.password" :type="showPassword ? 'text' : 'password'" class="flex-1" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" />
             <UButton color="neutral" variant="outline" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" aria-label="Tampilkan password" @click="showPassword = !showPassword" />
             <UButton color="neutral" variant="outline" icon="i-lucide-wand-sparkles" @click="generate">Buat</UButton>
           </UFieldGroup>

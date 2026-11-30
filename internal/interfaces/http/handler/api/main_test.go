@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	testPassword = "Secret123!"
+	testPassword = "Secret123!abc"
 	// testConsoleSolution — solution aktif yang dipakai login platform admin di test.
 	testConsoleSolution = testhelper.TestConsoleSolutionCode
 )

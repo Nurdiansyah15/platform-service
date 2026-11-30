@@ -61,6 +61,8 @@ export interface UserResponse {
   has_password: boolean
   created_at: string
   updated_at: string
+  /** null = email belum terverifikasi. */
+  email_verified_at: string | null
 }
 
 export interface SolutionSummary {

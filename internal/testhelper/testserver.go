@@ -52,6 +52,7 @@ type serverOptions struct {
 	privateHTTP    bool
 	rateLimit      *config.RateLimitConfig
 	trustedProxies []string
+	mailDisabled   bool
 }
 
 type Option func(*serverOptions)
@@ -76,6 +77,11 @@ func WithCORSOrigins(origins ...string) Option {
 // WithRateLimit mengaktifkan rate limit dengan batas tertentu.
 func WithRateLimit(rl config.RateLimitConfig) Option {
 	return func(o *serverOptions) { o.rateLimit = &rl }
+}
+
+// WithMailDisabled mematikan pengiriman email (MAIL_ENABLED=false).
+func WithMailDisabled() Option {
+	return func(o *serverOptions) { o.mailDisabled = true }
 }
 
 // WithTrustedProxies mengisi TRUSTED_PROXIES.
@@ -134,6 +140,9 @@ func newTestServer(db *sql.DB, fake *FakeAuthenticator, ks *keystore.MemoryKeySt
 	if o.rateLimit != nil {
 		cfg.RateLimit = *o.rateLimit
 	}
+	if o.mailDisabled {
+		cfg.Mail = config.MailConfig{SMTPTLS: "starttls"}
+	}
 	cfg.App.TrustedProxies = o.trustedProxies
 	app, err := bootstrap.New(context.Background(), bootstrap.Options{
 		Config:             cfg,
@@ -169,8 +178,14 @@ func TestConfig(mode config.DeploymentMode) *config.Config {
 			RefreshTokenTTL:     720 * time.Hour,
 			ConsoleSolutionCode: TestConsoleSolutionCode,
 			LockoutMaxAttempts:  5,
+			PasswordMinLength:   12,
+			PasswordHistory:     5,
+			ResetTokenTTL:       30 * time.Minute,
+			ResetLinkTTL:        24 * time.Hour,
+			ConsoleURL:          "https://console.test",
 			LockoutDuration:     15 * time.Minute,
 		},
+		Mail: config.MailConfig{Enabled: true, SecretKey: TestWebhookSecretKey, From: "Platform <no-reply@platform.test>", SMTPTLS: "starttls", Timeout: time.Second},
 		// Rate limit mati secara default; aktifkan lewat WithRateLimit.
 		RateLimit: config.RateLimitConfig{Window: time.Minute},
 		CORS:      config.CORSConfig{AllowOrigins: []string{"*"}},
