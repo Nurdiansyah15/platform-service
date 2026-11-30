@@ -35,7 +35,7 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 |---|---|
 | `users.status` | `active`, `inactive`, `suspended` |
 | `companies.status` | `active`, `suspended`, `closed` |
-| `company_members.status` | `invited`, `active`, `inactive` |
+| `company_members.status` | `invited`, `active`, `suspended`, `inactive` |
 | `branches.status` | `active`, `inactive` |
 | `solutions.status` | `active`, `inactive` |
 | `plans.billing_cycle`, `addons.billing_cycle`, `subscriptions.billing_cycle` | `monthly`, `yearly` |
@@ -290,9 +290,13 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `user_id` | `UUID` | NOT NULL REFERENCES users (id) |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `joined_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `invited_by` | `UUID` | NULL REFERENCES users (id); NULL = token service |
+| `invited_at` | `TIMESTAMPTZ` | NULL |
+| `invitation_expires_at` | `TIMESTAMPTZ` | NULL = tanpa batas (undangan lama) |
+| `created_account` | `BOOLEAN` | NOT NULL DEFAULT FALSE; akun dibuat bersama keanggotaan ini |
 
 - `pk_company_members`: `PRIMARY KEY (company_id, user_id)`
-- `ck_company_members_status`: `CHECK (status IN ('invited', 'active', 'inactive'))`
+- `ck_company_members_status`: `CHECK (status IN ('invited', 'active', 'suspended', 'inactive'))`
 - index `idx_company_members_user_id`: `(user_id)`
 
 ### `branches`

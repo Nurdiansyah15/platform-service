@@ -1,5 +1,14 @@
 basePath: /
 definitions:
+  dto.ActivationResponse:
+    properties:
+      delivery:
+        type: string
+      expires_at:
+        type: string
+      link:
+        type: string
+    type: object
   dto.ActiveSessionResponse:
     properties:
       company_id:
@@ -34,6 +43,8 @@ definitions:
         maxLength: 30
         type: string
       status:
+        description: Status — hanya platform admin yang boleh langsung active; selain
+          itu selalu invited.
         enum:
         - active
         - invited
@@ -434,6 +445,12 @@ definitions:
         type: string
       email:
         type: string
+      has_password:
+        description: HasPassword — false = akun belum diaktivasi.
+        type: boolean
+      invitation_expires_at:
+        description: InvitationExpiresAt — batas waktu undangan (hanya saat invited).
+        type: string
       joined_at:
         type: string
       name:
@@ -506,6 +523,8 @@ definitions:
           inactive:
             type: integer
           invited:
+            type: integer
+          suspended:
             type: integer
         type: object
       role_assignments:
@@ -604,6 +623,12 @@ definitions:
     type: object
   dto.CreateCompanyUserRequest:
     properties:
+      activation_delivery:
+        description: ActivationDelivery — link (default, diserahkan admin) | email.
+        enum:
+        - link
+        - email
+        type: string
       email:
         description: Email, Phone, Username — minimal satu.
         maxLength: 255
@@ -612,6 +637,7 @@ definitions:
         maxLength: 255
         type: string
       password:
+        description: 'Password opsional: tanpa password, respons memuat tautan aktivasi.'
         maxLength: 72
         type: string
       phone:
@@ -628,7 +654,6 @@ definitions:
         type: string
     required:
     - name
-    - password
     type: object
   dto.CreateOrgUnitRequest:
     properties:
@@ -1041,6 +1066,28 @@ definitions:
       username:
         type: string
     type: object
+  dto.InvitationResponse:
+    properties:
+      company:
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          slug:
+            type: string
+        type: object
+      expired:
+        description: Expired — tidak bisa diterima lagi; minta pengelola company mengirim
+          ulang.
+        type: boolean
+      expires_at:
+        type: string
+      invited_at:
+        type: string
+      invited_by:
+        type: string
+    type: object
   dto.JWK:
     properties:
       alg:
@@ -1090,6 +1137,37 @@ definitions:
         $ref: '#/definitions/dto.SessionResponse'
       user:
         $ref: '#/definitions/dto.UserResponse'
+    type: object
+  dto.MemberActivationResponse:
+    properties:
+      activation:
+        $ref: '#/definitions/dto.ActivationResponse'
+      company_id:
+        type: string
+      email:
+        type: string
+      has_password:
+        description: HasPassword — false = akun belum diaktivasi.
+        type: boolean
+      invitation_expires_at:
+        description: InvitationExpiresAt — batas waktu undangan (hanya saat invited).
+        type: string
+      joined_at:
+        type: string
+      name:
+        type: string
+      phone:
+        type: string
+      role_count:
+        description: RoleCount — jumlah role assignment member di company (semua solution;
+          hanya diisi di list).
+        type: integer
+      status:
+        type: string
+      user_id:
+        type: string
+      username:
+        type: string
     type: object
   dto.MemberCandidateResponse:
     properties:
@@ -1368,6 +1446,15 @@ definitions:
     - benefit_code
     - idempotency_key
     - quantity
+    type: object
+  dto.ResendInvitationRequest:
+    properties:
+      delivery:
+        description: Delivery — link (default) | email; hanya untuk akun tanpa password.
+        enum:
+        - link
+        - email
+        type: string
     type: object
   dto.ResetPasswordRequest:
     properties:
@@ -1933,6 +2020,7 @@ definitions:
         enum:
         - invited
         - active
+        - suspended
         - inactive
         type: string
     required:
@@ -2631,6 +2719,114 @@ paths:
           schema:
             $ref: '#/definitions/respond.ErrorBody'
       summary: Verify email
+      tags:
+      - Auth
+  /api/v1/auth/invitations:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.InvitationResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List my pending invitations
+      tags:
+      - Auth
+  /api/v1/auth/invitations/{companyId}/accept:
+    post:
+      description: Email akun wajib terverifikasi (bila ada). Setelah diterima, pilih
+        company lewat switch-company.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.CompanyMemberResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Accept an invitation
+      tags:
+      - Auth
+  /api/v1/auth/invitations/{companyId}/decline:
+    post:
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Decline an invitation
       tags:
       - Auth
   /api/v1/auth/login:
@@ -3936,6 +4132,65 @@ paths:
       summary: Update company member
       tags:
       - Companies
+  /api/v1/companies/{companyId}/members/{userId}/invitation/resend:
+    post:
+      consumes:
+      - application/json
+      description: Memperbarui masa berlaku undangan. Untuk akun tanpa password yang
+        dibuat company ini, menerbitkan tautan aktivasi baru (delivery link atau email).
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Cara penyerahan aktivasi
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/dto.ResendInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.MemberActivationResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Resend an invitation or activation link
+      tags:
+      - Companies
   /api/v1/companies/{companyId}/permission-holders:
     get:
       consumes:
@@ -4845,7 +5100,7 @@ paths:
       consumes:
       - application/json
       description: |-
-        Membuat akun user baru (ber-password) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).
+        Membuat akun user baru (tanpa password: respons memuat tautan aktivasi) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).
         Token user wajib punya permission platform member.manage.
       parameters:
       - description: Company ID
@@ -4869,7 +5124,7 @@ paths:
             - $ref: '#/definitions/respond.SuccessBody'
             - properties:
                 data:
-                  $ref: '#/definitions/dto.CompanyMemberResponse'
+                  $ref: '#/definitions/dto.MemberActivationResponse'
               type: object
         "401":
           description: Unauthorized

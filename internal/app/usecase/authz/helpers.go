@@ -29,7 +29,7 @@ func mapAuthzDomainError(err error) error {
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeAssignmentNotSubscribed, constant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeAssignmentDuplicate:
+	case constant.CodeAssignmentDuplicate, constant.CodeLastCompanyAdmin:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeAssignmentNotMember, constant.CodeAssignmentRoleUnavailable, constant.CodeScopeTypeInvalid,
 		constant.CodeAssignmentScopeMissing, constant.CodeAssignmentScopeUnexpected,

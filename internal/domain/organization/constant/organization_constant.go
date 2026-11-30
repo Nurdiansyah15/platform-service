@@ -17,9 +17,15 @@ const (
 	CodeCompanyPersistenceFailed domainerr.Code = "DOMAIN_COMPANY_PERSISTENCE_FAILED"
 	CodeCompanyQueryFailed       domainerr.Code = "DOMAIN_COMPANY_QUERY_FAILED"
 
-	CodeMemberNotFound         domainerr.Code = "DOMAIN_COMPANY_MEMBER_NOT_FOUND"
-	CodeMemberAlreadyExists    domainerr.Code = "DOMAIN_COMPANY_MEMBER_ALREADY_EXISTS"
-	CodeMemberStatusInvalid    domainerr.Code = "DOMAIN_COMPANY_MEMBER_STATUS_INVALID"
+	CodeMemberNotFound      domainerr.Code = "DOMAIN_COMPANY_MEMBER_NOT_FOUND"
+	CodeMemberAlreadyExists domainerr.Code = "DOMAIN_COMPANY_MEMBER_ALREADY_EXISTS"
+	CodeMemberStatusInvalid domainerr.Code = "DOMAIN_COMPANY_MEMBER_STATUS_INVALID"
+	// CodeMemberTransitionInvalid — perubahan status yang butuh persetujuan pemilik akun.
+	CodeMemberTransitionInvalid domainerr.Code = "DOMAIN_COMPANY_MEMBER_TRANSITION_INVALID"
+	// CodeMemberSelfForbidden — tidak boleh men-suspend / mengeluarkan diri sendiri.
+	CodeMemberSelfForbidden    domainerr.Code = "DOMAIN_COMPANY_MEMBER_SELF_FORBIDDEN"
+	CodeInvitationNotFound     domainerr.Code = "DOMAIN_COMPANY_INVITATION_NOT_FOUND"
+	CodeInvitationExpired      domainerr.Code = "DOMAIN_COMPANY_INVITATION_EXPIRED"
 	CodeMemberUserNotFound     domainerr.Code = "DOMAIN_COMPANY_MEMBER_USER_NOT_FOUND"
 	CodeMemberIdentityRequired domainerr.Code = "DOMAIN_COMPANY_MEMBER_IDENTITY_REQUIRED"
 

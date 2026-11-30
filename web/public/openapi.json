@@ -468,6 +468,184 @@
                 }
             }
         },
+        "/api/v1/auth/invitations": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "List my pending invitations",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.InvitationResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/invitations/{companyId}/accept": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Email akun wajib terverifikasi (bila ada). Setelah diterima, pilih company lewat switch-company.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Accept an invitation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.CompanyMemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/invitations/{companyId}/decline": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Decline an invitation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/login": {
             "post": {
                 "consumes": [
@@ -2574,6 +2752,100 @@
                 }
             }
         },
+        "/api/v1/companies/{companyId}/members/{userId}/invitation/resend": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Memperbarui masa berlaku undangan. Untuk akun tanpa password yang dibuat company ini, menerbitkan tautan aktivasi baru (delivery link atau email).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Companies"
+                ],
+                "summary": "Resend an invitation or activation link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Cara penyerahan aktivasi",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ResendInvitationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.MemberActivationResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/companies/{companyId}/permission-holders": {
             "get": {
                 "security": [
@@ -4020,7 +4292,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Membuat akun user baru (ber-password) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).\nToken user wajib punya permission platform member.manage.",
+                "description": "Membuat akun user baru (tanpa password: respons memuat tautan aktivasi) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).\nToken user wajib punya permission platform member.manage.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4061,7 +4333,7 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/dto.CompanyMemberResponse"
+                                            "$ref": "#/definitions/dto.MemberActivationResponse"
                                         }
                                     }
                                 }
@@ -9127,6 +9399,20 @@
         }
     },
     "definitions": {
+        "dto.ActivationResponse": {
+            "type": "object",
+            "properties": {
+                "delivery": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "link": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.ActiveSessionResponse": {
             "type": "object",
             "properties": {
@@ -9176,6 +9462,7 @@
                     "maxLength": 30
                 },
                 "status": {
+                    "description": "Status — hanya platform admin yang boleh langsung active; selain itu selalu invited.",
                     "type": "string",
                     "enum": [
                         "active",
@@ -9752,6 +10039,14 @@
                 "email": {
                     "type": "string"
                 },
+                "has_password": {
+                    "description": "HasPassword — false = akun belum diaktivasi.",
+                    "type": "boolean"
+                },
+                "invitation_expires_at": {
+                    "description": "InvitationExpiresAt — batas waktu undangan (hanya saat invited).",
+                    "type": "string"
+                },
                 "joined_at": {
                     "type": "string"
                 },
@@ -9856,6 +10151,9 @@
                             "type": "integer"
                         },
                         "invited": {
+                            "type": "integer"
+                        },
+                        "suspended": {
                             "type": "integer"
                         }
                     }
@@ -9990,10 +10288,17 @@
         "dto.CreateCompanyUserRequest": {
             "type": "object",
             "required": [
-                "name",
-                "password"
+                "name"
             ],
             "properties": {
+                "activation_delivery": {
+                    "description": "ActivationDelivery — link (default, diserahkan admin) | email.",
+                    "type": "string",
+                    "enum": [
+                        "link",
+                        "email"
+                    ]
+                },
                 "email": {
                     "description": "Email, Phone, Username — minimal satu.",
                     "type": "string",
@@ -10004,6 +10309,7 @@
                     "maxLength": 255
                 },
                 "password": {
+                    "description": "Password opsional: tanpa password, respons memuat tautan aktivasi.",
                     "type": "string",
                     "maxLength": 72
                 },
@@ -10594,6 +10900,38 @@
                 }
             }
         },
+        "dto.InvitationResponse": {
+            "type": "object",
+            "properties": {
+                "company": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "slug": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "expired": {
+                    "description": "Expired — tidak bisa diterima lagi; minta pengelola company mengirim ulang.",
+                    "type": "boolean"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "invited_at": {
+                    "type": "string"
+                },
+                "invited_by": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.JWK": {
             "type": "object",
             "properties": {
@@ -10664,6 +11002,50 @@
                 },
                 "user": {
                     "$ref": "#/definitions/dto.UserResponse"
+                }
+            }
+        },
+        "dto.MemberActivationResponse": {
+            "type": "object",
+            "properties": {
+                "activation": {
+                    "$ref": "#/definitions/dto.ActivationResponse"
+                },
+                "company_id": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "has_password": {
+                    "description": "HasPassword — false = akun belum diaktivasi.",
+                    "type": "boolean"
+                },
+                "invitation_expires_at": {
+                    "description": "InvitationExpiresAt — batas waktu undangan (hanya saat invited).",
+                    "type": "string"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "role_count": {
+                    "description": "RoleCount — jumlah role assignment member di company (semua solution; hanya diisi di list).",
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },
@@ -11066,6 +11448,19 @@
                     "description": "Quantity — angka atau string angka \u003e 0, maks 4 desimal.",
                     "type": "string",
                     "example": "1"
+                }
+            }
+        },
+        "dto.ResendInvitationRequest": {
+            "type": "object",
+            "properties": {
+                "delivery": {
+                    "description": "Delivery — link (default) | email; hanya untuk akun tanpa password.",
+                    "type": "string",
+                    "enum": [
+                        "link",
+                        "email"
+                    ]
                 }
             }
         },
@@ -11879,6 +12274,7 @@
                     "enum": [
                         "invited",
                         "active",
+                        "suspended",
                         "inactive"
                     ]
                 }

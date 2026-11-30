@@ -152,7 +152,7 @@ func TestCompanyMember_Add_RejoinInactiveMember(t *testing.T) {
 	require.Equal(t, 201, w.Code, w.Body.String())
 	var got memberData
 	testhelper.DecodeBody(t, w, &got)
-	assert.Equal(t, "active", got.Status)
+	assert.Equal(t, "invited", got.Status, "kembali bergabung juga butuh persetujuan")
 }
 
 // ── Update / Remove ──────────────────────────────────────────────────────────
@@ -189,19 +189,19 @@ func TestCompanyMember_Update_NotFound(t *testing.T) {
 func TestCompanyMember_Update_Success(t *testing.T) {
 	h, _, companyID := mustCompanyOwner(t)
 	userID := mustCreateUser(t, testhelper.UniqueEmail("m"))
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": userID}, h).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": userID}, adminHeader()).Code)
 
-	w := testSrv.PATCH(memberPath(companyID, userID), map[string]any{"status": "invited"}, h)
+	w := testSrv.PATCH(memberPath(companyID, userID), map[string]any{"status": "suspended"}, h)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	var got memberData
 	testhelper.DecodeBody(t, w, &got)
 	assert.Equal(t, userID, got.UserID)
-	assert.Equal(t, "invited", got.Status)
+	assert.Equal(t, "suspended", got.Status)
 	assert.NotEmpty(t, got.Email)
 	assert.Equal(t, 1, countEvents(t, "company_member.updated", companyID))
 
 	// Status sama → tidak ada event baru.
-	require.Equal(t, 200, testSrv.PATCH(memberPath(companyID, userID), map[string]any{"status": "invited"}, h).Code)
+	require.Equal(t, 200, testSrv.PATCH(memberPath(companyID, userID), map[string]any{"status": "suspended"}, h).Code)
 	assert.Equal(t, 1, countEvents(t, "company_member.updated", companyID))
 }
 

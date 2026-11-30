@@ -223,7 +223,7 @@
   "DOMAIN_EVENT_CURSOR_INVALID": "Invalid event cursor.",
   "DOMAIN_USER_PASSWORD_REUSED": "This password was used recently. Choose a different one.",
   "DOMAIN_USER_TOKEN_INVALID": "The link is invalid, already used, or expired. Request a new one.",
-  "DOMAIN_USER_EMAIL_UNVERIFIED": "This account's email is not verified. Use a direct link instead.",
+  "DOMAIN_USER_EMAIL_UNVERIFIED": "This account's email is not verified.",
   "DOMAIN_USER_RESET_TARGET_PROTECTED": "This account's password cannot be reset by the company. Ask the owner to use forgot password, or contact a platform admin.",
   "DOMAIN_MAIL_DISABLED": "Email delivery is disabled on this installation.",
   "MAIL_DEFAULT_APP": "Platform",
@@ -247,5 +247,17 @@
   "MAIL_EMAIL_CHANGE_BUTTON": "Confirm email",
   "MAIL_EMAIL_CHANGED_SUBJECT": "Your %s email was changed",
   "MAIL_EMAIL_CHANGED_BODY": "The email of your %s account was just changed, so this address is no longer linked to it. If this was not you, contact your admin immediately.",
-  "MAIL_EMAIL_CHANGED_BUTTON": "Open the sign-in page"
+  "MAIL_EMAIL_CHANGED_BUTTON": "Open the sign-in page",
+  "DOMAIN_COMPANY_MEMBER_TRANSITION_INVALID": "This status needs the account owner's consent. Send an invitation and wait for it to be accepted.",
+  "DOMAIN_COMPANY_MEMBER_SELF_FORBIDDEN": "You cannot suspend or remove yourself.",
+  "DOMAIN_COMPANY_INVITATION_NOT_FOUND": "Invitation not found.",
+  "DOMAIN_COMPANY_INVITATION_EXPIRED": "The invitation has expired. Ask the company to resend it.",
+  "DOMAIN_AUTHZ_LAST_COMPANY_ADMIN": "The company needs at least one active admin. Appoint another admin first.",
+  "MAIL_EXPIRY_DAYS": "This link is valid for %d days and can be used once.",
+  "MAIL_ACTIVATION_SUBJECT": "Activate your %s account",
+  "MAIL_ACTIVATION_BODY": "An account was created for you at %s. Open the link below to set your password.",
+  "MAIL_ACTIVATION_BUTTON": "Activate account",
+  "MAIL_INVITATION_SUBJECT": "Invitation to join %s",
+  "MAIL_INVITATION_BODY": "You have been invited to join %s. Sign in to accept or decline the invitation.",
+  "MAIL_INVITATION_BUTTON": "View invitation"
 }

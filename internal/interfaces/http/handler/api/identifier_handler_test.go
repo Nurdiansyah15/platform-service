@@ -486,7 +486,7 @@ func TestCompanyIdentifiers_ProtectedTargets(t *testing.T) {
 func TestCompanyIdentifiers_EmailChangeEffects(t *testing.T) {
 	ownerH, _, companyID := mustCompanyOwner(t)
 	u := newLoginUser(t)
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, ownerH).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, adminHeader()).Code)
 	markVerified(t, u.id)
 	token := mustForgotToken(t, u)
 
@@ -513,7 +513,7 @@ func TestCompanyIdentifiers_EmailChangeEffects(t *testing.T) {
 func TestIdentifiers_EmailChangeInvalidatesEveryToken(t *testing.T) {
 	ownerH, _, companyID := mustCompanyOwner(t)
 	u := newLoginUser(t)
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, ownerH).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, adminHeader()).Code)
 	setEmail := func(email string) {
 		require.Equal(t, 200, testSrv.PATCH(identifiersPath(companyID, u.id), map[string]any{"email": email}, ownerH).Code)
 	}

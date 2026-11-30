@@ -55,6 +55,9 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/users/me/email/verification` |  | User | Kirim tautan verifikasi |
 | GET | `/auth/me` | ✓ | User | User dan sesi |
 | GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih |
+| GET | `/auth/invitations` |  | User | Undangan yang menunggu jawaban |
+| POST | `/auth/invitations/{companyId}/accept` |  | User | Email wajib terverifikasi (bila ada) |
+| POST | `/auth/invitations/{companyId}/decline` |  | User |  |
 | POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru |
 | POST | `/auth/authorize` |  | User (sesi console) | Terbitkan kode SSO |
 | GET | `/auth/apps` |  | User | Menu aplikasi |
@@ -83,10 +86,11 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/companies/{companyId}/members` | ✓ | Member, atau service `users:read` | Filter `user_ids` (maks 100) |
 | POST | `/companies/{companyId}/users/{userId}/password-reset` |  | Member dengan `member.manage`, atau service `users:write` | Link sekali pakai atau email |
 | PATCH | `/companies/{companyId}/users/{userId}/identifiers` |  | Member dengan `member.manage`, atau service `users:write` | Email, telepon, username |
-| POST | `/companies/{companyId}/members` | ✓ | Member dengan `member.manage`, atau service `users:write` | User yang sudah ada |
-| POST | `/companies/{companyId}/users` |  | Member dengan `member.manage`, atau service `users:write` | Buat user sekaligus member |
+| POST | `/companies/{companyId}/members` | ✓ | Member dengan `member.manage`, atau service `users:write` | User yang sudah ada; menjadi `invited` |
+| POST | `/companies/{companyId}/users` |  | Member dengan `member.manage`, atau service `users:write` | Buat user sekaligus member; tanpa password → aktivasi |
+| POST | `/companies/{companyId}/members/{userId}/invitation/resend` |  | Member dengan `member.manage`, atau service `users:write` | Undangan, atau aktivasi bila belum punya password |
 | GET | `/companies/{companyId}/members/{userId}` |  | Member, atau service `users:read` |  |
-| PATCH | `/companies/{companyId}/members/{userId}` |  | Member dengan `member.manage`, atau service `users:write` |  |
+| PATCH | `/companies/{companyId}/members/{userId}` |  | Member dengan `member.manage`, atau service `users:write` | [Transisi status](../domain/organization.md#perubahan-status-oleh-company) |
 | DELETE | `/companies/{companyId}/members/{userId}` |  | Member dengan `member.manage`, atau service `users:write` | Menjadi `inactive` |
 | GET | `/companies/{companyId}/member-candidates` |  | Member dengan `member.manage`, atau service `users:write` | Minimal 3 karakter, maksimal 10 hasil |
 

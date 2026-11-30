@@ -49,7 +49,7 @@ func newAuthzFixture(t *testing.T) authzFixture {
 
 	f.staffEmail = testhelper.UniqueEmail("staff")
 	f.staffID = mustCreateUser(t, f.staffEmail)
-	require.Equal(t, 201, testSrv.POST(membersPath(f.companyID), map[string]any{"user_id": f.staffID}, f.ownerH).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(f.companyID), map[string]any{"user_id": f.staffID}, adminHeader()).Code)
 
 	f.svc = testhelper.BearerHeader(mustServiceToken(t, mustCreateClient(t, f.solutionID, "authz:check", "roles:write"), ""))
 	return f

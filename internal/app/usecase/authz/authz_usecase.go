@@ -28,6 +28,7 @@ import (
 )
 
 type AuthzDeps struct {
+	Console       authzservice.ConsoleSolution
 	Tx            port.Transactor
 	Outbox        port.EventOutbox
 	Assignments   authzrepo.RoleAssignmentRepository
@@ -76,7 +77,7 @@ func (uc *AuthzUseCase) AssignRole(ctx context.Context, actor *principal.Princip
 		r *roleentity.Role
 	)
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
+		if err := uc.lockMember(ctx, companyID, userID); err != nil {
 			return err
 		}
 		var err error

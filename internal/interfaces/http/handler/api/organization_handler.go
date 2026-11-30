@@ -199,7 +199,7 @@ func (h *OrganizationHandler) AddMember(c *gin.Context) {
 		return
 	}
 	actor, _ := middleware.PrincipalFrom(c)
-	resp, err := h.members.Add(c.Request.Context(), actor, param.CompanyID, req)
+	resp, err := h.members.Add(c.Request.Context(), actor, param.CompanyID, req, c.GetString("locale"))
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -210,7 +210,7 @@ func (h *OrganizationHandler) AddMember(c *gin.Context) {
 // CreateUser godoc
 //
 //	@Summary		Create user account as company member
-//	@Description	Membuat akun user baru (ber-password) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).
+//	@Description	Membuat akun user baru (tanpa password: respons memuat tautan aktivasi) sekaligus menjadikannya member company. Email sudah terdaftar → 409 (pakai POST /members).
 //	@Description	Token user wajib punya permission platform member.manage.
 //	@Tags			Companies
 //	@Security		BearerAuth
@@ -218,7 +218,7 @@ func (h *OrganizationHandler) AddMember(c *gin.Context) {
 //	@Produce		json
 //	@Param			companyId			path		string							true	"Company ID"
 //	@Param			body				body		dto.CreateCompanyUserRequest	true	"User baru"
-//	@Success		201					{object}	respond.SuccessBody{data=dto.CompanyMemberResponse}
+//	@Success		201					{object}	respond.SuccessBody{data=dto.MemberActivationResponse}
 //	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
 //	@Router			/api/v1/companies/{companyId}/users [post]
 func (h *OrganizationHandler) CreateUser(c *gin.Context) {
@@ -233,7 +233,9 @@ func (h *OrganizationHandler) CreateUser(c *gin.Context) {
 		return
 	}
 	actor, _ := middleware.PrincipalFrom(c)
-	resp, err := h.members.CreateUser(c.Request.Context(), actor, param.CompanyID, req)
+	// Respons dapat memuat tautan aktivasi sekali pakai.
+	c.Header("Cache-Control", "no-store")
+	resp, err := h.members.CreateUser(c.Request.Context(), actor, param.CompanyID, req, c.GetString("locale"))
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -537,4 +539,111 @@ func (h *OrganizationHandler) GetBranch(c *gin.Context) {
 		return
 	}
 	respond.OK(c, "branch", resp)
+}
+
+// ListInvitations godoc
+//
+//	@Summary	List my pending invitations
+//	@Tags		Auth
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Success	200		{object}	respond.SuccessBody{data=[]dto.InvitationResponse}
+//	@Failure	401,403	{object}	respond.ErrorBody
+//	@Router		/api/v1/auth/invitations [get]
+func (h *OrganizationHandler) ListInvitations(c *gin.Context) {
+	actor, _ := middleware.PrincipalFrom(c)
+	items, err := h.members.ListInvitations(c.Request.Context(), actor)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "invitations", items)
+}
+
+// AcceptInvitation godoc
+//
+//	@Summary		Accept an invitation
+//	@Description	Email akun wajib terverifikasi (bila ada). Setelah diterima, pilih company lewat switch-company.
+//	@Tags			Auth
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			companyId		path		string	true	"Company ID"
+//	@Success		200				{object}	respond.SuccessBody{data=dto.CompanyMemberResponse}
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/invitations/{companyId}/accept [post]
+func (h *OrganizationHandler) AcceptInvitation(c *gin.Context) {
+	var param dto.CompanyIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.members.AcceptInvitation(c.Request.Context(), actor, param.CompanyID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "invitation accepted", resp)
+}
+
+// DeclineInvitation godoc
+//
+//	@Summary	Decline an invitation
+//	@Tags		Auth
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Param		companyId		path		string	true	"Company ID"
+//	@Success	200				{object}	respond.SuccessBody
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router		/api/v1/auth/invitations/{companyId}/decline [post]
+func (h *OrganizationHandler) DeclineInvitation(c *gin.Context) {
+	var param dto.CompanyIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	if err := h.members.DeclineInvitation(c.Request.Context(), actor, param.CompanyID); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "invitation declined", nil)
+}
+
+// ResendInvitation godoc
+//
+//	@Summary		Resend an invitation or activation link
+//	@Description	Memperbarui masa berlaku undangan. Untuk akun tanpa password yang dibuat company ini, menerbitkan tautan aktivasi baru (delivery link atau email).
+//	@Tags			Companies
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			companyId			path		string						true	"Company ID"
+//	@Param			userId				path		string						true	"User ID"
+//	@Param			body				body		dto.ResendInvitationRequest	false	"Cara penyerahan aktivasi"
+//	@Success		200					{object}	respond.SuccessBody{data=dto.MemberActivationResponse}
+//	@Failure		401,403,404,422,429	{object}	respond.ErrorBody
+//	@Router			/api/v1/companies/{companyId}/members/{userId}/invitation/resend [post]
+func (h *OrganizationHandler) ResendInvitation(c *gin.Context) {
+	var param dto.CompanyUserParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.ResendInvitationRequest
+	// Body opsional.
+	if c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			httperror.Handle(c, err)
+			return
+		}
+	}
+	c.Header("Cache-Control", "no-store")
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.members.ResendInvitation(c.Request.Context(), actor, param.CompanyID, param.UserID, req, c.GetString("locale"))
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "invitation resent", resp)
 }

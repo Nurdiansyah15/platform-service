@@ -227,7 +227,7 @@ export interface CompanyResponse {
 }
 
 export interface CompanySummary {
-  members: { active: number; invited: number; inactive: number }
+  members: { active: number; invited: number; suspended: number; inactive: number }
   branches: number
   custom_roles: number
   role_assignments: number
@@ -270,6 +270,28 @@ export interface CompanyMemberResponse {
   joined_at: string
   /** Jumlah role assignment di company (hanya diisi di list). */
   role_count?: number
+  /** Batas waktu undangan (hanya saat invited). */
+  invitation_expires_at: string | null
+  /** false = akun belum diaktivasi. */
+  has_password: boolean
+}
+
+export interface ActivationResponse {
+  delivery: 'link' | 'email'
+  link: string | null
+  expires_at: string
+}
+
+export interface MemberActivationResponse extends CompanyMemberResponse {
+  activation: ActivationResponse | null
+}
+
+export interface InvitationResponse {
+  company: { id: string; name: string; slug: string }
+  invited_by: string | null
+  invited_at: string | null
+  expires_at: string | null
+  expired: boolean
 }
 
 export interface AddCompanyMemberRequest {
@@ -280,7 +302,7 @@ export interface AddCompanyMemberRequest {
   status?: 'active' | 'invited'
 }
 
-export type MemberStatus = 'active' | 'invited' | 'inactive'
+export type MemberStatus = 'active' | 'invited' | 'suspended' | 'inactive'
 
 /** `inactive` = member dikeluarkan (role assignment di company ikut dihapus). */
 export interface UpdateCompanyMemberRequest {

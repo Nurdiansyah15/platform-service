@@ -508,7 +508,7 @@ func TestCompanyReset_Access(t *testing.T) {
 func TestCompanyReset_LinkFlow(t *testing.T) {
 	ownerH, _, companyID := mustCompanyOwner(t)
 	u := newLoginUser(t)
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, ownerH).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, adminHeader()).Code)
 	tok := mustLogin(t, u.email, u.code)
 	old := mustResetLink(t, companyID, u.id, ownerH)
 	token := mustResetLink(t, companyID, u.id, ownerH)
@@ -601,7 +601,7 @@ func TestCompanyReset_LinkRecheckedOnUse(t *testing.T) {
 func TestCompanyReset_EmailDelivery(t *testing.T) {
 	ownerH, _, companyID := mustCompanyOwner(t)
 	u := newLoginUser(t)
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, ownerH).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": u.id}, adminHeader()).Code)
 	assert.Equal(t, 422, companyReset(companyID, u.id, "email", ownerH), "email belum terverifikasi")
 	markVerified(t, u.id)
 	w := testSrv.POST(companyResetPath(companyID, u.id), map[string]any{"delivery": "email"}, ownerH)

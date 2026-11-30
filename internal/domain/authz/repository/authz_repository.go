@@ -16,6 +16,8 @@ type RoleAssignmentRepository interface {
 	ListByMember(ctx context.Context, companyID, userID, solutionID string) ([]*entity.RoleAssignment, error)
 	// ListHolders — pasangan company & user pemegang role di semua company.
 	ListHolders(ctx context.Context, roleID string) ([]entity.RoleHolder, error)
+	// IsLastActiveHolder — user memegang role (member & akun active) dan tidak ada pemegang aktif lain.
+	IsLastActiveHolder(ctx context.Context, roleID, companyID, userID string) (bool, error)
 	// HasAny — role masih diberikan ke seseorang.
 	HasAny(ctx context.Context, roleID string) (bool, error)
 	// FindByID memuat assignment beserta ringkasan role-nya. Tidak ada → CodeAssignmentNotFound.

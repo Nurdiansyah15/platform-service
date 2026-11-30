@@ -25,15 +25,18 @@ import (
 
 // OrganizationDeps dipakai bersama CompanyUseCase, CompanyMemberUseCase, dan BranchUseCase.
 type OrganizationDeps struct {
-	Identifiers  userservice.Identifiers
-	Tx           port.Transactor
-	Outbox       port.EventOutbox
-	Companies    orgrepo.CompanyRepository
-	Members      orgrepo.CompanyMemberRepository
-	Branches     orgrepo.BranchRepository
-	Users        userrepo.UserRepository
-	CompanyQuery port.CompanyQueryReadModel
-	BranchQuery  port.OrganizationQueryReadModel
+	// Accounts menerbitkan aktivasi & email undangan. InvitationTTL — umur undangan.
+	Accounts      AccountActivator
+	InvitationTTL time.Duration
+	Identifiers   userservice.Identifiers
+	Tx            port.Transactor
+	Outbox        port.EventOutbox
+	Companies     orgrepo.CompanyRepository
+	Members       orgrepo.CompanyMemberRepository
+	Branches      orgrepo.BranchRepository
+	Users         userrepo.UserRepository
+	CompanyQuery  port.CompanyQueryReadModel
+	BranchQuery   port.OrganizationQueryReadModel
 	// RoleAssignments dipakai saat member dikeluarkan (assignment-nya ikut dihapus).
 	RoleAssignments authzrepo.RoleAssignmentRepository
 	// Sessions dipakai melepas sesi dari company saat member / company tidak lagi active.

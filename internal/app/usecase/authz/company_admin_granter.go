@@ -10,6 +10,8 @@ import (
 	"platform-service/internal/domain/authz/event"
 	authzrepo "platform-service/internal/domain/authz/repository"
 	authzservice "platform-service/internal/domain/authz/service"
+	domainerr "platform-service/internal/domain/errors"
+	orgrepo "platform-service/internal/domain/organization/repository"
 	orgservice "platform-service/internal/domain/organization/service"
 	roleconstant "platform-service/internal/domain/role/constant"
 	roleentity "platform-service/internal/domain/role/entity"
@@ -25,6 +27,7 @@ import (
 type CompanyAdminGranter struct {
 	roles       rolerepo.RoleRepository
 	assignments authzrepo.RoleAssignmentRepository
+	companies   orgrepo.CompanyRepository
 	console     authzservice.ConsoleSolution
 	// subscriptions dipakai saat GATE-SUBSCRIPTION aktif.
 	subscriptions orgservice.SubscriptionChecker
@@ -32,8 +35,8 @@ type CompanyAdminGranter struct {
 }
 
 func NewCompanyAdminGranter(roles rolerepo.RoleRepository, assignments authzrepo.RoleAssignmentRepository,
-	console authzservice.ConsoleSolution, subscriptions orgservice.SubscriptionChecker, outbox port.EventOutbox) *CompanyAdminGranter {
-	return &CompanyAdminGranter{roles: roles, assignments: assignments, console: console, subscriptions: subscriptions, outbox: outbox}
+	companies orgrepo.CompanyRepository, console authzservice.ConsoleSolution, subscriptions orgservice.SubscriptionChecker, outbox port.EventOutbox) *CompanyAdminGranter {
+	return &CompanyAdminGranter{roles: roles, assignments: assignments, companies: companies, console: console, subscriptions: subscriptions, outbox: outbox}
 }
 
 // GrantCompanyAdmin memberi company_admin (scope company) ke user beserta role turunannya.
@@ -49,6 +52,29 @@ func (g *CompanyAdminGranter) GrantCompanyAdmin(ctx context.Context, companyID, 
 		return err
 	}
 	return g.GrantLinkedRoles(ctx, companyID, userID, now)
+}
+
+// EnsureNotLast menolak bila user adalah company_admin aktif terakhir di company. Baris company
+// dikunci, sehingga dua permintaan bersamaan (mis. dua admin saling mengeluarkan) tidak lolos.
+func (g *CompanyAdminGranter) EnsureNotLast(ctx context.Context, companyID, userID string) error {
+	r, err := g.companyAdminRole(ctx)
+	if err != nil {
+		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
+			return nil // seeder console belum dijalankan
+		}
+		return err
+	}
+	if err := g.companies.Lock(ctx, companyID); err != nil {
+		return err
+	}
+	last, err := g.assignments.IsLastActiveHolder(ctx, r.ID, companyID, userID)
+	if err != nil {
+		return err
+	}
+	if last {
+		return domainerr.New(constant.CodeLastCompanyAdmin)
+	}
+	return nil
 }
 
 // IsCompanyAdminRole — role adalah company_admin milik solution console.

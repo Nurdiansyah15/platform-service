@@ -86,14 +86,15 @@ func (s CompanyStatus) String() string { return string(s) }
 type MemberStatus string
 
 const (
-	MemberStatusInvited  MemberStatus = "invited"
-	MemberStatusActive   MemberStatus = "active"
-	MemberStatusInactive MemberStatus = "inactive"
+	MemberStatusInvited   MemberStatus = "invited"
+	MemberStatusActive    MemberStatus = "active"
+	MemberStatusSuspended MemberStatus = "suspended"
+	MemberStatusInactive  MemberStatus = "inactive"
 )
 
 func NewMemberStatus(raw string) (MemberStatus, error) {
 	switch s := MemberStatus(raw); s {
-	case MemberStatusInvited, MemberStatusActive, MemberStatusInactive:
+	case MemberStatusInvited, MemberStatusActive, MemberStatusSuspended, MemberStatusInactive:
 		return s, nil
 	default:
 		return "", domainerr.New(constant.CodeMemberStatusInvalid)

@@ -43,6 +43,18 @@ func (r *PostgresCompanyRepository) Save(ctx context.Context, c *entity.Company)
 	return nil
 }
 
+func (r *PostgresCompanyRepository) Lock(ctx context.Context, id string) error {
+	var locked string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT id FROM companies WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&locked)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domainerr.New(constant.CodeCompanyNotFound)
+		}
+		return domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+	}
+	return nil
+}
+
 func (r *PostgresCompanyRepository) FindByID(ctx context.Context, id string) (*entity.Company, error) {
 	var (
 		c            entity.Company
@@ -77,13 +89,18 @@ func NewPostgresCompanyMemberRepository(db *sql.DB) *PostgresCompanyMemberReposi
 
 func (r *PostgresCompanyMemberRepository) Save(ctx context.Context, m *entity.CompanyMember) error {
 	const q = `
-		INSERT INTO company_members (company_id, user_id, status, joined_at)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO company_members (company_id, user_id, status, joined_at, invited_by, invited_at, invitation_expires_at, created_account)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (company_id, user_id) DO UPDATE SET
 			status = EXCLUDED.status,
-			joined_at = EXCLUDED.joined_at`
+			joined_at = EXCLUDED.joined_at,
+			invited_by = EXCLUDED.invited_by,
+			invited_at = EXCLUDED.invited_at,
+			invitation_expires_at = EXCLUDED.invitation_expires_at,
+			created_account = EXCLUDED.created_account`
 
-	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, m.CompanyID, m.UserID, m.Status.String(), m.JoinedAt); err != nil {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, m.CompanyID, m.UserID, m.Status.String(), m.JoinedAt,
+		m.InvitedBy, m.InvitedAt, m.InvitationExpiresAt, m.CreatedAccount); err != nil {
 		return domainerr.Wrap(constant.CodeCompanyPersistenceFailed, err)
 	}
 	return nil
@@ -103,9 +120,10 @@ func (r *PostgresCompanyMemberRepository) find(ctx context.Context, companyID, u
 		status string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT company_id, user_id, status, joined_at FROM company_members WHERE company_id = $1 AND user_id = $2`+lock,
+		`SELECT company_id, user_id, status, joined_at, invited_by, invited_at, invitation_expires_at, created_account
+		 FROM company_members WHERE company_id = $1 AND user_id = $2`+lock,
 		companyID, userID,
-	).Scan(&m.CompanyID, &m.UserID, &status, &m.JoinedAt)
+	).Scan(&m.CompanyID, &m.UserID, &status, &m.JoinedAt, &m.InvitedBy, &m.InvitedAt, &m.InvitationExpiresAt, &m.CreatedAccount)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeMemberNotFound)
@@ -192,7 +210,8 @@ func (r *PostgresCompanyMemberRepository) HasActiveAccess(ctx context.Context, c
 func (r *PostgresCompanyMemberRepository) HasOtherMembership(ctx context.Context, userID, companyID string) (bool, error) {
 	var ok bool
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM company_members WHERE user_id = $1 AND company_id <> $2 AND status <> 'inactive')`,
+		SELECT EXISTS (SELECT 1 FROM company_members WHERE user_id = $1 AND company_id <> $2 AND status <> 'inactive'
+			AND NOT (status = 'invited' AND COALESCE(invitation_expires_at < NOW(), FALSE)))`,
 		userID, companyID).Scan(&ok)
 	if err != nil {
 		return false, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)

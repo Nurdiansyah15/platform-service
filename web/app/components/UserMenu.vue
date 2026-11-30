@@ -15,6 +15,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: 'label', label: auth.user?.name ?? '', description: identifierOf(auth.user) }],
   [
     { label: 'Profil', icon: 'i-lucide-user-round', to: '/profile' },
+    { label: 'Undangan', icon: 'i-lucide-mail-open', to: '/invitations' },
     {
       label: 'Tema',
       icon: 'i-lucide-sun-moon',

@@ -81,7 +81,7 @@ Ganti email sendiri memakai token `email_change`. Alamat yang sudah dimiliki aku
 
 **Lupa password.** Identifier apa pun boleh dipakai; tautan selalu dikirim ke email akun. Request hanya menaruh pekerjaan ke antrean; akun dicari oleh worker. Langkah, respons (202), dan waktunya sama untuk akun yang ada maupun tidak.
 
-**Token** (`user_tokens`): 256 bit, hanya hash yang disimpan, sekali pakai, satu token hidup per tujuan. Token dari email berlaku `RESET_TOKEN_TTL` (30 menit), link dari admin `RESET_LINK_TTL` (24 jam). Semua token dibatalkan saat password atau email berubah. Password yang melanggar aturan tidak menghanguskan token.
+**Token** (`user_tokens`): 256 bit, hanya hash yang disimpan, sekali pakai, satu token hidup per tujuan. Token dari email berlaku `RESET_TOKEN_TTL` (30 menit), link dari admin `RESET_LINK_TTL` (24 jam), dan aktivasi `INVITATION_TTL` (7 hari). Semua token dibatalkan saat password atau email berubah. Password yang melanggar aturan tidak menghanguskan token.
 
 Link selalu menuju `CONSOLE_URL` (tidak pernah dari request) dan membawa token di fragment URL. Halaman verifikasi membutuhkan klik, agar pemindai tautan di server email tidak menghabiskan token.
 
@@ -92,7 +92,8 @@ Link selalu menuju `CONSOLE_URL` (tidak pernah dari request) dan membawa token d
 | Target | `link` | `email` |
 |---|---|---|
 | Platform admin, diri sendiri, akun tidak aktif | 403 | 403 |
-| Member (aktif atau diundang) di company lain | 403 | Boleh |
+| Baru diundang, akunnya tidak dibuat company ini | 403 | 403 |
+| Member (`active`, `suspended`, atau undangan yang belum kedaluwarsa) di company lain | 403 | Boleh |
 | Pemegang role console | Hanya pemegang seluruh permission platform; token service 403 | Boleh |
 | Email belum terverifikasi | Boleh | 422 |
 

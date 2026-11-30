@@ -23,9 +23,33 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 
 ## Member
 
-- Status: `invited`, `active`, `inactive`.
-- Member ditambahkan lewat `user_id` atau `email` milik user yang sudah ada. Member `inactive` diaktifkan ulang; member yang masih `active` atau `invited` menghasilkan 409.
+- Status: `invited`, `active`, `suspended`, `inactive`. Hanya `active` yang memberi akses.
+- Member ditambahkan lewat `user_id`, `email`, `phone`, atau `username` milik user yang sudah ada. Member yang belum `inactive` menghasilkan 409.
 - Mengeluarkan member berarti mengubah status menjadi `inactive` dan menghapus seluruh role assignment-nya di company itu. Sesinya dilepas dari company tersebut.
+- **Suspend** menghentikan akses dan melepas sesi, tetapi role dipertahankan dan berlaku lagi saat diaktifkan.
+
+### Undangan
+
+- Akun yang sudah ada selalu masuk sebagai `invited`, termasuk saat ditambah token service dan saat bergabung kembali. Hanya platform admin yang boleh langsung `active`.
+- Pemilik akun menerima atau menolak lewat `/auth/invitations` (tanpa `cid`), dalam `INVITATION_TTL` (7 hari). Menerima mewajibkan email terverifikasi bila akun punya email dan email aktif: tanpa itu, orang yang membuat akun memakai email orang lain dapat bergabung atas namanya.
+- Role boleh disiapkan untuk member `invited`, dan baru berlaku setelah `active`. Menolak atau membatalkan undangan menghapusnya.
+- **Undangan tidak memberi kuasa atas akun.** Reset password, aktivasi, dan ubah identifier memerlukan `CompanyMember.ControlsAccount`: member `active`/`suspended`, atau akun yang dibuat company itu sendiri (`created_account`, dilepas saat dikeluarkan).
+- Email undangan tidak memuat token dan dibatasi per penerima. Batas terlampaui tidak menggagalkan undangan.
+
+### Perubahan status oleh company
+
+| Dari | Boleh menjadi |
+|---|---|
+| `active` | `suspended`, `inactive` |
+| `suspended` | `active`, `inactive` |
+| `invited` | `inactive` (dibatalkan) |
+| `inactive` | Hanya lewat undangan baru |
+
+Platform admin dikecualikan dari tabel ini. Selain platform admin, tidak ada yang dapat men-suspend atau mengeluarkan dirinya sendiri (403) atau `company_admin` aktif terakhir (409, `CompanyAdminGranter.EnsureNotLast`). Larangan kedua juga berlaku saat mencabut role. Baris company dikunci, sehingga dua admin yang saling mengeluarkan tetap menyisakan satu.
+
+### Akun baru
+
+`POST /companies/{id}/users` tanpa `password` menghasilkan tautan aktivasi: `link` diserahkan admin dan tampil sekali, `email` dikirim ke pemilik. Berlaku `INVITATION_TTL` dan mengikuti [aturan link reset](authentication.md#pemulihan-akun).
 
 ## Branch
 

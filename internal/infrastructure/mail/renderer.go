@@ -29,9 +29,7 @@ var htmlTemplate = template.Must(template.New("mail").Parse(`<!doctype html>
 
 func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 	t := func(key string) string { return r.bundle.Translate(job.Locale, "MAIL_"+key) }
-	// Nama dari user tidak boleh menyisipkan baris atau tautan palsu ke badan email.
-	name := strings.Join(strings.Fields(strings.NewReplacer("://", " ", "<", " ", ">", " ").Replace(job.Name)), " ")
-	app := job.App
+	name, app := clean(job.Name), clean(job.App)
 	if app == "" {
 		app = t("DEFAULT_APP")
 	}
@@ -43,6 +41,9 @@ func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 	}
 	if job.Minutes > 0 {
 		v.Expiry, v.Ignore = fmt.Sprintf(t("EXPIRY"), job.Minutes), t("IGNORE")
+		if days := job.Minutes / (24 * 60); days >= 2 {
+			v.Expiry = fmt.Sprintf(t("EXPIRY_DAYS"), days)
+		}
 	}
 	var html bytes.Buffer
 	if err := htmlTemplate.Execute(&html, v); err != nil {
@@ -50,4 +51,10 @@ func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 	}
 	text := strings.TrimRight(strings.Join([]string{v.Greeting, v.Body, v.Link, v.Expiry, v.Ignore}, "\n\n"), "\n") + "\n"
 	return port.MailMessage{To: job.To, Subject: fmt.Sprintf(t(job.Template+"_SUBJECT"), app), Text: text, HTML: html.String()}, nil
+}
+
+// clean — nama user, company, dan aplikasi tidak boleh menyisipkan baris atau tautan palsu ke email.
+func clean(raw string) string {
+	r := strings.NewReplacer("://", " ", "www.", " ", "<", " ", ">", " ")
+	return strings.Join(strings.Fields(r.Replace(raw)), " ")
 }

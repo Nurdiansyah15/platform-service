@@ -53,6 +53,8 @@ type RecoveryDeps struct {
 	ConsoleURL string
 	// EmailTTL — umur token yang dikirim lewat email; LinkTTL — link yang diserahkan admin.
 	EmailTTL, LinkTTL time.Duration
+	// InvitationTTL — umur tautan aktivasi.
+	InvitationTTL time.Duration
 	// LimitPerIdentifier — permintaan email per identifier per jam (0 = tidak dibatasi).
 	LimitPerIdentifier int
 }
@@ -311,15 +313,13 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 			return nil, err
 		}
 	}
-	sol := uc.solution(ctx, actor.SolutionCode)
-	if actor.IsService() {
-		if s, err := uc.deps.Solutions.FindByID(ctx, actor.SolutionID); err == nil {
-			sol = s
-		}
+	sol, err := uc.actorSolution(ctx, actor)
+	if err != nil {
+		return nil, mapRecoveryDomainError(err)
 	}
 
 	resp := &dto.CompanyPasswordResetResponse{Delivery: req.Delivery}
-	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		u, err := uc.companyTarget(ctx, actor, companyID, userID)
 		if err != nil {
 			return err
@@ -383,7 +383,8 @@ func (uc *RecoveryUseCase) companyTarget(ctx context.Context, actor *principal.P
 	if m.IsRemoved() {
 		return nil, domainerr.New(orgconstant.CodeMemberNotFound)
 	}
-	if u.IsPlatformAdmin || !u.IsActive() || (actor.IsUser() && actor.UserID == u.ID) {
+	// Undangan yang belum diterima tidak memberi hak atas akun orang.
+	if !m.ControlsAccount() || u.IsPlatformAdmin || !u.IsActive() || (actor.IsUser() && actor.UserID == u.ID) {
 		return nil, domainerr.New(constant.CodeResetTargetProtected)
 	}
 	return u, nil
@@ -418,7 +419,7 @@ func (uc *RecoveryUseCase) linkTargetAllowed(ctx context.Context, u *entity.User
 		}
 		return false, err
 	}
-	if m.IsRemoved() {
+	if !m.ControlsAccount() {
 		return false, nil
 	}
 	shared, err := uc.deps.Members.HasOtherMembership(ctx, u.ID, companyID)
@@ -447,13 +448,19 @@ func (uc *RecoveryUseCase) sendTokenTo(ctx context.Context, u *entity.User, emai
 	if err != nil {
 		return err
 	}
-	t := entity.NewUserToken(u.ID, purpose, hash, uc.deps.EmailTTL, uc.now())
+	ttl := uc.deps.EmailTTL
+	if purpose == entity.PurposeActivation {
+		ttl = uc.deps.InvitationTTL
+	}
+	t := entity.NewUserToken(u.ID, purpose, hash, ttl, uc.now())
 	t.DeliveredVia, t.Email = entity.DeliveryEmail, &email
 	job := port.MailJob{
 		Kind: port.MailJobMessage, Locale: locale, Template: port.MailTemplatePasswordReset, To: email, Name: u.Name,
-		Link: uc.link(purpose, raw), Minutes: int(uc.deps.EmailTTL.Minutes()),
+		Link: uc.link(purpose, raw), Minutes: int(ttl.Minutes()),
 	}
 	switch purpose {
+	case entity.PurposeActivation:
+		job.Template = port.MailTemplateActivation
 	case entity.PurposeEmailVerification:
 		job.Template = port.MailTemplateVerifyEmail
 	case entity.PurposeEmailChange:
@@ -502,6 +509,14 @@ func (uc *RecoveryUseCase) solution(ctx context.Context, code string) *solutione
 		return nil
 	}
 	return sol
+}
+
+// actorSolution — solution pemanggil (sesi user atau client service), untuk nama dan tombol kembali.
+func (uc *RecoveryUseCase) actorSolution(ctx context.Context, actor *principal.Principal) (*solutionentity.Solution, error) {
+	if actor.IsService() {
+		return uc.deps.Solutions.FindByID(ctx, actor.SolutionID)
+	}
+	return uc.solution(ctx, actor.SolutionCode), nil
 }
 
 func (uc *RecoveryUseCase) returnURL(ctx context.Context, solutionID *string) *string {

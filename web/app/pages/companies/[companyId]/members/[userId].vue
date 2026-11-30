@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type {
+  ActivationResponse,
   BranchResponse,
   CompanyMemberResponse,
   EffectivePermission,
+  MemberActivationResponse,
   MemberStatus,
   RoleAssignmentDetail,
   RolePermissionResponse,
@@ -101,6 +103,33 @@ async function setStatus(next: MemberStatus) {
     toastError(err)
   }
 }
+
+// ── Aktivasi & undangan ──
+const activation = ref<(ActivationResponse & { name: string }) | null>(null)
+const resending = ref(false)
+
+async function resend(delivery?: 'link' | 'email') {
+  if (!member.value) return
+  resending.value = true
+  try {
+    const res = (await api.post<MemberActivationResponse>(
+      `/api/v1/companies/${ctx.companyId.value}/members/${userId.value}/invitation/resend`, delivery ? { delivery } : {},
+    )).data
+    if (res.activation) activation.value = { name: res.name, ...res.activation }
+    else toast.add({ title: 'Undangan diperbarui', color: 'success' })
+    await loadMember()
+  } catch (err) {
+    toastError(err)
+  } finally {
+    resending.value = false
+  }
+}
+
+const isSelf = computed(() => member.value?.user_id === auth.user?.id)
+/** Company hanya berkuasa atas akun yang keanggotaannya sudah disetujui (atau dibuatnya). */
+const joined = computed(() => member.value?.status === 'active' || member.value?.status === 'suspended')
+const canActivate = computed(() => member.value?.status === 'suspended'
+  || (auth.isPlatformAdmin && !!member.value && member.value.status !== 'active'))
 
 // ── Reset password ──
 const showReset = ref(false)
@@ -359,10 +388,19 @@ function scopeLabel(type: string, id: string) {
             </template>
           </div>
         </div>
-        <div v-if="member && perms.can('member.manage')" class="flex gap-2">
-          <UButton v-if="member.status !== 'active'" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
+        <div v-if="member && perms.can('member.manage')" class="flex flex-wrap gap-2">
+          <template v-if="member.status !== 'inactive' && !member.has_password">
+            <UButton icon="i-lucide-link" variant="soft" :loading="resending" @click="resend('link')">Tautan aktivasi</UButton>
+            <UButton v-if="member.email" icon="i-lucide-mail" color="neutral" variant="soft" :loading="resending" @click="resend('email')">
+              Kirim aktivasi
+            </UButton>
+          </template>
+          <UButton v-else-if="member.status === 'invited'" icon="i-lucide-send" variant="soft" :loading="resending" @click="resend()">
+            Kirim ulang undangan
+          </UButton>
+          <UButton v-if="canActivate" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
           <UButton
-            v-if="member.status !== 'inactive' && member.user_id !== auth.user?.id"
+            v-if="joined && member.has_password && !isSelf"
             icon="i-lucide-key-round"
             color="neutral"
             variant="soft"
@@ -371,7 +409,7 @@ function scopeLabel(type: string, id: string) {
             Reset password
           </UButton>
           <UButton
-            v-if="member.status !== 'inactive' && member.user_id !== auth.user?.id"
+            v-if="joined && !isSelf"
             icon="i-lucide-id-card"
             color="neutral"
             variant="soft"
@@ -379,8 +417,11 @@ function scopeLabel(type: string, id: string) {
           >
             Ubah login
           </UButton>
-          <UButton v-if="member.status !== 'inactive'" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
-            Keluarkan
+          <UButton v-if="member.status === 'active' && !isSelf" icon="i-lucide-pause" color="neutral" variant="soft" @click="setStatus('suspended')">
+            Tangguhkan
+          </UButton>
+          <UButton v-if="member.status !== 'inactive' && !isSelf" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
+            {{ member.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan' }}
           </UButton>
         </div>
       </div>
@@ -399,7 +440,7 @@ function scopeLabel(type: string, id: string) {
               v-if="canAssignHere"
               icon="i-lucide-plus"
               size="sm"
-              :disabled="!solutionId || member?.status !== 'active'"
+              :disabled="!solutionId || !member || member.status === 'inactive'"
               @click="showAssign = true"
             >
               Tambah role
@@ -413,7 +454,7 @@ function scopeLabel(type: string, id: string) {
             v-else-if="!assignments.length"
             icon="i-lucide-shield-off"
             title="Belum punya role"
-            :description="member?.status === 'active' ? 'Tambahkan role agar anggota punya akses.' : 'Aktifkan anggota dulu untuk menambahkan role.'"
+            :description="member?.status === 'inactive' ? 'Anggota sudah dikeluarkan.' : member?.status === 'active' ? 'Tambahkan role agar anggota punya akses.' : 'Role yang disiapkan sekarang berlaku setelah anggota aktif.'"
             variant="naked"
           />
           <ul v-else class="divide-y divide-default rounded-lg border border-default">
@@ -472,6 +513,8 @@ function scopeLabel(type: string, id: string) {
         </SectionCard>
       </div>
     </template>
+
+    <ActivationModal v-if="activation" :open="true" :activation="activation" @close="activation = null" />
 
     <UModal v-model:open="showAssign" title="Tambah role" :description="member ? `Untuk ${member.name}` : undefined">
       <template #body>

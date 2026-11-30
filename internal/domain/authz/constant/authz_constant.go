@@ -20,6 +20,8 @@ const (
 	CodeSolutionRequired domainerr.Code = "DOMAIN_AUTHZ_SOLUTION_REQUIRED"
 	// CodeAdminPermissionDenied — token user tidak punya permission platform untuk
 	// operasi administrasi company (mis. branch.manage).
+	// CodeLastCompanyAdmin — company_admin aktif terakhir tidak boleh dicabut / dikeluarkan.
+	CodeLastCompanyAdmin       domainerr.Code = "DOMAIN_AUTHZ_LAST_COMPANY_ADMIN"
 	CodeAdminPermissionDenied  domainerr.Code = "DOMAIN_AUTHZ_ADMIN_PERMISSION_DENIED"
 	CodeAuthzPersistenceFailed domainerr.Code = "DOMAIN_AUTHZ_PERSISTENCE_FAILED"
 	CodeAuthzQueryFailed       domainerr.Code = "DOMAIN_AUTHZ_QUERY_FAILED"

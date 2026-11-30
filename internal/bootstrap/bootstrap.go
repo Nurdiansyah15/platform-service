@@ -162,7 +162,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	revoker := session.NewRevoker(sessionRepo, outbox)
 	rateLimiter := persistence.NewPostgresRateLimiter(opts.DB)
 	loginGuard := persistence.NewPostgresLoginGuard(opts.DB, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration)
-	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, consoleLocator, subscriptionRepo, outbox)
+	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, companyRepo, consoleLocator, subscriptionRepo, outbox)
 
 	webhookCipher, err := crypto.NewAESCipher(cfg.Webhook.SecretKey)
 	if err != nil {
@@ -232,15 +232,17 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 
 	orgDeps := organization.OrganizationDeps{
-		Identifiers:  identifiers,
-		Tx:           transactor,
-		Outbox:       outbox,
-		Companies:    companyRepo,
-		Members:      memberRepo,
-		Branches:     branchRepo,
-		Users:        userRepo,
-		CompanyQuery: companyQuery,
-		BranchQuery:  orgQuery,
+		Accounts:      recoveryUC,
+		InvitationTTL: cfg.Auth.InvitationTTL,
+		Identifiers:   identifiers,
+		Tx:            transactor,
+		Outbox:        outbox,
+		Companies:     companyRepo,
+		Members:       memberRepo,
+		Branches:      branchRepo,
+		Users:         userRepo,
+		CompanyQuery:  companyQuery,
+		BranchQuery:   orgQuery,
 		// Member dikeluarkan → role assignment-nya ikut dihapus.
 		RoleAssignments: assignmentRepo,
 		// Member / company tidak lagi active → sesinya dilepas dari company.
@@ -309,6 +311,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Admin:           adminPolicy,
 	})
 	authzUC := authz.NewAuthzUseCase(authz.AuthzDeps{
+		Console:       consoleLocator,
 		CompanyAdmin:  companyAdmin,
 		Holders:       grantReader,
 		Companies:     companyRepo,
@@ -446,6 +449,7 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 	memberRepo := persistence.NewPostgresCompanyMemberRepository(p.DB)
 	console := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	return recovery.NewRecoveryUseCase(recovery.RecoveryDeps{
+		InvitationTTL:      cfg.Auth.InvitationTTL,
 		Identifiers:        userservice.NewIdentifiers(cfg.Auth.PhoneCallingCode),
 		Tx:                 persistence.NewPostgresTransactor(p.DB),
 		Outbox:             persistence.NewPostgresEventOutbox(),

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { CompanyResponse } from '~/types/api'
+import type { CompanyResponse, InvitationResponse } from '~/types/api'
 
 definePageMeta({ layout: 'auth' })
 
 const auth = useAuthStore()
 const route = useRoute()
+const api = useApi()
 const { toastError } = useApiError()
 
 const busyId = ref<string | null>(null)
@@ -49,7 +50,14 @@ async function logout() {
   await navigateTo('/login')
 }
 
-onMounted(() => auth.loadCompanies())
+const invitationCount = ref(0)
+
+onMounted(() => {
+  auth.loadCompanies()
+  api.get<InvitationResponse[]>('/api/v1/auth/invitations')
+    .then((res) => { invitationCount.value = res.data.length })
+    .catch(() => {})
+})
 </script>
 
 <template>
@@ -59,6 +67,15 @@ onMounted(() => auth.loadCompanies())
         <h1 class="text-xl font-semibold text-highlighted">Halo, {{ auth.user?.name }}</h1>
         <p class="text-sm text-muted">Pilih company yang ingin kamu kelola.</p>
       </div>
+
+      <UAlert
+        v-if="invitationCount"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-mail-open"
+        :title="`${invitationCount} undangan menunggu jawabanmu`"
+        :actions="[{ label: 'Lihat undangan', to: '/invitations', variant: 'outline' }]"
+      />
 
       <div v-if="auth.companies.length" class="space-y-2">
         <button

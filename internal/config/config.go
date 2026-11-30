@@ -101,6 +101,8 @@ type AuthConfig struct {
 	ConsoleSolutionCode string
 	// LockoutMaxAttempts & LockoutDuration — kunci pemeriksaan password per akun.
 	LockoutMaxAttempts int
+	// InvitationTTL — umur undangan dan tautan aktivasi.
+	InvitationTTL time.Duration
 	// PhoneCallingCode — kode negara untuk nomor tanpa kode negara (mis. 62).
 	PhoneCallingCode string
 	// PasswordMinLength & PasswordHistory — berlaku untuk password baru di semua solution.
@@ -236,6 +238,9 @@ func Load() (*Config, error) {
 	if cfg.Auth.ResetTokenTTL, err = parseDuration("RESET_TOKEN_TTL", "30m"); err != nil {
 		return nil, err
 	}
+	if cfg.Auth.InvitationTTL, err = parseDuration("INVITATION_TTL", "168h"); err != nil {
+		return nil, err
+	}
 	if cfg.Auth.ResetLinkTTL, err = parseDuration("RESET_LINK_TTL", "24h"); err != nil {
 		return nil, err
 	}
@@ -294,8 +299,8 @@ func (c *Config) Validate() error {
 	if n, err := strconv.Atoi(c.Auth.PhoneCallingCode); err != nil || n < 1 || n > 999 || c.Auth.PhoneCallingCode[0] == '0' || c.Auth.PhoneCallingCode[0] == '+' {
 		return fmt.Errorf("config: DEFAULT_PHONE_CALLING_CODE harus kode negara tanpa tanda +, mis. 62")
 	}
-	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute {
-		return fmt.Errorf("config: RESET_TOKEN_TTL dan RESET_LINK_TTL minimal 1m")
+	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute || c.Auth.InvitationTTL < time.Minute {
+		return fmt.Errorf("config: RESET_TOKEN_TTL, RESET_LINK_TTL, dan INVITATION_TTL minimal 1m")
 	}
 	if err := c.validateMail(); err != nil {
 		return err

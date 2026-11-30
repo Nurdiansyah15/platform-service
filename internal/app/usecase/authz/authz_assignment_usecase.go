@@ -84,7 +84,7 @@ func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal,
 	status := dto.BulkStatusUnchanged
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if req.Operation == dto.BulkOperationAssign {
-			if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
+			if err := uc.lockMember(ctx, companyID, userID); err != nil {
 				return err
 			}
 			_, created, err := uc.assign(ctx, actor, companyID, userID, r, req.ScopeValues, req.ScopeLabels)
@@ -140,7 +140,7 @@ func (uc *AuthzUseCase) ReplaceAssignments(ctx context.Context, actor *principal
 	slices.SortStableFunc(wanted, func(a, b dto.CreateRoleAssignmentRequest) int { return strings.Compare(a.RoleID, b.RoleID) })
 
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.lockActiveMember(ctx, companyID, userID); err != nil {
+		if err := uc.lockMember(ctx, companyID, userID); err != nil {
 			return err
 		}
 		current, err := uc.deps.Assignments.ListByMember(ctx, companyID, userID, solutionID)
@@ -275,15 +275,26 @@ func (uc *AuthzUseCase) revoke(ctx context.Context, actor *principal.Principal, 
 	if err := uc.ensureCanAssign(ctx, actor, a.CompanyID, a.Role.SolutionID, assignScope(a.CompanyID, roleScopes, a.Scopes)); err != nil {
 		return err
 	}
+	if !isPlatformAdmin(actor) && a.Role.Code == constant.CompanyAdminRoleCode {
+		consoleID, err := uc.deps.Console.ConsoleSolutionID(ctx)
+		if err != nil {
+			return err
+		}
+		if a.Role.SolutionID == consoleID {
+			if err := uc.deps.CompanyAdmin.EnsureNotLast(ctx, a.CompanyID, a.UserID); err != nil {
+				return err
+			}
+		}
+	}
 	if err := uc.deps.Assignments.Delete(ctx, a.ID); err != nil {
 		return err
 	}
 	return uc.deps.Outbox.Append(ctx, assignmentEvent(event.TypeRoleAssignmentDeleted, a, uc.now()))
 }
 
-// lockActiveMember mengunci keanggotaan sampai transaksi selesai; bukan member active →
-// CodeAssignmentNotMember.
-func (uc *AuthzUseCase) lockActiveMember(ctx context.Context, companyID, userID string) error {
+// lockMember mengunci keanggotaan sampai transaksi selesai; bukan member → CodeAssignmentNotMember.
+// Role boleh disiapkan untuk member invited / suspended, tetapi baru berlaku saat active.
+func (uc *AuthzUseCase) lockMember(ctx context.Context, companyID, userID string) error {
 	m, err := uc.deps.Members.FindForUpdate(ctx, companyID, userID)
 	if err != nil {
 		if isDomainCode(err, orgconstant.CodeMemberNotFound) {
@@ -291,7 +302,7 @@ func (uc *AuthzUseCase) lockActiveMember(ctx context.Context, companyID, userID 
 		}
 		return err
 	}
-	if !m.IsActive() {
+	if m.IsRemoved() {
 		return domainerr.New(constant.CodeAssignmentNotMember)
 	}
 	return nil
@@ -336,3 +347,5 @@ func canonicalUUID(raw string) string {
 	}
 	return raw
 }
+
+func isPlatformAdmin(p *principal.Principal) bool { return p.IsUser() && p.IsPlatformAdmin }

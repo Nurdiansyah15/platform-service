@@ -138,6 +138,22 @@ func (r *PostgresRoleAssignmentRepository) ListHolders(ctx context.Context, role
 	return out, nil
 }
 
+func (r *PostgresRoleAssignmentRepository) IsLastActiveHolder(ctx context.Context, roleID, companyID, userID string) (bool, error) {
+	var last bool
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT COALESCE(BOOL_OR(holder = $3), FALSE) AND COUNT(*) FILTER (WHERE holder <> $3) = 0
+		FROM (
+			SELECT DISTINCT ura.user_id AS holder
+			FROM user_role_assignments ura
+			JOIN company_members m ON m.company_id = ura.company_id AND m.user_id = ura.user_id AND m.status = 'active'
+			JOIN users u ON u.id = ura.user_id AND u.status = 'active'
+			WHERE ura.role_id = $1 AND ura.company_id = $2) h`, roleID, companyID, userID).Scan(&last)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeAuthzQueryFailed, err)
+	}
+	return last, nil
+}
+
 func (r *PostgresRoleAssignmentRepository) HasAny(ctx context.Context, roleID string) (bool, error) {
 	var ok bool
 	if err := execFromContext(ctx, r.db).QueryRowContext(ctx,

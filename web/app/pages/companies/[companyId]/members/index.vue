@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { h, resolveComponent } from 'vue'
 import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui'
-import type { CompanyMemberResponse, MemberCandidate, MemberStatus, RoleResponse } from '~/types/api'
+import type { ActivationResponse, CompanyMemberResponse, MemberActivationResponse, MemberCandidate, MemberStatus, RoleResponse } from '~/types/api'
 
 const ctx = useCompanyContext()
 const route = useRoute()
@@ -47,7 +47,7 @@ function validateNewUser(): FormError[] {
   const errors: FormError[] = []
   if (!newUser.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
   errors.push(...validateIdentifiers(newUser))
-  const weak = policy.check(newUser.password)
+  const weak = newUser.password ? policy.check(newUser.password) : ''
   if (weak) errors.push({ name: 'password', message: weak })
   return errors
 }
@@ -63,25 +63,47 @@ async function addMember() {
   const cid = ctx.companyId.value
   try {
     let added: CompanyMemberResponse
+    let issued: ActivationResponse | null = null
     if (addMode.value === 'existing') {
       if (!candidate.value) return
-      added = (await api.post<CompanyMemberResponse>(`/api/v1/companies/${cid}/members`, { user_id: candidate.value.id, status: addStatus.value })).data
+      added = (await api.post<CompanyMemberResponse>(`/api/v1/companies/${cid}/members`, { user_id: candidate.value.id, status: auth.isPlatformAdmin ? addStatus.value : 'invited' })).data
     } else {
-      added = (await api.post<CompanyMemberResponse>(`/api/v1/companies/${cid}/users`, {
-        name: newUser.name.trim(), ...filledIdentifiers(newUser), password: newUser.password, status: addStatus.value,
+      const created = (await api.post<MemberActivationResponse>(`/api/v1/companies/${cid}/users`, {
+        name: newUser.name.trim(), ...filledIdentifiers(newUser), password: newUser.password || undefined, status: addStatus.value,
       })).data
+      added = created
+      issued = created.activation
     }
+    // Link aktivasi hanya tampil sekali: tampilkan sebelum langkah lain yang bisa gagal.
+    if (issued) activation.value = { name: added.name, ...issued }
     if (makeAdmin.value) {
       const roleId = await companyAdminRoleId()
       if (roleId) await api.post(`/api/v1/companies/${cid}/users/${added.user_id}/role-assignments`, { role_id: roleId })
     }
-    toast.add({ title: `${added.name} ditambahkan`, description: makeAdmin.value ? 'Sebagai admin company.' : undefined, color: 'success' })
+    toast.add({ title: added.status === 'invited' ? `${added.name} diundang` : `${added.name} ditambahkan`, description: makeAdmin.value ? 'Sebagai admin company.' : undefined, color: 'success' })
     showAdd.value = false
     list.reload()
   } catch (err) {
     toastError(err, 'Gagal menambah anggota')
+    list.reload()
   } finally {
     adding.value = false
+  }
+}
+
+// ── Aktivasi & undangan ──
+const activation = ref<(ActivationResponse & { name: string }) | null>(null)
+
+async function resend(m: CompanyMemberResponse, delivery?: 'link' | 'email') {
+  try {
+    const res = (await api.post<MemberActivationResponse>(
+      `/api/v1/companies/${ctx.companyId.value}/members/${m.user_id}/invitation/resend`, delivery ? { delivery } : {},
+    )).data
+    if (res.activation) activation.value = { name: m.name, ...res.activation }
+    else toast.add({ title: 'Undangan diperbarui', color: 'success' })
+    list.reload()
+  } catch (err) {
+    toastError(err)
   }
 }
 
@@ -117,8 +139,18 @@ function rowActions(m: CompanyMemberResponse): DropdownMenuItem[][] {
   const items: DropdownMenuItem[][] = [[{ label: 'Lihat role & akses', icon: 'i-lucide-shield', to: `${base.value}/${m.user_id}` }]]
   if (!perms.can('member.manage')) return items
   const second: DropdownMenuItem[] = []
-  if (m.status !== 'active') second.push({ label: 'Aktifkan', icon: 'i-lucide-check', onSelect: () => setStatus(m, 'active') })
-  if (m.status !== 'inactive') second.push({ label: 'Keluarkan', icon: 'i-lucide-user-minus', color: 'error', onSelect: () => remove(m) })
+  const self = m.user_id === auth.user?.id
+  if (!m.has_password && (m.status === 'active' || m.status === 'suspended' || m.status === 'invited')) {
+    second.push({ label: 'Buat tautan aktivasi', icon: 'i-lucide-link', onSelect: () => resend(m, 'link') })
+    if (m.email) second.push({ label: 'Kirim aktivasi ke email', icon: 'i-lucide-mail', onSelect: () => resend(m, 'email') })
+  } else if (m.status === 'invited') {
+    second.push({ label: 'Kirim ulang undangan', icon: 'i-lucide-send', onSelect: () => resend(m) })
+  }
+  if (m.status === 'suspended' || (auth.isPlatformAdmin && m.status !== 'active')) {
+    second.push({ label: 'Aktifkan', icon: 'i-lucide-check', onSelect: () => setStatus(m, 'active') })
+  }
+  if (m.status === 'active' && !self) second.push({ label: 'Tangguhkan', icon: 'i-lucide-pause', onSelect: () => setStatus(m, 'suspended') })
+  if (m.status !== 'inactive' && !self) second.push({ label: m.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan', icon: 'i-lucide-user-minus', color: 'error', onSelect: () => remove(m) })
   return second.length ? [...items, second] : items
 }
 
@@ -139,7 +171,17 @@ const columns: TableColumn<CompanyMemberResponse>[] = [
       ]),
     ]),
   },
-  { accessorKey: 'status', header: 'Status', cell: ({ row }) => h(StatusBadge, { status: row.original.status }) },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ row }) => h('div', { class: 'flex flex-wrap items-center gap-2' }, [
+      h(StatusBadge, { status: row.original.status }),
+      row.original.status !== 'inactive' && !row.original.has_password ? h('span', { class: 'text-xs text-muted' }, 'Belum aktivasi') : null,
+      row.original.status === 'invited' && row.original.invitation_expires_at && new Date(row.original.invitation_expires_at) <= new Date()
+        ? h('span', { class: 'text-xs text-warning' }, 'Kedaluwarsa')
+        : null,
+    ]),
+  },
   {
     accessorKey: 'role_count',
     header: 'Role',
@@ -167,7 +209,7 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
 
     <div class="flex flex-wrap items-center gap-2">
       <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama, email, username, atau nomor" class="w-full sm:w-72" />
-      <USelect v-model="status" :items="statusOptions(['active', 'invited', 'inactive'])" placeholder="Semua status" class="w-40" />
+      <USelect v-model="status" :items="statusOptions(['active', 'invited', 'suspended', 'inactive'])" placeholder="Semua status" class="w-40" />
     </div>
 
     <UAlert v-if="list.error.value" color="error" variant="subtle" :title="list.error.value"
@@ -210,11 +252,18 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
               <UInput v-model="newUser.name" placeholder="Budi Santoso" class="w-full" />
             </UFormField>
             <IdentifierFields :state="newUser" />
-            <UFormField label="Password awal" name="password" required help="Sampaikan ke user; ia bisa menggantinya di halaman profil.">
+            <UFormField label="Password awal" name="password" help="Kosongkan agar user membuat password sendiri lewat tautan aktivasi.">
               <UInput v-model="newUser.password" type="password" autocomplete="new-password" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" class="w-full" />
             </UFormField>
           </UForm>
-          <UFormField label="Status" help="Diundang = belum aktif; bisa diaktifkan nanti.">
+          <UAlert
+            v-if="addMode === 'existing' && !auth.isPlatformAdmin"
+            color="info"
+            variant="subtle"
+            icon="i-lucide-mail-open"
+            description="User akan diundang, dan menjadi anggota setelah menerima undangan itu."
+          />
+          <UFormField v-else label="Status" help="Diundang = menjadi anggota setelah user menerima undangan.">
             <URadioGroup
               v-model="addStatus"
               orientation="horizontal"
@@ -236,5 +285,6 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
         </div>
       </template>
     </UModal>
+    <ActivationModal v-if="activation" :open="true" :activation="activation" @close="activation = null" />
   </CompanyPage>
 </template>

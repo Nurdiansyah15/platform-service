@@ -40,21 +40,28 @@ func accessibleCompany(ctx context.Context, access *service.AccessPolicy, compan
 }
 
 func mapCompanyDomainError(err error) error {
+	var ae *apperror.AppError
+	if errors.As(err, &ae) {
+		return ae
+	}
 	var de *domainerr.DomainError
 	if !errors.As(err, &de) {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case constant.CodeCompanyNotFound, constant.CodeBranchNotFound, constant.CodeMemberNotFound:
+	case constant.CodeCompanyNotFound, constant.CodeBranchNotFound, constant.CodeMemberNotFound, constant.CodeInvitationNotFound:
 		return apperror.NotFound(string(de.Code))
 	case constant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case constant.CodeCompanyAccessDenied, constant.CodeCompanyNotActive, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied:
+	case constant.CodeCompanyAccessDenied, constant.CodeCompanyNotActive, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied,
+		constant.CodeMemberSelfForbidden, userconstant.CodeResetTargetProtected:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeCompanySlugDuplicate, constant.CodeMemberAlreadyExists, constant.CodeBranchCodeDuplicate,
+	case authzconstant.CodeLastCompanyAdmin, constant.CodeCompanySlugDuplicate, constant.CodeMemberAlreadyExists, constant.CodeBranchCodeDuplicate,
 		userconstant.CodeUserEmailDuplicate, userconstant.CodeUserPhoneDuplicate, userconstant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeCompanyNameInvalid, constant.CodeCompanySlugInvalid, constant.CodeCompanyStatusInvalid,
+	case constant.CodeInvitationExpired, constant.CodeMemberTransitionInvalid, userconstant.CodeUserEmailUnverified,
+		userconstant.CodeUserEmailMissing, userconstant.CodeMailDisabled, userconstant.CodeUserPasswordReused,
+		constant.CodeCompanyNameInvalid, constant.CodeCompanySlugInvalid, constant.CodeCompanyStatusInvalid,
 		constant.CodeMemberStatusInvalid, constant.CodeMemberUserNotFound, constant.CodeMemberIdentityRequired,
 		constant.CodeTimezoneInvalid, constant.CodeOrgCodeInvalid, constant.CodeOrgNameInvalid, constant.CodeOrgStatusInvalid,
 		userconstant.CodeUserPhoneInvalid, userconstant.CodeUserUsernameInvalid, userconstant.CodeUserIdentifierRequired,

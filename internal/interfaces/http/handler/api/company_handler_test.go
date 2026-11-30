@@ -330,7 +330,7 @@ func TestCompany_Summary_Success(t *testing.T) {
 func TestCompany_List_IncludesMemberCount(t *testing.T) {
 	h, _, companyID := mustCompanyOwner(t)
 	other := mustCreateUser(t, testhelper.UniqueEmail("m"))
-	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": other}, h).Code)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": other}, adminHeader()).Code)
 
 	w := testSrv.GET("/api/v1/companies", h)
 	require.Equal(t, 200, w.Code, w.Body.String())

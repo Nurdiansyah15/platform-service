@@ -67,7 +67,7 @@ Pengelolaan webhook setelah dibuat dan pembersihan event lama [belum tersedia](.
 | `user.*` | `user_id`, `email`, `phone`, `username` (masing-masing boleh null), `name`, `status`, `is_platform_admin`, `updated_at` |
 | `user.sessions_revoked` | `user_id`, `session_ids`, `reason`, `revoked_at` |
 | `company.*` | `id`, `slug`, `name`, `status`, `timezone`, `updated_at` |
-| `company_member.*` | `company_id`, `user_id`, `status`, `joined_at` |
+| `company_member.*` | `company_id`, `user_id`, `status`, `joined_at`. `added` juga dikirim untuk undangan: baca `status`, jangan menganggap `added` = aktif |
 | `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `timezone`, `updated_at` |
 | `subscription.*` | `id`, `company_id`, `solution_id`, `plan_id`, `status`, `previous_plan_id`, `previous_status`, `updated_at` |
 | `subscription_addon.*` | `id`, `subscription_id`, `company_id`, `solution_id`, `addon_id`, `quantity`, `status`, `updated_at` |

@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, dan B1–B3 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, dan B1–B4 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -250,16 +250,22 @@ Migrasi: `add_user_identifiers`. `down` gagal dengan pesan jelas bila ada user t
 | Pembuat company | `active` | Tetap |
 | Token service | Bebas menentukan status | Sama seperti token user |
 
-- [ ] `GET /auth/invitations`, `POST /auth/invitations/{companyId}/accept|decline`: user, tanpa `cid`. Undangan kedaluwarsa (`INVITATION_TTL`, default 7 hari) tidak dapat diterima.
-- [ ] `POST /companies/{companyId}/members/{userId}/invitation/resend`. Untuk akun yang belum punya password, yang dikirim adalah aktivasi.
-- [ ] Email undangan bila target punya email. Undangan tetap muncul di console tanpa email.
-- [ ] Role boleh diberikan ke member `invited`, tetapi baru berlaku setelah `active` (`effectiveGrants` sudah menjaminnya). Menolak atau membatalkan undangan menghapus assignment-nya.
-- [ ] Status `suspended`: akses berhenti dan sesi dilepas, tetapi role **dipertahankan**. Dapat diaktifkan kembali. `inactive` tetap berarti dikeluarkan beserta role-nya.
-- [ ] Tidak dapat men-suspend/mengeluarkan diri sendiri, atau `company_admin` aktif terakhir (kecuali oleh platform admin). Aturan yang sama berlaku saat mencabut role, dengan mengunci baris company agar dua permintaan bersamaan tidak lolos.
-- [ ] Member `suspended` tidak dapat diaktifkan lewat menerima undangan atau tambah member; hanya lewat perubahan status.
-- [ ] Event: `company_member.added` saat diundang (payload memuat status) dan `company_member.updated` pada perubahan berikutnya. **Solution harus membaca status, bukan menganggap `added` = aktif.**
+- [x] `GET /auth/invitations`, `POST /auth/invitations/{companyId}/accept|decline`: user, tanpa `cid`. Undangan kedaluwarsa (`INVITATION_TTL`, default 7 hari) tidak dapat diterima.
+- [x] `POST /companies/{companyId}/members/{userId}/invitation/resend`. Untuk akun yang belum punya password, yang dikirim adalah aktivasi.
+- [x] Email undangan bila target punya email. Undangan tetap muncul di console tanpa email.
+- [x] Role boleh diberikan ke member `invited`, tetapi baru berlaku setelah `active` (`effectiveGrants` sudah menjaminnya). Menolak atau membatalkan undangan menghapus assignment-nya.
+- [x] Status `suspended`: akses berhenti dan sesi dilepas, tetapi role **dipertahankan**. Dapat diaktifkan kembali. `inactive` tetap berarti dikeluarkan beserta role-nya.
+- [x] Tidak dapat men-suspend/mengeluarkan diri sendiri, atau `company_admin` aktif terakhir (kecuali oleh platform admin). Aturan yang sama berlaku saat mencabut role, dengan mengunci baris company agar dua permintaan bersamaan tidak lolos.
+- [x] Member `suspended` tidak dapat diaktifkan lewat menerima undangan atau tambah member; hanya lewat perubahan status.
+- [x] Event: `company_member.added` saat diundang (payload memuat status) dan `company_member.updated` pada perubahan berikutnya. **Solution harus membaca status, bukan menganggap `added` = aktif.**
 
-Migrasi: `add_member_invitation_and_suspend` (CHECK status; `invited_by`, `invited_at`, `invitation_expires_at`).
+Ditambahkan saat pengerjaan:
+
+- [x] Undangan yang belum diterima tidak memberi hak reset, aktivasi, atau ubah identifier (`ControlsAccount`). Sebelumnya mengundang lalu membuat link reset cukup untuk mengambil alih akun.
+- [x] Menerima undangan mewajibkan email terverifikasi, bila akun punya email dan email aktif.
+- [x] Undangan kedaluwarsa dari company lain tidak menghalangi link reset.
+
+Migrasi: `add_member_invitation_and_suspend` (CHECK status; `invited_by`, `invited_at`, `invitation_expires_at`, `created_account`). `down` gagal dengan pesan jelas bila ada member `suspended`.
 
 **Selesai bila (Fase B):** user tanpa email dapat dibuat, diaktivasi lewat link, login dengan username, lupa password lewat admin, dikunci setelah 5 kegagalan, di-suspend, dan dipulihkan dengan role yang sama.
 

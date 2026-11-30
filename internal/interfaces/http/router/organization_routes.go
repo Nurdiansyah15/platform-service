@@ -25,6 +25,12 @@ func RegisterOrganizationRoutes(r Routes, h *api.OrganizationHandler) {
 	user.POST("", h.Create)
 	user.GET("", h.List)
 
+	// Menjawab undangan: tanpa cid, karena user belum menjadi member active.
+	inv := r.Authenticated.Group("/auth/invitations", middleware.RequireUser())
+	inv.GET("", h.ListInvitations)
+	inv.POST("/:companyId/accept", h.AcceptInvitation)
+	inv.POST("/:companyId/decline", h.DeclineInvitation)
+
 	g := r.Authenticated.Group("/companies")
 	g.GET("/:companyId", middleware.RequireUserOrService(scopeUsersRead), h.Get)
 	g.PATCH("/:companyId", middleware.RequireUserOrService(scopeOrgWrite), h.Update)
@@ -34,6 +40,7 @@ func RegisterOrganizationRoutes(r Routes, h *api.OrganizationHandler) {
 	g.GET("/:companyId/members/:userId", middleware.RequireUserOrService(scopeUsersRead), h.GetMember)
 	g.PATCH("/:companyId/members/:userId", middleware.RequireUserOrService(scopeUsersWrite), h.UpdateMember)
 	g.DELETE("/:companyId/members/:userId", middleware.RequireUserOrService(scopeUsersWrite), h.RemoveMember)
+	g.POST("/:companyId/members/:userId/invitation/resend", middleware.RequireUserOrService(scopeUsersWrite), h.ResendInvitation)
 	g.GET("/:companyId/summary", middleware.RequireUserOrService(scopeUsersRead), h.Summary)
 	g.GET("/:companyId/member-candidates", middleware.RequireUserOrService(scopeUsersWrite), h.MemberCandidates)
 	g.GET("/:companyId/branches", middleware.RequireUserOrService(scopeOrgRead), h.ListBranches)

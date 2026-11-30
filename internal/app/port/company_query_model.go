@@ -42,6 +42,8 @@ type CompanyMemberReadItem struct {
 	Name                   string
 	Status                 string
 	JoinedAt               time.Time
+	InvitationExpiresAt    *time.Time
+	HasPassword            bool
 	// RoleCount — jumlah role assignment member di company.
 	RoleCount int
 }
@@ -51,5 +53,7 @@ type CompanyQueryReadModel interface {
 	ListMembers(ctx context.Context, q CompanyMemberListReadQuery) ([]CompanyMemberReadItem, dto.Meta, error)
 	// SearchMemberCandidates — user active (email / nama cocok) yang belum member active / invited.
 	SearchMemberCandidates(ctx context.Context, companyID, search, phone string, limit int) ([]dto.MemberCandidateResponse, error)
+	// ListInvitations — undangan user yang menunggu jawaban (company active). Expired belum diisi.
+	ListInvitations(ctx context.Context, userID string) ([]dto.InvitationResponse, error)
 	Summary(ctx context.Context, companyID string) (*dto.CompanySummaryResponse, error)
 }

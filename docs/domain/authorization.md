@@ -57,7 +57,8 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 
 ## Assignment
 
-- User wajib member `active`.
+- Role boleh diberikan ke member `invited` dan `suspended`, tetapi hanya member `active` yang mendapat hak.
+- `company_admin` aktif terakhir tidak dapat dicabut (409), kecuali oleh platform admin.
 - `scope_values` wajib berisi tepat satu nilai untuk setiap scope type non-company yang dipakai role. Kunci lain ditolak 422.
 - Nilai `branch` harus branch milik company dan belum dihapus. Nilai scope custom berupa string bebas milik solution.
 - Role yang sama dengan nilai berbeda menjadi assignment terpisah; kombinasi yang sama persis menghasilkan 409.

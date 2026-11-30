@@ -12,7 +12,6 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/organization/constant"
 	"platform-service/internal/domain/organization/entity"
-	"platform-service/internal/domain/organization/event"
 	"platform-service/internal/domain/organization/service"
 	"platform-service/internal/domain/organization/valueobject"
 	userconstant "platform-service/internal/domain/user/constant"
@@ -51,53 +50,70 @@ func (uc *CompanyMemberUseCase) List(ctx context.Context, actor *principal.Princ
 	for _, it := range items {
 		out = append(out, dto.CompanyMemberResponse{
 			CompanyID: companyID, UserID: it.UserID, Email: it.Email, Phone: it.Phone, Username: it.Username, Name: it.Name, Status: it.Status, JoinedAt: it.JoinedAt,
-			RoleCount: it.RoleCount,
+			RoleCount: it.RoleCount, InvitationExpiresAt: it.InvitationExpiresAt, HasPassword: it.HasPassword,
 		})
 	}
 	return out, meta, nil
 }
 
-// Add menambahkan user terdaftar ke company. Member inactive diaktifkan kembali.
+// Add mengundang user terdaftar ke company: aktif setelah diterima pemilik akun. Platform admin
+// boleh langsung mengaktifkan. Member inactive diundang ulang.
 //
-// Required — auth: user (platform admin, atau member active dengan cid = companyId) | scope: -
-func (uc *CompanyMemberUseCase) Add(ctx context.Context, actor *principal.Principal, companyID string, req dto.AddCompanyMemberRequest) (*dto.CompanyMemberResponse, error) {
+// Required — auth: user (platform admin, atau member dengan permission member.manage) atau service | scope: users:write
+func (uc *CompanyMemberUseCase) Add(ctx context.Context, actor *principal.Principal, companyID string, req dto.AddCompanyMemberRequest, locale string) (*dto.CompanyMemberResponse, error) {
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return nil, err
+	}
+	company, err := uc.deps.Companies.FindByID(ctx, companyID)
+	if err != nil {
+		return nil, mapCompanyDomainError(err)
 	}
 	u, err := uc.resolveUser(ctx, req)
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
+	status := req.Status
+	if !isPlatformAdmin(actor) {
+		status = valueobject.MemberStatusInvited.String()
+	}
 
 	now := uc.now()
 	var m *entity.CompanyMember
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		existing, err := uc.deps.Members.Find(ctx, companyID, u.ID)
+		existing, err := uc.deps.Members.FindForUpdate(ctx, companyID, u.ID)
 		switch {
 		case err == nil:
-			if err := existing.Rejoin(req.Status, now); err != nil {
+			if err := existing.Rejoin(status, now); err != nil {
 				return err
 			}
 			m = existing
 		case isDomainCode(err, constant.CodeMemberNotFound):
-			if m, err = entity.NewCompanyMember(companyID, u.ID, req.Status, now); err != nil {
+			if m, err = entity.NewCompanyMember(companyID, u.ID, status, now); err != nil {
 				return err
 			}
 		default:
 			return err
 		}
+		if m.IsInvited() {
+			if err := m.Invite(inviterOf(actor), uc.deps.InvitationTTL, now); err != nil {
+				return err
+			}
+		}
 		if err := uc.deps.Members.Save(ctx, m); err != nil {
 			return err
+		}
+		if m.IsInvited() {
+			if err := uc.deps.Accounts.SendInvitation(ctx, u, company.Name, locale); err != nil {
+				return err
+			}
 		}
 		return uc.deps.Outbox.Append(ctx, memberAddedEvent(m))
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
-
-	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
-	}, nil
+	resp := toMemberResponse(m, u)
+	return &resp, nil
 }
 
 // memberCandidateLimit — jumlah maksimal hasil pencarian kandidat member.
@@ -133,29 +149,33 @@ func (uc *CompanyMemberUseCase) Get(ctx context.Context, actor *principal.Princi
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
-	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
-	}, nil
+	resp := toMemberResponse(m, u)
+	return &resp, nil
 }
 
-// CreateUser membuat akun user baru (ber-password) lalu menjadikannya member company dalam
-// satu transaksi. Email sudah terdaftar → 409; tambahkan sebagai member lewat Add.
+// CreateUser membuat akun user baru lalu menjadikannya member company dalam satu transaksi. Tanpa
+// password, akun diaktivasi lewat tautan sekali pakai. Identifier sudah terdaftar → 409; undang
+// lewat Add.
 //
 // Required — auth: user (platform admin, atau member dengan permission member.manage) atau service | scope: users:write
-func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal.Principal, companyID string, req dto.CreateCompanyUserRequest) (*dto.CompanyMemberResponse, error) {
+func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal.Principal, companyID string, req dto.CreateCompanyUserRequest, locale string) (*dto.MemberActivationResponse, error) {
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return nil, err
 	}
-	hash, err := uc.deps.Passwords.Prepare(ctx, nil, req.Password)
-	if err != nil {
-		return nil, mapCompanyDomainError(err)
+	var hash *string
+	if req.Password != "" {
+		h, err := uc.deps.Passwords.Prepare(ctx, nil, req.Password)
+		if err != nil {
+			return nil, mapCompanyDomainError(err)
+		}
+		hash = &h
 	}
 	now := uc.now()
 	ids, err := uc.deps.Identifiers.Build(userservice.Change{Email: req.Email, Phone: req.Phone, Username: req.Username})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
-	u, err := userentity.NewUser(userentity.NewUserParams{Identifiers: ids, Name: req.Name, PasswordHash: &hash}, now)
+	u, err := userentity.NewUser(userentity.NewUserParams{Identifiers: ids, Name: req.Name, PasswordHash: hash}, now)
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
@@ -163,35 +183,49 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
+	m.CreatedAccount = true
+	if m.IsInvited() {
+		if err := m.Invite(inviterOf(actor), uc.deps.InvitationTTL, now); err != nil {
+			return nil, mapCompanyDomainError(err)
+		}
+	}
+	var resp dto.MemberActivationResponse
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Users.Save(ctx, u); err != nil {
 			return err
 		}
-		if err := uc.deps.Passwords.Record(ctx, u.ID, hash, now); err != nil {
-			return err
-		}
 		if err := uc.deps.Members.Save(ctx, m); err != nil {
 			return err
+		}
+		if hash != nil {
+			if err := uc.deps.Passwords.Record(ctx, u.ID, *hash, now); err != nil {
+				return err
+			}
+		} else {
+			var err error
+			if resp.Activation, err = uc.deps.Accounts.IssueActivation(ctx, actor, u, companyID, req.ActivationDelivery, locale); err != nil {
+				return err
+			}
 		}
 		return uc.deps.Outbox.Append(ctx, memberAddedEvent(m))
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
-	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
-	}, nil
+	resp.CompanyMemberResponse = toMemberResponse(m, u)
+	return &resp, nil
 }
 
-// Update mengubah status member. Status inactive = member dikeluarkan: role assignment
-// user di company ini ikut dihapus (spec §8.2).
+// Update mengubah status member: suspended = akses dihentikan dengan role dipertahankan; inactive =
+// dikeluarkan beserta role-nya (spec §8.2). Mengaktifkan dari invited / inactive butuh persetujuan
+// pemilik akun, kecuali oleh platform admin.
 //
 // Required — auth: user (platform admin, atau member dengan permission member.manage) atau service | scope: users:write
 func (uc *CompanyMemberUseCase) Update(ctx context.Context, actor *principal.Principal, companyID, userID string, req dto.UpdateCompanyMemberRequest) (*dto.CompanyMemberResponse, error) {
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return nil, err
 	}
-	return uc.changeStatus(ctx, companyID, userID, req.Status)
+	return uc.changeStatus(ctx, actor, companyID, userID, req.Status)
 }
 
 // Remove mengeluarkan member: status inactive + hapus role assignment user di company ini.
@@ -202,38 +236,38 @@ func (uc *CompanyMemberUseCase) Remove(ctx context.Context, actor *principal.Pri
 	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
 		return err
 	}
-	_, err := uc.changeStatus(ctx, companyID, userID, valueobject.MemberStatusInactive.String())
+	_, err := uc.changeStatus(ctx, actor, companyID, userID, valueobject.MemberStatusInactive.String())
 	return err
 }
 
-func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, companyID, userID, status string) (*dto.CompanyMemberResponse, error) {
+func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, actor *principal.Principal, companyID, userID, status string) (*dto.CompanyMemberResponse, error) {
 	now := uc.now()
+	override := isPlatformAdmin(actor)
 	var m *entity.CompanyMember
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		var err error
-		if m, err = uc.deps.Members.Find(ctx, companyID, userID); err != nil {
+		if m, err = uc.deps.Members.FindForUpdate(ctx, companyID, userID); err != nil {
 			return err
 		}
-		changed, err := m.ChangeStatus(status)
+		wasActive := m.IsActive()
+		changed, err := m.ChangeStatus(status, override)
 		if err != nil || !changed {
 			return err
 		}
-		if err := uc.deps.Members.Save(ctx, m); err != nil {
-			return err
-		}
-		if !m.IsActive() {
-			if err := uc.deps.Sessions.DetachCompany(ctx, companyID, &userID); err != nil {
+		if !override && wasActive {
+			if actor.IsUser() && actor.UserID == userID {
+				return domainerr.New(constant.CodeMemberSelfForbidden)
+			}
+			if err := uc.deps.CompanyAdmin.EnsureNotLast(ctx, companyID, userID); err != nil {
 				return err
 			}
 		}
-		eventType := event.TypeCompanyMemberUpdated
-		if m.IsRemoved() {
-			if err := uc.deps.RoleAssignments.DeleteByMember(ctx, companyID, userID); err != nil {
+		if m.IsInvited() {
+			if err := m.Invite(inviterOf(actor), uc.deps.InvitationTTL, now); err != nil {
 				return err
 			}
-			eventType = event.TypeCompanyMemberRemoved
 		}
-		return uc.deps.Outbox.Append(ctx, memberEvent(eventType, m, now))
+		return uc.saveStatus(ctx, m, now)
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
@@ -243,9 +277,8 @@ func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, companyID, use
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
-	return &dto.CompanyMemberResponse{
-		CompanyID: companyID, UserID: u.ID, Email: u.Email.Ptr(), Phone: u.Phone.Ptr(), Username: u.Username.Ptr(), Name: u.Name, Status: m.Status.String(), JoinedAt: m.JoinedAt,
-	}, nil
+	resp := toMemberResponse(m, u)
+	return &resp, nil
 }
 
 // ensureMemberAdmin — ensureCompany + permission platform member.manage.
@@ -308,3 +341,5 @@ func (uc *CompanyMemberUseCase) searchPhone(search *string) string {
 	}
 	return uc.deps.Identifiers.NormalizePhone(*search)
 }
+
+func isPlatformAdmin(p *principal.Principal) bool { return p.IsUser() && p.IsPlatformAdmin }

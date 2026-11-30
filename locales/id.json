@@ -223,7 +223,7 @@
   "DOMAIN_EVENT_CURSOR_INVALID": "Cursor event tidak valid.",
   "DOMAIN_USER_PASSWORD_REUSED": "Password ini pernah dipakai. Gunakan password lain.",
   "DOMAIN_USER_TOKEN_INVALID": "Tautan tidak valid, sudah dipakai, atau kedaluwarsa. Minta tautan baru.",
-  "DOMAIN_USER_EMAIL_UNVERIFIED": "Email akun ini belum terverifikasi. Gunakan tautan langsung.",
+  "DOMAIN_USER_EMAIL_UNVERIFIED": "Email akun ini belum terverifikasi.",
   "DOMAIN_USER_RESET_TARGET_PROTECTED": "Password akun ini tidak dapat di-reset dari company. Minta pemilik akun memakai lupa password, atau hubungi admin platform.",
   "DOMAIN_MAIL_DISABLED": "Pengiriman email tidak aktif di instalasi ini.",
   "MAIL_DEFAULT_APP": "Platform",
@@ -247,5 +247,17 @@
   "MAIL_EMAIL_CHANGE_BUTTON": "Konfirmasi email",
   "MAIL_EMAIL_CHANGED_SUBJECT": "Email akun %s diganti",
   "MAIL_EMAIL_CHANGED_BODY": "Email akunmu di %s baru saja diganti, sehingga alamat ini tidak lagi terhubung. Bila bukan kamu yang melakukannya, segera hubungi admin.",
-  "MAIL_EMAIL_CHANGED_BUTTON": "Buka halaman masuk"
+  "MAIL_EMAIL_CHANGED_BUTTON": "Buka halaman masuk",
+  "DOMAIN_COMPANY_MEMBER_TRANSITION_INVALID": "Status ini butuh persetujuan pemilik akun. Kirim undangan, lalu tunggu diterima.",
+  "DOMAIN_COMPANY_MEMBER_SELF_FORBIDDEN": "Anda tidak dapat menonaktifkan atau mengeluarkan diri sendiri.",
+  "DOMAIN_COMPANY_INVITATION_NOT_FOUND": "Undangan tidak ditemukan.",
+  "DOMAIN_COMPANY_INVITATION_EXPIRED": "Undangan sudah kedaluwarsa. Minta pengelola company mengirim ulang.",
+  "DOMAIN_AUTHZ_LAST_COMPANY_ADMIN": "Company harus punya minimal satu admin aktif. Tunjuk admin lain dulu.",
+  "MAIL_EXPIRY_DAYS": "Tautan ini berlaku %d hari dan hanya dapat dipakai sekali.",
+  "MAIL_ACTIVATION_SUBJECT": "Aktifkan akun %s",
+  "MAIL_ACTIVATION_BODY": "Akun untukmu di %s sudah dibuat. Buka tautan berikut untuk membuat password.",
+  "MAIL_ACTIVATION_BUTTON": "Aktifkan akun",
+  "MAIL_INVITATION_SUBJECT": "Undangan bergabung ke %s",
+  "MAIL_INVITATION_BODY": "Kamu diundang bergabung ke %s. Masuk ke akunmu untuk menerima atau menolak undangan.",
+  "MAIL_INVITATION_BUTTON": "Lihat undangan"
 }

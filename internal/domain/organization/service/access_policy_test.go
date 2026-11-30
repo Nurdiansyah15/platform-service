@@ -37,6 +37,7 @@ func (f fakeMembers) HasActiveAccess(context.Context, string, string) (bool, err
 
 type fakeCompanies map[string]valueobject.CompanyStatus
 
+func (f fakeCompanies) Lock(context.Context, string) error          { return nil }
 func (f fakeCompanies) Save(context.Context, *entity.Company) error { return nil }
 func (f fakeCompanies) FindByID(_ context.Context, id string) (*entity.Company, error) {
 	if s, ok := f[id]; ok {
