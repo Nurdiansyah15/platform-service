@@ -176,6 +176,39 @@ definitions:
       value:
         type: string
     type: object
+  dto.AuditLogResponse:
+    properties:
+      action:
+        type: string
+      actor_id:
+        type: string
+      actor_name:
+        type: string
+      actor_type:
+        type: string
+      company_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      ip:
+        type: string
+      metadata:
+        type: object
+      request_id:
+        type: string
+      solution_id:
+        type: string
+      target_id:
+        type: string
+      target_name:
+        type: string
+      target_type:
+        type: string
+      user_agent:
+        type: string
+    type: object
   dto.AuthTokenResponse:
     properties:
       access_token:
@@ -2544,6 +2577,92 @@ paths:
       summary: Replace add-on benefits
       tags:
       - Add-ons
+  /api/v1/admin/audit-logs:
+    get:
+      parameters:
+      - description: Action — kode aksi, atau awalan bila diakhiri titik (mis. "auth.").
+        in: query
+        maxLength: 100
+        name: action
+        type: string
+      - in: query
+        maxLength: 100
+        name: actor_id
+        type: string
+      - enum:
+        - user
+        - admin
+        - service
+        - system
+        - anonymous
+        in: query
+        name: actor_type
+        type: string
+      - in: query
+        name: company_id
+        type: string
+      - in: query
+        name: from
+        type: string
+      - in: query
+        name: limit
+        type: integer
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: solution_id
+        type: string
+      - in: query
+        name: sort_by
+        type: string
+      - in: query
+        name: sort_type
+        type: string
+      - in: query
+        maxLength: 100
+        name: target_id
+        type: string
+      - in: query
+        maxLength: 50
+        name: target_type
+        type: string
+      - in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AuditLogResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List platform audit logs
+      tags:
+      - Audit
   /api/v1/admin/summary:
     get:
       description: Jumlah user, company, solution, dan client aktif untuk dashboard
@@ -3687,6 +3806,100 @@ paths:
       summary: Update company
       tags:
       - Companies
+  /api/v1/companies/{companyId}/audit-logs:
+    get:
+      description: Identitas dan alamat platform admin disamarkan bagi selain platform
+        admin.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Action — kode aksi, atau awalan bila diakhiri titik (mis. "auth.").
+        in: query
+        maxLength: 100
+        name: action
+        type: string
+      - in: query
+        maxLength: 100
+        name: actor_id
+        type: string
+      - enum:
+        - user
+        - admin
+        - service
+        - system
+        - anonymous
+        in: query
+        name: actor_type
+        type: string
+      - in: query
+        name: from
+        type: string
+      - in: query
+        name: limit
+        type: integer
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: solution_id
+        type: string
+      - in: query
+        name: sort_by
+        type: string
+      - in: query
+        name: sort_type
+        type: string
+      - in: query
+        maxLength: 100
+        name: target_id
+        type: string
+      - in: query
+        maxLength: 50
+        name: target_type
+        type: string
+      - in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AuditLogResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List company audit logs
+      tags:
+      - Audit
   /api/v1/companies/{companyId}/branches:
     get:
       parameters:

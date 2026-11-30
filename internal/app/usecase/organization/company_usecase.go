@@ -25,6 +25,7 @@ import (
 
 // OrganizationDeps dipakai bersama CompanyUseCase, CompanyMemberUseCase, dan BranchUseCase.
 type OrganizationDeps struct {
+	Audit port.AuditLog
 	// Accounts menerbitkan aktivasi & email undangan. InvitationTTL — umur undangan.
 	Accounts      AccountActivator
 	InvitationTTL time.Duration

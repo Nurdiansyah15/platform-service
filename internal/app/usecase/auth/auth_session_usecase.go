@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	"platform-service/internal/domain/authsession/constant"
 	"platform-service/internal/domain/authsession/event"
 )
@@ -74,6 +75,12 @@ func (uc *AuthUseCase) detectReuse(ctx context.Context, tokenHash string) error 
 		return nil
 	}
 	return uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: auditconstant.ActionRefreshTokenReused, TargetType: auditconstant.TargetUser, TargetID: rotated.UserID,
+			Metadata: map[string]any{"session_id": rotated.SessionID},
+		}); err != nil {
+			return err
+		}
 		return uc.deps.Revoker.Session(ctx, rotated.UserID, rotated.SessionID, event.ReasonRefreshTokenReuse, now)
 	})
 }

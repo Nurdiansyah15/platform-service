@@ -92,6 +92,7 @@ func eventTypesFor(t *testing.T, companyID string) []string {
 		require.NoError(t, rows.Scan(&e))
 		out = append(out, e)
 	}
+	require.NoError(t, rows.Err())
 	return out
 }
 

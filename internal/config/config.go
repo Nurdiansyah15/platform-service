@@ -53,6 +53,8 @@ const devWebhookSecretKey = "ZGV2LW9ubHktd2ViaG9vay1zZWNyZXQta2V5LTMyYiE="
 const devMailSecretKey = "ZGV2LW9ubHktbWFpbC1zZWNyZXQta2V5LTMyYnl0ZSE="
 
 type AppConfig struct {
+	// AuditRetention — masa simpan jejak audit; 0 = selamanya.
+	AuditRetention  time.Duration
 	Env             string
 	Port            string
 	LogFormat       string
@@ -241,6 +243,9 @@ func Load() (*Config, error) {
 	if cfg.Auth.InvitationTTL, err = parseDuration("INVITATION_TTL", "168h"); err != nil {
 		return nil, err
 	}
+	if cfg.App.AuditRetention, err = parseDuration("AUDIT_RETENTION", "8760h"); err != nil {
+		return nil, err
+	}
 	if cfg.Auth.ResetLinkTTL, err = parseDuration("RESET_LINK_TTL", "24h"); err != nil {
 		return nil, err
 	}
@@ -301,6 +306,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute || c.Auth.InvitationTTL < time.Minute {
 		return fmt.Errorf("config: RESET_TOKEN_TTL, RESET_LINK_TTL, dan INVITATION_TTL minimal 1m")
+	}
+	if c.App.AuditRetention != 0 && c.App.AuditRetention < 720*time.Hour {
+		return fmt.Errorf("config: AUDIT_RETENTION minimal 720h, atau 0 untuk menyimpan selamanya")
 	}
 	if err := c.validateMail(); err != nil {
 		return err

@@ -46,12 +46,13 @@ const (
 	PermBranchManage  = "branch.manage"  // tambah / ubah / hapus branch
 	PermRoleManage    = "role.manage"    // buat / ubah / hapus role custom & permission-nya
 	PermRoleAssign    = "role.assign"    // beri / cabut role
+	PermAuditRead     = "audit.read"     // lihat jejak audit company
 
 	// CompanyAdminRoleCode — role global sistem di solution console berisi semua permission
 	// platform. Diberikan otomatis ke pembuat company.
 	CompanyAdminRoleCode = "company_admin"
 	// PlatformCatalogVersion — versi katalog permission platform di solution console.
-	PlatformCatalogVersion = "platform-2026.11.24"
+	PlatformCatalogVersion = "platform-2026.12.01"
 )
 
 // PlatformPermissionGroup — satu group tampilan katalog permission platform.
@@ -83,4 +84,5 @@ var PlatformPermissions = []PlatformPermission{
 	{PermBranchManage, "Kelola cabang", "Menambah, mengubah, dan menghapus cabang.", PlatformGroupOrganization},
 	{PermRoleManage, "Kelola role custom", "Membuat, mengubah, dan menghapus role custom beserta permission-nya.", PlatformGroupAccess},
 	{PermRoleAssign, "Beri & cabut role", "Memberi dan mencabut role anggota pada scope yang dimiliki.", PlatformGroupAccess},
+	{PermAuditRead, "Lihat audit", "Melihat jejak audit company.", PlatformGroupAccess},
 }

@@ -80,6 +80,7 @@ Member aktif boleh membaca data company. Untuk **menulis**, token user memerluka
 | `branch.manage` | Menambah, mengubah, dan menghapus branch |
 | `role.manage` | Mengelola custom role dan permission-nya |
 | `role.assign` | Memberi dan mencabut role |
+| `audit.read` | Melihat [jejak audit](audit.md) company |
 
 - Platform admin dan token service dibebaskan dari pemeriksaan ini. Untuk token service, izin bisnis user ditegakkan oleh backend solution.
 - `branch.manage` level branch cukup untuk mengubah atau menghapus branch itu; membuat branch membutuhkan level company.

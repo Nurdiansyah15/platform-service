@@ -644,3 +644,25 @@ export interface AppError {
   message: string
   fields: Record<string, string>
 }
+
+// ── Audit ───────────────────────────────────────────────────────────────────
+export type AuditActorType = 'user' | 'admin' | 'service' | 'system' | 'anonymous'
+
+/** Di log company, identitas & alamat platform admin selalu null. */
+export interface AuditLogResponse {
+  id: number
+  action: string
+  actor_type: AuditActorType
+  actor_id: string | null
+  actor_name: string | null
+  company_id: string | null
+  solution_id: string | null
+  target_type: string | null
+  target_id: string | null
+  target_name: string | null
+  metadata: Record<string, unknown>
+  ip: string | null
+  user_agent: string | null
+  request_id: string | null
+  created_at: string
+}

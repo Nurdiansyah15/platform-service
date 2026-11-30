@@ -5,11 +5,13 @@ import (
 	"time"
 
 	"platform-service/internal/app/apperror"
+	"platform-service/internal/app/audit"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/session"
 	"platform-service/internal/app/usecase/user"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	"platform-service/internal/domain/authsession/constant"
 	"platform-service/internal/domain/authsession/entity"
 	"platform-service/internal/domain/authsession/event"
@@ -19,6 +21,7 @@ import (
 	solutionentity "platform-service/internal/domain/solution/entity"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
+	userentity "platform-service/internal/domain/user/entity"
 	userrepo "platform-service/internal/domain/user/repository"
 	userservice "platform-service/internal/domain/user/service"
 )
@@ -48,6 +51,7 @@ type AuthDeps struct {
 	// ConsoleSolutionCode — solution console platform; hanya sesinya yang boleh
 	// menerbitkan authorization code SSO ke solution lain.
 	ConsoleSolutionCode string
+	Audit               port.AuditLog
 }
 
 // refreshReuseGrace — refresh token lama yang dipakai lagi dalam rentang ini dianggap refresh
@@ -112,6 +116,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 		return nil, mapAuthDomainError(err)
 	}
 	if matched := uc.deps.Hasher.Verify(hash, req.Password); !matched || !known || !unlocked {
+		uc.auditLoginFailure(ctx, sol.ID, u, unlocked)
 		return nil, mapAuthDomainError(domainerr.New(constant.CodeInvalidCredentials))
 	}
 	if err := uc.deps.Guard.Clear(ctx, guardKey); err != nil {
@@ -119,6 +124,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 	}
 	// Status dicek setelah password benar agar tidak membocorkan status akun.
 	if !u.IsActive() {
+		uc.deps.Audit.RecordDetached(ctx, loginEntry(auditconstant.ActionLoginFailed, sol.ID, u.ID, map[string]any{"reason": "user_not_active"}))
 		return nil, mapAuthDomainError(domainerr.New(constant.CodeUserNotActive))
 	}
 
@@ -139,13 +145,38 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 		if !current.HasPassword() || *current.PasswordHash != hash {
 			return domainerr.New(constant.CodeInvalidCredentials)
 		}
-		resp, err = uc.startSession(ctx, sessionStart{UserID: u.ID, Solution: sol, CompanyID: companyID, Client: client})
-		return err
+		if resp, err = uc.startSession(ctx, sessionStart{UserID: u.ID, Solution: sol, CompanyID: companyID, Client: client}); err != nil {
+			return err
+		}
+		e := loginEntry(auditconstant.ActionLogin, sol.ID, u.ID, map[string]any{"session_id": resp.SessionID})
+		e.CompanyID = companyID
+		return uc.deps.Audit.Record(audit.WithActor(ctx, audit.UserActor(u.ID, u.IsPlatformAdmin)), e)
 	})
 	if err != nil {
 		return nil, asAppError(err)
 	}
 	return resp, nil
+}
+
+// auditLoginFailure mencatat login gagal. Identifier yang diketik tidak pernah dicatat: user sering
+// salah mengetik password di kolom itu. Dipanggil juga untuk akun yang tidak ada agar waktunya sama.
+func (uc *AuthUseCase) auditLoginFailure(ctx context.Context, solutionID string, u *userentity.User, unlocked bool) {
+	action, userID := auditconstant.ActionLoginFailed, ""
+	if !unlocked {
+		action = auditconstant.ActionLoginLocked
+	}
+	if u != nil {
+		userID = u.ID
+	}
+	uc.deps.Audit.RecordDetached(ctx, loginEntry(action, solutionID, userID, nil))
+}
+
+func loginEntry(action, solutionID, userID string, meta map[string]any) port.AuditEntry {
+	e := port.AuditEntry{Action: action, SolutionID: &solutionID, Metadata: meta}
+	if userID != "" {
+		e.TargetType, e.TargetID = auditconstant.TargetUser, userID
+	}
+	return e
 }
 
 // sessionStart — parameter pembuatan sesi baru (login password atau tukar kode SSO).

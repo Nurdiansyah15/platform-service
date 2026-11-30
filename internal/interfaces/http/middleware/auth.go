@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"platform-service/internal/app/apperror"
+	"platform-service/internal/app/audit"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/interfaces/http/httperror"
@@ -28,6 +29,7 @@ func Authenticate(authn port.TokenAuthenticator) gin.HandlerFunc {
 			return
 		}
 		c.Set(principalKey, p)
+		c.Request = c.Request.WithContext(audit.WithPrincipal(c.Request.Context(), p))
 		c.Next()
 	}
 }

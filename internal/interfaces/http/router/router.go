@@ -31,6 +31,7 @@ type Handlers struct {
 	Perm     *api.PermissionHandler
 	Role     *api.RoleHandler
 	Authz    *api.AuthzHandler
+	Audit    *api.AuditHandler
 	Webhook  *api.WebhookHandler
 	Dash     *api.DashboardHandler
 }
@@ -43,6 +44,7 @@ type Deps struct {
 	Origins port.OriginAllowlist
 	// Limiter — rate limit per IP di endpoint auth publik.
 	Limiter  port.RateLimiter
+	Audit    port.AuditLog
 	Handlers Handlers
 }
 
@@ -77,6 +79,7 @@ func Setup(d Deps) *gin.Engine {
 		middleware.RequestID(),
 		middleware.CORS(d.Config.CORS.AllowOrigins, d.Origins),
 		middleware.Locale(),
+		middleware.AuditOrigin(),
 		middleware.RequestLogger(d.Logger),
 		httperror.Middleware(d.Logger),
 	)
@@ -92,7 +95,7 @@ func Setup(d Deps) *gin.Engine {
 		TokenLimit:    middleware.IPRateLimit(d.Limiter, "token", limits.TokenPerIP, limits.Window, nil),
 		OAuthLimit:    middleware.IPRateLimit(d.Limiter, "oauth", limits.TokenPerIP, limits.Window, api.WriteOAuthRateLimited),
 		V1:            v1,
-		Authenticated: v1.Group("", middleware.Authenticate(d.Authenticator)),
+		Authenticated: v1.Group("", middleware.Authenticate(d.Authenticator), middleware.AuditDenied(d.Audit, d.Limiter)),
 		Deployment:    middleware.NewDeploymentGuard(d.Config.App.DeploymentMode),
 	}
 	registerDomainRoutes(routes, d.Handlers)
@@ -119,5 +122,6 @@ func registerDomainRoutes(r Routes, h Handlers) {
 	RegisterRoleRoutes(r, h.Role)
 	RegisterAuthzRoutes(r, h.Authz)
 	RegisterWebhookRoutes(r, h.Webhook)
+	RegisterAuditRoutes(r, h.Audit)
 	RegisterDashboardRoutes(r, h.Dash)
 }

@@ -259,5 +259,7 @@
   "MAIL_ACTIVATION_BUTTON": "Aktifkan akun",
   "MAIL_INVITATION_SUBJECT": "Undangan bergabung ke %s",
   "MAIL_INVITATION_BODY": "Kamu diundang bergabung ke %s. Masuk ke akunmu untuk menerima atau menolak undangan.",
-  "MAIL_INVITATION_BUTTON": "Lihat undangan"
+  "MAIL_INVITATION_BUTTON": "Lihat undangan",
+  "DOMAIN_AUDIT_PERSISTENCE_FAILED": "Gagal menyimpan jejak audit.",
+  "DOMAIN_AUDIT_QUERY_FAILED": "Gagal memuat jejak audit."
 }

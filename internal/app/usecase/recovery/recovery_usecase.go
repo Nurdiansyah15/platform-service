@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"platform-service/internal/app/apperror"
+	"platform-service/internal/app/audit"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/password"
 	"platform-service/internal/app/usecase/session"
 	"platform-service/internal/app/usecase/user"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	sessionevent "platform-service/internal/domain/authsession/event"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzrepo "platform-service/internal/domain/authz/repository"
@@ -35,6 +37,7 @@ type RecoveryDeps struct {
 	Identifiers service.Identifiers
 	Tx          port.Transactor
 	Outbox      port.EventOutbox
+	Audit       port.AuditLog
 	Users       userrepo.UserRepository
 	Tokens      userrepo.UserTokenRepository
 	Passwords   *password.Manager
@@ -129,6 +132,9 @@ func (uc *RecoveryUseCase) ProcessForgot(ctx context.Context, job port.MailJob) 
 		if !u.IsActive() || u.Identifiers != found.Identifiers || u.Email.Value() == "" {
 			return nil
 		}
+		if err := uc.auditIssued(ctx, auditconstant.ActionUserResetIssued, u.ID, "", entity.DeliveryEmail); err != nil {
+			return err
+		}
 		return uc.sendToken(ctx, u, entity.PurposePasswordReset, sol, job.Locale)
 	})
 }
@@ -188,6 +194,13 @@ func (uc *RecoveryUseCase) Reset(ctx context.Context, req dto.ResetPasswordReque
 			if !ok {
 				return invalid
 			}
+		}
+		// Pemegang token bertindak sebagai pemilik akun.
+		ctx = audit.WithActor(ctx, audit.UserActor(u.ID, u.IsPlatformAdmin))
+		e := user.AuditEntry(auditconstant.ActionUserPasswordChanged, u.ID, map[string]any{"method": string(tok.Purpose), "delivery": string(tok.DeliveredVia)})
+		e.CompanyID = tok.CompanyID
+		if err := uc.deps.Audit.Record(ctx, e); err != nil {
+			return err
 		}
 		u.SetPassword(newHash, now)
 		if err := uc.deps.Users.Save(ctx, u); err != nil {
@@ -265,12 +278,16 @@ func (uc *RecoveryUseCase) VerifyEmail(ctx context.Context, req dto.VerifyEmailR
 		if !u.IsActive() {
 			return invalid
 		}
+		ctx = audit.WithActor(ctx, audit.UserActor(u.ID, u.IsPlatformAdmin))
 		if tok.Purpose == entity.PurposeEmailChange {
-			if err := uc.ApplyIdentifiers(ctx, u, service.Change{Email: tok.Email}, locale); err != nil {
+			if err := uc.ApplyIdentifiers(ctx, u, service.Change{Email: tok.Email}, "", locale); err != nil {
 				return err
 			}
 		} else if *tok.Email != u.Email.Value() {
 			return invalid
+		}
+		if err := uc.deps.Audit.Record(ctx, user.AuditEntry(auditconstant.ActionUserEmailVerified, u.ID, nil)); err != nil {
+			return err
 		}
 		u.MarkEmailVerified(now)
 		if err := uc.deps.Users.Save(ctx, u); err != nil {
@@ -329,6 +346,9 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 				return domainerr.New(constant.CodeUserEmailUnverified)
 			}
 			resp.ExpiresAt = uc.now().UTC().Add(uc.deps.EmailTTL)
+			if err := uc.auditIssued(ctx, auditconstant.ActionUserResetIssued, u.ID, companyID, entity.DeliveryEmail); err != nil {
+				return err
+			}
 			return uc.sendToken(ctx, u, entity.PurposePasswordReset, sol, locale)
 		}
 
@@ -357,12 +377,19 @@ func (uc *RecoveryUseCase) CompanyReset(ctx context.Context, actor *principal.Pr
 		}
 		link := uc.link(entity.PurposePasswordReset, raw)
 		resp.Link, resp.ExpiresAt = &link, t.ExpiresAt
-		return nil
+		return uc.auditIssued(ctx, auditconstant.ActionUserResetIssued, u.ID, companyID, entity.DeliveryLink)
 	})
 	if err != nil {
 		return nil, mapRecoveryDomainError(err)
 	}
 	return resp, nil
+}
+
+// auditIssued mencatat penerbitan link reset / aktivasi (tanpa link-nya).
+func (uc *RecoveryUseCase) auditIssued(ctx context.Context, action, userID, companyID string, delivery entity.TokenDelivery) error {
+	e := user.AuditEntry(action, userID, map[string]any{"delivery": string(delivery)})
+	e.CompanyID = &companyID
+	return uc.deps.Audit.Record(ctx, e)
 }
 
 // companyTarget memuat member yang akan diubah admin company, dengan kunci baris. Bukan member →

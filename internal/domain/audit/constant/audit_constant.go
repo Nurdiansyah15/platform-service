@@ -1,0 +1,58 @@
+// Package constant berisi katalog aksi audit.
+package constant
+
+import domainerr "platform-service/internal/domain/errors"
+
+const (
+	CodeAuditPersistenceFailed domainerr.Code = "DOMAIN_AUDIT_PERSISTENCE_FAILED"
+	CodeAuditQueryFailed       domainerr.Code = "DOMAIN_AUDIT_QUERY_FAILED"
+)
+
+// Aksi yang tidak punya event outbox. Aksi lain memakai nama event-nya (mis. company_member.added).
+const (
+	ActionLogin              = "auth.login"
+	ActionSSOLogin           = "auth.sso_login"
+	ActionLoginFailed        = "auth.login_failed"
+	ActionLoginLocked        = "auth.login_locked"
+	ActionRefreshTokenReused = "auth.refresh_token_reused"
+	ActionClientAuthFailed   = "auth.client_failed"
+	ActionAccessDenied       = "access.denied"
+
+	ActionUserCreated              = "user.created"
+	ActionUserPlatformAdminChanged = "user.platform_admin_changed"
+	ActionUserPasswordChanged      = "user.password_changed"
+	ActionUserPasswordCheckFailed  = "user.password_check_failed"
+	ActionUserResetIssued          = "user.password_reset_issued"
+	ActionUserActivationIssued     = "user.activation_issued"
+	ActionUserIdentifiersChanged   = "user.identifiers_changed"
+	ActionUserEmailChangeRequested = "user.email_change_requested"
+	ActionUserEmailVerified        = "user.email_verified"
+
+	ActionClientCreated          = "client.created"
+	ActionClientUpdated          = "client.updated"
+	ActionClientRevoked          = "client.revoked"
+	ActionClientSecretRotated    = "client.secret_rotated"
+	ActionSolutionCreated        = "solution.created"
+	ActionSolutionUpdated        = "solution.updated"
+	ActionWebhookEndpointCreated = "webhook_endpoint.created"
+)
+
+const (
+	TargetUser            = "user"
+	TargetCompany         = "company"
+	TargetBranch          = "branch"
+	TargetRole            = "role"
+	TargetSubscription    = "subscription"
+	TargetClient          = "client"
+	TargetSolution        = "solution"
+	TargetWebhookEndpoint = "webhook_endpoint"
+	TargetRoute           = "route"
+)
+
+const (
+	ActorUser      = "user"
+	ActorAdmin     = "admin" // platform admin
+	ActorService   = "service"
+	ActorSystem    = "system"
+	ActorAnonymous = "anonymous"
+)

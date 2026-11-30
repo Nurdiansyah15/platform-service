@@ -9,6 +9,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	domainerr "platform-service/internal/domain/errors"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	"platform-service/internal/domain/solutionclient/constant"
@@ -28,6 +29,8 @@ type SolutionClientDeps struct {
 	Solutions solutionrepo.SolutionRepository
 	Tokens    port.TokenIssuer
 	Logger    *slog.Logger
+	Tx        port.Transactor
+	Audit     port.AuditLog
 }
 
 type SolutionClientUseCase struct {
@@ -66,7 +69,7 @@ func (uc *SolutionClientUseCase) Create(ctx context.Context, solutionID string, 
 	if err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, c); err != nil {
+	if err := uc.save(ctx, c, auditconstant.ActionClientCreated, map[string]any{"name": c.Name, "scopes": c.Scopes.Values()}); err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
 	return &dto.SolutionClientWithSecretResponse{SolutionClientResponse: toResponse(c), ClientSecret: secret}, nil
@@ -112,7 +115,7 @@ func (uc *SolutionClientUseCase) Update(ctx context.Context, id string, req dto.
 	if err := c.Update(req.Name, req.Scopes, uc.now()); err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, c); err != nil {
+	if err := uc.save(ctx, c, auditconstant.ActionClientUpdated, map[string]any{"name": c.Name, "scopes": c.Scopes.Values()}); err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
 	resp := toResponse(c)
@@ -130,7 +133,7 @@ func (uc *SolutionClientUseCase) Revoke(ctx context.Context, id string) (*dto.So
 	}
 	if c.IsActive() {
 		c.Revoke(uc.now())
-		if err := uc.deps.Repo.Save(ctx, c); err != nil {
+		if err := uc.save(ctx, c, auditconstant.ActionClientRevoked, nil); err != nil {
 			return nil, mapSolutionClientDomainError(err)
 		}
 	}
@@ -154,7 +157,7 @@ func (uc *SolutionClientUseCase) RotateSecret(ctx context.Context, id string) (*
 	if err := c.RotateSecret(secretHash, uc.now()); err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, c); err != nil {
+	if err := uc.save(ctx, c, auditconstant.ActionClientSecretRotated, nil); err != nil {
 		return nil, mapSolutionClientDomainError(err)
 	}
 	return &dto.SolutionClientWithSecretResponse{SolutionClientResponse: toResponse(c), ClientSecret: secret}, nil
@@ -181,11 +184,13 @@ func (uc *SolutionClientUseCase) IssueToken(ctx context.Context, req dto.ClientC
 		if isDomainCode(err, constant.CodeClientNotFound) {
 			// Tetap hitung hash agar waktu respons setara dengan client yang ada.
 			_ = hashSecret(req.ClientSecret)
+			uc.auditAuthFailed(ctx, nil)
 			return nil, invalidClient
 		}
 		return nil, mapSolutionClientDomainError(err)
 	}
 	if !c.SecretMatches(hashSecret(req.ClientSecret)) || !c.IsActive() {
+		uc.auditAuthFailed(ctx, c)
 		return nil, invalidClient
 	}
 	sol, err := uc.deps.Solutions.FindByID(ctx, c.SolutionID)
@@ -222,6 +227,27 @@ func (uc *SolutionClientUseCase) IssueToken(ctx context.Context, req dto.ClientC
 		ExpiresIn:   int64(time.Until(issued.ExpiresAt).Round(time.Second).Seconds()),
 		Scope:       strings.Join(granted.Values(), " "),
 	}, nil
+}
+
+// save menyimpan client beserta catatan auditnya dalam satu transaksi.
+func (uc *SolutionClientUseCase) save(ctx context.Context, c *entity.SolutionClient, action string, meta map[string]any) error {
+	return uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Repo.Save(ctx, c); err != nil {
+			return err
+		}
+		return uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: action, SolutionID: &c.SolutionID, TargetType: auditconstant.TargetClient, TargetID: c.ID, Metadata: meta,
+		})
+	})
+}
+
+// auditAuthFailed — c nil bila client_id tidak dikenal; nilai yang dikirim tidak dicatat.
+func (uc *SolutionClientUseCase) auditAuthFailed(ctx context.Context, c *entity.SolutionClient) {
+	e := port.AuditEntry{Action: auditconstant.ActionClientAuthFailed}
+	if c != nil {
+		e.SolutionID, e.TargetType, e.TargetID = &c.SolutionID, auditconstant.TargetClient, c.ID
+	}
+	uc.deps.Audit.RecordDetached(ctx, e)
 }
 
 // ResolveServicePrincipal memvalidasi token service terhadap DB di setiap request:

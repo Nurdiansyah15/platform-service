@@ -94,6 +94,13 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | DELETE | `/companies/{companyId}/members/{userId}` |  | Member dengan `member.manage`, atau service `users:write` | Menjadi `inactive` |
 | GET | `/companies/{companyId}/member-candidates` |  | Member dengan `member.manage`, atau service `users:write` | Minimal 3 karakter, maksimal 10 hasil |
 
+## Audit
+
+| Method | Path | MVP | Akses | Catatan |
+|---|---|:-:|---|---|
+| GET | `/companies/{companyId}/audit-logs` |  | Member dengan `audit.read` | Filter `action` (akhiran titik = awalan), `actor_id`, `actor_type`, `target_type`, `target_id`, `solution_id`, `from`, `to` |
+| GET | `/admin/audit-logs` |  | Platform admin | Sama, ditambah `company_id` |
+
 ## Branch
 
 | Method | Path | MVP | Akses | Catatan |

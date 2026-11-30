@@ -16,6 +16,7 @@ import (
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/addon"
+	"platform-service/internal/app/usecase/audit"
 	"platform-service/internal/app/usecase/auth"
 	"platform-service/internal/app/usecase/authz"
 	"platform-service/internal/app/usecase/benefit"
@@ -152,7 +153,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	// Permission platform (administrasi company) = katalog solution console.
 	consoleLocator := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	adminPolicy := authzservice.NewCompanyAdminPolicy(grantReader, consoleLocator)
-	outbox := persistence.NewPostgresEventOutbox()
+	auditLog := persistence.NewPostgresAuditLog(opts.DB, opts.Logger)
+	outbox := audit.NewOutbox(persistence.NewPostgresEventOutbox(), auditLog)
 	mailQueue, err := newMailOutbox(cfg, opts.DB)
 	if err != nil {
 		return nil, err
@@ -182,6 +184,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	originAllowlist := solution.NewOriginAllowlist(solutionRepo, solution.DefaultOriginCacheTTL, opts.Logger)
 	solutionUC := solution.NewSolutionUseCase(solution.SolutionDeps{
 		Repo: solutionRepo, Query: solutionQuery, Origins: originAllowlist,
+		Tx: transactor, Audit: auditLog,
 		AllowPrivateHTTPAppURLs: cfg.App.AllowPrivateHTTPAppURLs,
 	})
 	signingKeyUC := signingkey.NewSigningKeyUseCase(signingkey.SigningKeyDeps{
@@ -190,14 +193,16 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Logger:   opts.Logger,
 	})
 	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
+		Audit: auditLog, Outbox: outbox,
 		DB: opts.DB, Passwords: passwords, Mail: mailQueue, Revoker: revoker, Guard: loginGuard, Limiter: rateLimiter,
 	})
 	identifiers := userservice.NewIdentifiers(cfg.Auth.PhoneCallingCode)
 	userUC := user.NewUserUseCase(user.UserDeps{
 		Repo: userRepo, Hasher: hasher, Tx: transactor, Outbox: outbox, Query: persistence.NewPostgresUserQuery(opts.DB),
-		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo, Identifiers: identifiers, Accounts: recoveryUC,
+		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo, Identifiers: identifiers, Accounts: recoveryUC, Audit: auditLog,
 	})
 	authUC, err := auth.NewAuthUseCase(auth.AuthDeps{
+		Audit:               auditLog,
 		Identifiers:         identifiers,
 		SessionQuery:        persistence.NewPostgresSessionQuery(opts.DB),
 		Revoker:             revoker,
@@ -224,6 +229,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	}
 
 	clientUC := solutionclient.NewSolutionClientUseCase(solutionclient.SolutionClientDeps{
+		Tx:        transactor,
+		Audit:     auditLog,
 		Repo:      clientRepo,
 		Query:     clientQuery,
 		Solutions: solutionRepo,
@@ -232,6 +239,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	})
 
 	orgDeps := organization.OrganizationDeps{
+		Audit:         auditLog,
 		Accounts:      recoveryUC,
 		InvitationTTL: cfg.Auth.InvitationTTL,
 		Identifiers:   identifiers,
@@ -360,6 +368,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Events:           persistence.NewPostgresEventQuery(opts.DB),
 		Cipher:           webhookCipher,
 		AllowInsecureURL: cfg.Webhook.AllowInsecureURL,
+		Tx:               transactor,
+		Audit:            auditLog,
 	})
 
 	// ── Authenticator ───────────────────────────────────────────────────────
@@ -388,6 +398,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Authenticator: authn,
 		Origins:       originAllowlist,
 		Limiter:       rateLimiter,
+		Audit:         auditLog,
 		Handlers: router.Handlers{
 			System:   api.NewSystemHandler(systemUC),
 			Solution: api.NewSolutionHandler(solutionUC),
@@ -406,7 +417,11 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			Perm:     api.NewPermissionHandler(permissionUC),
 			Role:     api.NewRoleHandler(roleUC),
 			Authz:    api.NewAuthzHandler(authzUC),
-			Webhook:  api.NewWebhookHandler(webhookUC),
+			Audit: api.NewAuditHandler(audit.NewAuditUseCase(audit.AuditDeps{
+				Query: persistence.NewPostgresAuditLogQuery(opts.DB), Companies: companyRepo, Admin: adminPolicy,
+				Access: orgservice.NewAccessPolicy(memberRepo, companyRepo, subscriptionRepo),
+			})),
+			Webhook: api.NewWebhookHandler(webhookUC),
 			Dash: api.NewDashboardHandler(dashboard.NewDashboardUseCase(dashboard.DashboardDeps{
 				Query: persistence.NewPostgresDashboardQuery(opts.DB),
 			})),
@@ -440,6 +455,8 @@ type recoveryParts struct {
 	Revoker   *session.Revoker
 	Guard     port.LoginGuard
 	Limiter   port.RateLimiter
+	Audit     port.AuditLog
+	Outbox    port.EventOutbox
 }
 
 // newRecoveryUseCase dipakai API dan worker (pemrosesan lupa password).
@@ -452,7 +469,8 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 		InvitationTTL:      cfg.Auth.InvitationTTL,
 		Identifiers:        userservice.NewIdentifiers(cfg.Auth.PhoneCallingCode),
 		Tx:                 persistence.NewPostgresTransactor(p.DB),
-		Outbox:             persistence.NewPostgresEventOutbox(),
+		Outbox:             p.Outbox,
+		Audit:              p.Audit,
 		Users:              persistence.NewPostgresUserRepository(p.DB),
 		Tokens:             persistence.NewPostgresUserTokenRepository(p.DB),
 		Passwords:          p.Passwords,
@@ -496,13 +514,16 @@ func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mail
 		}
 	}
 	sessions := persistence.NewPostgresAuthSessionRepository(db)
+	auditLog := persistence.NewPostgresAuditLog(db, logger)
+	events := audit.NewOutbox(persistence.NewPostgresEventOutbox(), auditLog)
 	return mail.NewDispatcher(mail.Deps{
 		Outbox:   outbox,
 		Renderer: mailinfra.NewRenderer(bundle),
 		Mailer:   mailer,
 		Forgot: newRecoveryUseCase(cfg, recoveryParts{
 			DB: db, Mail: outbox, Passwords: newPasswordManager(cfg, db, crypto.NewBcryptHasher(0)),
-			Revoker: session.NewRevoker(sessions, persistence.NewPostgresEventOutbox()),
+			Audit: auditLog, Outbox: events,
+			Revoker: session.NewRevoker(sessions, events),
 			Guard:   persistence.NewPostgresLoginGuard(db, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration),
 			Limiter: persistence.NewPostgresRateLimiter(db),
 		}),
@@ -515,6 +536,11 @@ func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mail
 // NewAuthDataCleaner merangkai pembersih data keamanan untuk cmd/worker (dan test).
 func NewAuthDataCleaner(cfg *config.Config, db *sql.DB) port.AuthDataCleaner {
 	return persistence.NewPostgresAuthDataCleaner(db, cfg.Auth.LockoutDuration, cfg.Auth.RefreshTokenTTL)
+}
+
+// NewAuditLogCleaner merangkai penghapus audit yang melewati masa simpan, untuk cmd/worker (dan test).
+func NewAuditLogCleaner(cfg *config.Config, db *sql.DB) port.AuditLogCleaner {
+	return persistence.NewPostgresAuditLogCleaner(db, cfg.App.AuditRetention)
 }
 
 // NewDispatcher merangkai dispatcher webhook untuk cmd/worker (dan test).

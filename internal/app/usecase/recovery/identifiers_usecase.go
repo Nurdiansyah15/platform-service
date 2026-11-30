@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/user"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzservice "platform-service/internal/domain/authz/service"
 	domainerr "platform-service/internal/domain/errors"
@@ -52,7 +53,7 @@ func (uc *RecoveryUseCase) CompanyUpdateIdentifiers(ctx context.Context, actor *
 			return domainerr.New(constant.CodeResetTargetProtected)
 		}
 		change := service.Change{Email: req.Email, Phone: req.Phone, Username: req.Username}
-		if err := uc.ApplyIdentifiers(ctx, u, change, locale); err != nil {
+		if err := uc.ApplyIdentifiers(ctx, u, change, companyID, locale); err != nil {
 			return err
 		}
 		if err := uc.deps.Users.Save(ctx, u); err != nil {
@@ -71,17 +72,42 @@ func (uc *RecoveryUseCase) CompanyUpdateIdentifiers(ctx context.Context, actor *
 
 // ApplyIdentifiers mengubah identifier user yang sudah dikunci. Email berubah → token hidup
 // dibatalkan dan alamat lama diberi tahu. Pemanggil menyimpan user.
-func (uc *RecoveryUseCase) ApplyIdentifiers(ctx context.Context, u *entity.User, change service.Change, locale string) error {
-	old := u.Email
+func (uc *RecoveryUseCase) ApplyIdentifiers(ctx context.Context, u *entity.User, change service.Change, companyID, locale string) error {
+	before, old := u.Identifiers, u.Email
 	now := uc.now()
 	emailChanged, err := uc.deps.Identifiers.Apply(u, change, now)
-	if err != nil || !emailChanged {
+	if err != nil {
 		return err
+	}
+	if fields := changedFields(before, u.Identifiers); len(fields) > 0 {
+		e := user.AuditEntry(auditconstant.ActionUserIdentifiersChanged, u.ID, map[string]any{"fields": fields})
+		e.CompanyID = &companyID
+		if err := uc.deps.Audit.Record(ctx, e); err != nil {
+			return err
+		}
+	}
+	if !emailChanged {
+		return nil
 	}
 	if err := uc.deps.Tokens.InvalidateAll(ctx, u.ID, now); err != nil {
 		return err
 	}
 	return uc.notifyOldEmail(ctx, u, old, locale)
+}
+
+// changedFields — nama identifier yang berubah; nilainya tidak masuk audit.
+func changedFields(before, after entity.Identifiers) []string {
+	var fields []string
+	if before.Email != after.Email {
+		fields = append(fields, "email")
+	}
+	if before.Phone != after.Phone {
+		fields = append(fields, "phone")
+	}
+	if before.Username != after.Username {
+		fields = append(fields, "username")
+	}
+	return fields
 }
 
 // RequestEmailChange mengirim tautan konfirmasi ke alamat baru; email akun baru berubah setelah
@@ -99,6 +125,9 @@ func (uc *RecoveryUseCase) RequestEmailChange(ctx context.Context, u *entity.Use
 		return "", domainerr.New(constant.CodeMailDisabled)
 	}
 	if err := uc.limit(ctx, "email-change:"+u.ID); err != nil {
+		return "", err
+	}
+	if err := uc.deps.Audit.Record(ctx, user.AuditEntry(auditconstant.ActionUserEmailChangeRequested, u.ID, nil)); err != nil {
 		return "", err
 	}
 	_, err = uc.deps.Users.FindByEmail(ctx, email.Value())

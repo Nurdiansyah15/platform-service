@@ -27,6 +27,7 @@ const nav = computed<NavigationMenuItem[][]>(() => {
       { label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies' },
       { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions' },
       { label: 'Users', icon: 'i-lucide-user-cog', to: '/admin/users' },
+      { label: 'Audit', icon: 'i-lucide-scroll-text', to: '/admin/audit' },
     ])
   }
   return groups

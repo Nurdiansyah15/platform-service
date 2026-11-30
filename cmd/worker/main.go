@@ -46,7 +46,8 @@ func main() {
 	}
 
 	// Terpisah dari siklus webhook agar keduanya tidak saling menahan.
-	go runCleaner(ctx, bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
+	go runCleaner(ctx, "data auth", bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
+	go runCleaner(ctx, "jejak audit", bootstrap.NewAuditLogCleaner(cfg, db), appLogger)
 
 	if cfg.Mail.Enabled {
 		mailer, err := bootstrap.NewMailDispatcher(cfg, db, appLogger, nil)
@@ -88,14 +89,14 @@ func main() {
 // cleanInterval — jeda pembersihan penghitung rate limit, lockout, dan riwayat refresh token.
 const cleanInterval = 10 * time.Minute
 
-func runCleaner(ctx context.Context, cleaner port.AuthDataCleaner, log *slog.Logger) {
+func runCleaner(ctx context.Context, name string, cleaner port.AuthDataCleaner, log *slog.Logger) {
 	ticker := time.NewTicker(cleanInterval)
 	defer ticker.Stop()
 	for {
 		if n, err := cleaner.Clean(ctx, time.Now()); err != nil && ctx.Err() == nil {
-			log.Error("pembersihan data auth gagal", slog.Any("error", err))
+			log.Error("pembersihan gagal", slog.String("target", name), slog.Any("error", err))
 		} else if n > 0 {
-			log.Info("pembersihan data auth", slog.Int64("rows", n))
+			log.Info("pembersihan", slog.String("target", name), slog.Int64("rows", n))
 		}
 		select {
 		case <-ctx.Done():

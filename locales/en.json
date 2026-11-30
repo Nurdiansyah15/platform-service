@@ -259,5 +259,7 @@
   "MAIL_ACTIVATION_BUTTON": "Activate account",
   "MAIL_INVITATION_SUBJECT": "Invitation to join %s",
   "MAIL_INVITATION_BODY": "You have been invited to join %s. Sign in to accept or decline the invitation.",
-  "MAIL_INVITATION_BUTTON": "View invitation"
+  "MAIL_INVITATION_BUTTON": "View invitation",
+  "DOMAIN_AUDIT_PERSISTENCE_FAILED": "Failed to save the audit log.",
+  "DOMAIN_AUDIT_QUERY_FAILED": "Failed to load audit logs."
 }

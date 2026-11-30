@@ -56,6 +56,7 @@ func permissionStatuses(t *testing.T, solutionID string) map[string]string {
 		require.NoError(t, rows.Scan(&c, &s))
 		out[c] = s
 	}
+	require.NoError(t, rows.Err())
 	return out
 }
 

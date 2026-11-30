@@ -14,6 +14,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 
 | Dokumen | Isi |
 |---|---|
+| [Jejak audit](domain/audit.md) | Apa yang dicatat, siapa yang melihat, retensi |
 | [Identitas & organisasi](domain/organization.md) | User, company, member, branch, permission administrasi company |
 | [Autentikasi & token](domain/authentication.md) | Sesi, SSO, solution client, claim token, signing key |
 | [Katalog & subscription](domain/catalog-subscription.md) | Solution, plan, add-on, benefit, subscription, snapshot |
@@ -31,7 +32,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 | [OpenAPI](swagger/swagger.yaml) | Skema request dan response, hasil `make dev-swagger` |
 | [Keputusan desain](decisions.md) | Keputusan yang berlaku beserta alasannya |
 | [Roadmap](roadmap.md) | Seluruh fase: yang selesai dan yang belum |
-| [Plan auth & authz](plan/auth-authz.md) | Rencana melengkapi auth dan authz untuk semua solution; A1–A2 dan B1–B4 selesai. Pemetaan HR: [catatan](plan/auth-authz-hr.md) |
+| [Plan auth & authz](plan/auth-authz.md) | Rencana melengkapi auth dan authz untuk semua solution; A1–A2, B1–B4, dan C1 selesai. Pemetaan HR: [catatan](plan/auth-authz-hr.md) |
 | [Riwayat](history.md) | Changelog spec dan daftar catatan lama yang sudah diganti |
 
 ## Sumber kebenaran

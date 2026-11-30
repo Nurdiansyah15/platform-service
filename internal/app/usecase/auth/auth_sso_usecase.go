@@ -5,8 +5,10 @@ import (
 	"net/url"
 	"time"
 
+	"platform-service/internal/app/audit"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	"platform-service/internal/domain/authsession/constant"
 	"platform-service/internal/domain/authsession/entity"
 	domainerr "platform-service/internal/domain/errors"
@@ -160,10 +162,14 @@ func (uc *AuthUseCase) ExchangeCode(ctx context.Context, req dto.TokenExchangeRe
 		}
 
 		parentID := parent.ID
-		resp, err = uc.startSession(ctx, sessionStart{
+		if resp, err = uc.startSession(ctx, sessionStart{
 			UserID: ac.UserID, Solution: sol, CompanyID: ac.CompanyID, ParentSessionID: &parentID, Client: client,
-		})
-		return err
+		}); err != nil {
+			return err
+		}
+		e := loginEntry(auditconstant.ActionSSOLogin, sol.ID, u.ID, map[string]any{"session_id": resp.SessionID})
+		e.CompanyID = ac.CompanyID
+		return uc.deps.Audit.Record(audit.WithActor(ctx, audit.UserActor(u.ID, u.IsPlatformAdmin)), e)
 	})
 	if err != nil {
 		return nil, asAppError(err)

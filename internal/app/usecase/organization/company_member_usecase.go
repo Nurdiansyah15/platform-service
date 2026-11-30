@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzservice "platform-service/internal/domain/authz/service"
 	domainerr "platform-service/internal/domain/errors"
@@ -195,6 +196,11 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 			return err
 		}
 		if err := uc.deps.Members.Save(ctx, m); err != nil {
+			return err
+		}
+		if err := uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: auditconstant.ActionUserCreated, CompanyID: &companyID, TargetType: auditconstant.TargetUser, TargetID: u.ID,
+		}); err != nil {
 			return err
 		}
 		if hash != nil {

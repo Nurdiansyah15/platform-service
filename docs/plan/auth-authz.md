@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, dan B1–B4 selesai (2026-11-30)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, B1–B4, dan C1 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -273,12 +273,16 @@ Migrasi: `add_member_invitation_and_suspend` (CHECK status; `invited_by`, `invit
 
 ### C1 — Audit log
 
-- [ ] Tabel `audit_logs`: `actor_type`, `actor_id`, `company_id`, `solution_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent`, `created_at`. Hanya INSERT; trigger menolak UPDATE, DELETE hanya lewat job retensi (default 1 tahun).
-- [ ] Perubahan data dicatat dalam transaksi yang sama. Kegagalan login dan penolakan dicatat terpisah, tanpa menggagalkan respons.
-- [ ] Cakupan: login (berhasil/gagal/terkunci), reuse token, pencabutan sesi, password, identifier, undangan, member, role, permission role, assignment, client, impersonation. Password, token, dan identifier percobaan login gagal tidak pernah dicatat.
-- [ ] `GET /companies/{companyId}/audit-logs` (`audit.read`), `GET /admin/audit-logs` (platform admin), beserta halaman console.
+- [x] Tabel `audit_logs`: `actor_type`, `actor_id`, `company_id`, `solution_id`, `action`, `target_type`, `target_id`, `metadata`, `ip`, `user_agent`, `created_at`. Hanya INSERT; trigger menolak UPDATE, DELETE hanya lewat job retensi (default 1 tahun).
+- [x] Perubahan data dicatat dalam transaksi yang sama. Kegagalan login dan penolakan dicatat terpisah, tanpa menggagalkan respons.
+- [x] Cakupan: login (berhasil/gagal/terkunci), reuse token, pencabutan sesi, password, identifier, undangan, member, role, permission role, assignment, client. Impersonation menyusul di D1. Password, token, dan identifier percobaan login gagal tidak pernah dicatat.
+- [x] `GET /companies/{companyId}/audit-logs` (`audit.read`), `GET /admin/audit-logs` (platform admin), beserta halaman console.
 
 > **Urutan deploy:** menambah `audit.read` ke `PlatformPermissions` membuat `EnsurePlatformRoleControl` menuntut permission itu. Seeder `console-solution` harus dijalankan sebelum kode baru menerima trafik; bila tidak, `company_admin` sementara kehilangan kontrol role.
+
+Ditambahkan saat pengerjaan: solution dan webhook ikut dicatat; identitas platform admin disamarkan di log company. Detail di [domain/audit.md](../domain/audit.md).
+
+Migrasi: `create_audit_logs`.
 
 ### C2 — Pengetatan role
 

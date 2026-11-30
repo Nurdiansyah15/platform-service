@@ -1,9 +1,9 @@
 import type { EffectivePermission } from '~/types/api'
 
 /** Permission platform untuk administrasi company (katalog solution console). */
-export type PlatformPermission = 'company.manage' | 'member.manage' | 'branch.manage' | 'role.manage' | 'role.assign'
+export type PlatformPermission = 'company.manage' | 'member.manage' | 'branch.manage' | 'role.manage' | 'role.assign' | 'audit.read'
 
-export const PLATFORM_PERMISSIONS: PlatformPermission[] = ['company.manage', 'member.manage', 'branch.manage', 'role.manage', 'role.assign']
+export const PLATFORM_PERMISSIONS: PlatformPermission[] = ['company.manage', 'member.manage', 'branch.manage', 'role.manage', 'role.assign', 'audit.read']
 
 /**
  * Permission platform user di company yang sedang dibuka, untuk menyembunyikan aksi tulis
@@ -59,8 +59,8 @@ export function useCompanyPermissions() {
    */
   const isCompanyAdmin = computed(() => PLATFORM_PERMISSIONS.every(p => can(p)))
 
-  /** Tidak punya permission platform sama sekali → company hanya bisa dilihat. */
-  const readOnly = computed(() => loaded.value && !PLATFORM_PERMISSIONS.some(p => canAny(p)))
+  /** Tidak punya permission platform untuk menulis → company hanya bisa dilihat. */
+  const readOnly = computed(() => loaded.value && !PLATFORM_PERMISSIONS.some(p => p !== 'audit.read' && canAny(p)))
 
   /** Role milik solution console berisi permission platform. */
   function isConsoleSolution(solutionId?: string | null) {

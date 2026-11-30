@@ -420,6 +420,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET /users/me`, `PATCH /users/me` (ganti password wajib `current_password`)
 - [x] `GET /users`, `GET /users/{userId}` (+ keanggotaan company), `PATCH /users/{userId}`, `PATCH /users/{userId}/status`
 - [x] Deteksi pemakaian ulang refresh token
+- [x] Jejak audit (2026-12-01, [plan C1](plan/auth-authz.md#c1--audit-log))
 - [x] Undangan member, aktivasi akun, status `suspended`, perlindungan admin terakhir (2026-11-30, [plan B4](plan/auth-authz.md#b4--membership--undangan))
 - [x] Identifier login email, telepon, username; email opsional (2026-11-30, [plan B3](plan/auth-authz.md#b3--identifier-login))
 - [x] Email, lupa/reset password, reset oleh company, verifikasi email, kebijakan & riwayat password (2026-11-30, [plan B2](plan/auth-authz.md#b2--email--reset-password))

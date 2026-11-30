@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/usecase/password"
@@ -39,6 +40,7 @@ func (s PlatformAdminSeeder) Run(ctx context.Context, db *sql.DB) error {
 	}
 
 	uc := user.NewUserUseCase(user.UserDeps{
+		Audit:       persistence.NewPostgresAuditLog(db, slog.Default()),
 		Identifiers: userservice.NewIdentifiers(userservice.DefaultCallingCode),
 		Repo:        persistence.NewPostgresUserRepository(db), Tx: persistence.NewPostgresTransactor(db), Hasher: hasher,
 		Passwords: password.NewManager(userservice.DefaultPasswordPolicy, hasher, persistence.NewPostgresPasswordHistoryRepository(db)),

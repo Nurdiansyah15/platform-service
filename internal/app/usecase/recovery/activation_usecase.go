@@ -6,6 +6,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
 	"platform-service/internal/domain/user/entity"
@@ -36,7 +37,14 @@ func (uc *RecoveryUseCase) IssueActivation(ctx context.Context, actor *principal
 		return nil, err
 	}
 
+	via := entity.DeliveryLink
 	if delivery == string(entity.DeliveryEmail) {
+		via = entity.DeliveryEmail
+	}
+	if err := uc.auditIssued(ctx, auditconstant.ActionUserActivationIssued, u.ID, companyID, via); err != nil {
+		return nil, err
+	}
+	if via == entity.DeliveryEmail {
 		if !uc.deps.Mail.Enabled() {
 			return nil, domainerr.New(constant.CodeMailDisabled)
 		}

@@ -6,6 +6,7 @@ import (
 	"platform-service/internal/app/apperror"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
 	"platform-service/internal/domain/user/entity"
@@ -57,6 +58,11 @@ func ToUserResponse(u *entity.User) dto.UserResponse {
 		UpdatedAt:       u.UpdatedAt,
 		EmailVerifiedAt: u.EmailVerifiedAt,
 	}
+}
+
+// AuditEntry menyusun catatan audit ber-target user (dipakai juga usecase recovery).
+func AuditEntry(action, userID string, meta map[string]any) port.AuditEntry {
+	return port.AuditEntry{Action: action, TargetType: auditconstant.TargetUser, TargetID: userID, Metadata: meta}
 }
 
 // Event menyusun event user.* (dipakai juga usecase recovery).

@@ -16,6 +16,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | L1 | Console menjadi identity provider SSO dengan kode + PKCE | Token console tidak pernah berpindah ke solution |
 | L2 | Operasi tulis company memerlukan permission platform (2026-10-30) | Menggantikan keputusan Fase 15 bahwa semua member aktif boleh mengelola |
 | L2 | Role console hanya dikelola pemegang seluruh permission platform | Anti eskalasi hak |
+| C1 | Audit ditulis dengan membungkus event outbox (2026-12-01) | Perubahan yang menulis event tidak dapat lupa diaudit |
+| C1 | Identitas platform admin disamarkan di log company (2026-12-01) | Company tahu ada campur tangan platform tanpa data pribadi stafnya |
+| C1 | Nilai identifier dan input login gagal tidak dicatat (2026-12-01) | Password yang salah kolom akan tersimpan selamanya |
 | B4 | Akun yang sudah ada harus menerima undangan, juga dari token service (2026-11-30) | Company tidak dapat mengambil akun orang tanpa persetujuan |
 | B4 | Undangan yang belum diterima tidak memberi hak reset/identifier (2026-11-30) | Sebelumnya mengundang lalu membuat link reset cukup untuk mengambil alih akun |
 | B4 | Menerima undangan mewajibkan email terverifikasi (2026-11-30) | Akun yang dibuat memakai email orang lain tidak dapat bergabung atas namanya |

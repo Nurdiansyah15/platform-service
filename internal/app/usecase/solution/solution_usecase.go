@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/solution/constant"
 	"platform-service/internal/domain/solution/entity"
@@ -23,6 +24,8 @@ type SolutionDeps struct {
 	// AllowPrivateHTTPAppURLs — izinkan launch_url / redirect_uris http ke IP privat (LAN).
 	// Hanya untuk pengembangan lokal; production wajib false.
 	AllowPrivateHTTPAppURLs bool
+	Tx                      port.Transactor
+	Audit                   port.AuditLog
 }
 
 type SolutionUseCase struct {
@@ -53,12 +56,25 @@ func (uc *SolutionUseCase) Create(ctx context.Context, req dto.CreateSolutionReq
 	if err != nil {
 		return nil, mapSolutionDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, s); err != nil {
+	if err := uc.save(ctx, s, auditconstant.ActionSolutionCreated); err != nil {
 		return nil, mapSolutionDomainError(err)
 	}
 	uc.invalidateOrigins()
 	resp := toSolutionResponse(s)
 	return &resp, nil
+}
+
+// save menyimpan solution beserta catatan auditnya dalam satu transaksi.
+func (uc *SolutionUseCase) save(ctx context.Context, s *entity.Solution, action string) error {
+	return uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Repo.Save(ctx, s); err != nil {
+			return err
+		}
+		return uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: action, SolutionID: &s.ID, TargetType: auditconstant.TargetSolution, TargetID: s.ID,
+			Metadata: map[string]any{"code": s.Code.Value(), "status": s.Status.String(), "redirect_uris": s.RedirectURIs},
+		})
+	})
 }
 
 // List menampilkan katalog solution. Selain platform admin hanya melihat solution active.
@@ -134,7 +150,7 @@ func (uc *SolutionUseCase) Update(ctx context.Context, actor *principal.Principa
 	if err := s.SetLinks(uc.toAppLinks(req.LaunchURL, req.IconURL, req.RedirectURIs), now); err != nil {
 		return nil, mapSolutionDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, s); err != nil {
+	if err := uc.save(ctx, s, auditconstant.ActionSolutionUpdated); err != nil {
 		return nil, mapSolutionDomainError(err)
 	}
 	uc.invalidateOrigins()

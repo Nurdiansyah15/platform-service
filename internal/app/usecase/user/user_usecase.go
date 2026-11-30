@@ -9,6 +9,7 @@ import (
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/password"
 	"platform-service/internal/app/usecase/session"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	sessionevent "platform-service/internal/domain/authsession/event"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/user/constant"
@@ -22,7 +23,8 @@ import (
 // AccountChanger mengubah identifier beserta akibatnya (token dibatalkan, alamat lama diberi tahu);
 // diimplementasikan usecase recovery. Dipanggil di dalam transaksi dengan user terkunci.
 type AccountChanger interface {
-	ApplyIdentifiers(ctx context.Context, u *entity.User, change service.Change, locale string) error
+	// ApplyIdentifiers — companyID kosong bila bukan oleh company (untuk audit).
+	ApplyIdentifiers(ctx context.Context, u *entity.User, change service.Change, companyID, locale string) error
 	// RequestEmailChange mengembalikan email yang menunggu konfirmasi ("" bila tidak berubah).
 	RequestEmailChange(ctx context.Context, u *entity.User, email, solutionCode, locale string) (string, error)
 }
@@ -42,6 +44,7 @@ type UserDeps struct {
 	// Passwords — aturan & riwayat password. Tokens dibatalkan saat password / email berubah.
 	Passwords *password.Manager
 	Tokens    userrepo.UserTokenRepository
+	Audit     port.AuditLog
 }
 
 type UserUseCase struct {
@@ -76,7 +79,10 @@ func (uc *UserUseCase) Create(ctx context.Context, req dto.CreateUserRequest) (*
 		return nil, mapUserDomainError(err)
 	}
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Repo.Save(ctx, u); err != nil || hash == nil {
+		if err := uc.deps.Repo.Save(ctx, u); err != nil {
+			return err
+		}
+		if err := uc.deps.Audit.Record(ctx, AuditEntry(auditconstant.ActionUserCreated, u.ID, map[string]any{"is_platform_admin": u.IsPlatformAdmin})); err != nil || hash == nil {
 			return err
 		}
 		return uc.deps.Passwords.Record(ctx, u.ID, *hash, uc.now())
@@ -99,7 +105,13 @@ func (uc *UserUseCase) EnsurePlatformAdmin(ctx context.Context, email, name, pas
 	case err == nil:
 		if !existing.IsPlatformAdmin {
 			existing.GrantPlatformAdmin(uc.now())
-			if err := uc.deps.Repo.Save(ctx, existing); err != nil {
+			err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+				if err := uc.deps.Repo.Save(ctx, existing); err != nil {
+					return err
+				}
+				return uc.auditAdminFlag(ctx, existing)
+			})
+			if err != nil {
 				return nil, mapUserDomainError(err)
 			}
 		}
@@ -166,11 +178,17 @@ func (uc *UserUseCase) Update(ctx context.Context, actor *principal.Principal, i
 		if err := u.Update(req.Name, now); err != nil {
 			return false, err
 		}
-		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Email: req.Email, Phone: req.Phone, Username: req.Username}, locale); err != nil {
+		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Email: req.Email, Phone: req.Phone, Username: req.Username}, "", locale); err != nil {
 			return false, err
 		}
 		if req.IsPlatformAdmin != nil {
+			changed := u.IsPlatformAdmin != *req.IsPlatformAdmin
 			u.SetPlatformAdmin(*req.IsPlatformAdmin, now)
+			if changed {
+				if err := uc.auditAdminFlag(ctx, u); err != nil {
+					return false, err
+				}
+			}
 		}
 		return true, uc.applyPassword(ctx, u, hash, keep, sessionevent.ReasonPasswordReset, now)
 	})
@@ -243,7 +261,7 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 		if err := u.Update(req.Name, now); err != nil {
 			return false, err
 		}
-		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Phone: req.Phone, Username: req.Username}, locale); err != nil {
+		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Phone: req.Phone, Username: req.Username}, "", locale); err != nil {
 			return false, err
 		}
 		if err := uc.applyPassword(ctx, u, hash, actor.SessionID, sessionevent.ReasonPasswordChanged, now); err != nil {
@@ -288,6 +306,7 @@ func (uc *UserUseCase) verifyCurrentPassword(ctx context.Context, u *entity.User
 		return err
 	}
 	if matched := uc.deps.Hasher.Verify(*u.PasswordHash, *current); !matched || !unlocked {
+		uc.deps.Audit.RecordDetached(ctx, AuditEntry(auditconstant.ActionUserPasswordCheckFailed, u.ID, map[string]any{"locked": !unlocked}))
 		return invalid
 	}
 	return uc.deps.Guard.Clear(ctx, key)
@@ -306,7 +325,14 @@ func (uc *UserUseCase) applyPassword(ctx context.Context, u *entity.User, hash *
 	if err := uc.deps.Tokens.InvalidateAll(ctx, u.ID, now); err != nil {
 		return err
 	}
+	if err := uc.deps.Audit.Record(ctx, AuditEntry(auditconstant.ActionUserPasswordChanged, u.ID, map[string]any{"method": reason})); err != nil {
+		return err
+	}
 	return uc.deps.Revoker.User(ctx, u.ID, keepSessionID, reason, now)
+}
+
+func (uc *UserUseCase) auditAdminFlag(ctx context.Context, u *entity.User) error {
+	return uc.deps.Audit.Record(ctx, AuditEntry(auditconstant.ActionUserPlatformAdminChanged, u.ID, map[string]any{"is_platform_admin": u.IsPlatformAdmin}))
 }
 
 // mutate memuat user dengan kunci baris, menjalankan fn, lalu menyimpan beserta event-nya dalam

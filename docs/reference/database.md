@@ -35,6 +35,7 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 |---|---|
 | `users.status` | `active`, `inactive`, `suspended` |
 | `companies.status` | `active`, `suspended`, `closed` |
+| `audit_logs.actor_type` | `user`, `admin`, `service`, `system`, `anonymous` |
 | `company_members.status` | `invited`, `active`, `suspended`, `inactive` |
 | `branches.status` | `active`, `inactive` |
 | `solutions.status` | `active`, `inactive` |
@@ -298,6 +299,25 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `pk_company_members`: `PRIMARY KEY (company_id, user_id)`
 - `ck_company_members_status`: `CHECK (status IN ('invited', 'active', 'suspended', 'inactive'))`
 - index `idx_company_members_user_id`: `(user_id)`
+
+### `audit_logs`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `BIGINT` | IDENTITY, PRIMARY KEY |
+| `actor_type` | `VARCHAR(20)` | NOT NULL |
+| `actor_id` | `VARCHAR(100)` | NULL; ID user atau `client_id` |
+| `company_id`, `solution_id` | `UUID` | NULL, tanpa FK |
+| `action` | `VARCHAR(100)` | NOT NULL |
+| `target_type`, `target_id` | `VARCHAR(50)`, `VARCHAR(100)` | NULL |
+| `metadata` | `JSONB` | NOT NULL DEFAULT '{}' |
+| `ip` | `INET` | NULL |
+| `user_agent`, `request_id` | `VARCHAR(500)`, `VARCHAR(100)` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `ck_audit_logs_actor_type`
+- index `idx_audit_logs_company`: `(company_id, id DESC)`; `idx_audit_logs_actor`: `(actor_id, id DESC)`; `idx_audit_logs_target`: `(target_type, target_id, id DESC)`; `idx_audit_logs_created_at`: `(created_at)`
+- trigger `trg_audit_logs_rows`, `trg_audit_logs_truncate` → `audit_logs_guard()`: [hanya tambah](../domain/audit.md#hanya-tambah)
 
 ### `branches`
 

@@ -2,11 +2,13 @@ package webhook
 
 import (
 	"context"
+	"net/url"
 	"time"
 
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	"platform-service/internal/domain/webhook/entity"
 	webhookrepo "platform-service/internal/domain/webhook/repository"
@@ -22,6 +24,8 @@ type WebhookDeps struct {
 	Cipher    port.SecretCipher
 	// AllowInsecureURL — izinkan URL http (dev/test).
 	AllowInsecureURL bool
+	Tx               port.Transactor
+	Audit            port.AuditLog
 }
 
 type WebhookUseCase struct {
@@ -41,7 +45,7 @@ func (uc *WebhookUseCase) Create(ctx context.Context, solutionID string, req dto
 	if _, err := uc.deps.Solutions.FindByID(ctx, solutionID); err != nil {
 		return nil, mapWebhookDomainError(err)
 	}
-	url, err := valueobject.NewEndpointURL(req.URL, uc.deps.AllowInsecureURL)
+	endpointURL, err := valueobject.NewEndpointURL(req.URL, uc.deps.AllowInsecureURL)
 	if err != nil {
 		return nil, mapWebhookDomainError(err)
 	}
@@ -58,8 +62,23 @@ func (uc *WebhookUseCase) Create(ctx context.Context, solutionID string, req dto
 		return nil, mapWebhookDomainError(err)
 	}
 
-	e := entity.NewEndpoint(solutionID, url, encrypted, eventTypes, uc.now())
-	if err := uc.deps.Endpoints.Save(ctx, e); err != nil {
+	e := entity.NewEndpoint(solutionID, endpointURL, encrypted, eventTypes, uc.now())
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Endpoints.Save(ctx, e); err != nil {
+			return err
+		}
+		// Hanya host: path / query URL webhook sering memuat token.
+		host := ""
+		if parsed, err := url.Parse(e.URL); err == nil {
+			host = parsed.Host
+		}
+		return uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: auditconstant.ActionWebhookEndpointCreated, SolutionID: &solutionID,
+			TargetType: auditconstant.TargetWebhookEndpoint, TargetID: e.ID,
+			Metadata: map[string]any{"host": host, "event_types": e.EventTypes},
+		})
+	})
+	if err != nil {
 		return nil, mapWebhookDomainError(err)
 	}
 	return &dto.WebhookWithSecretResponse{WebhookResponse: toWebhookResponse(e), Secret: secret}, nil

@@ -24,6 +24,7 @@ const navItems = computed(() => [
   { label: 'Anggota', icon: 'i-lucide-users', to: `${base.value}/members` },
   { label: 'Cabang', icon: 'i-lucide-git-branch', to: `${base.value}/branches` },
   { label: 'Role', icon: 'i-lucide-shield', to: `${base.value}/roles` },
+  ...(perms.can('audit.read') ? [{ label: 'Audit', icon: 'i-lucide-scroll-text', to: `${base.value}/audit` }] : []),
   { label: 'Pengaturan', icon: 'i-lucide-settings', to: `${base.value}/settings` },
 ])
 
