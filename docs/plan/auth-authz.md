@@ -218,8 +218,13 @@ UI console: halaman lupa password, reset, verifikasi; tombol reset di halaman me
 
 ### B3 — Identifier login
 
-- [ ] `users.username` (unik tanpa membedakan huruf besar; `^[a-z0-9][a-z0-9._-]{2,49}$`) dan `users.phone` (E.164, unik). `users.email` menjadi nullable, dengan CHECK minimal satu identifier terisi.
-- [ ] Login menerima `identifier`; `email` tetap diterima untuk kompatibilitas, dan tepat satu wajib diisi. Mengandung `@` → email, berawalan `+` → telepon, selainnya → username. Pesan, waktu respons (hash dummy), dan rate limit seragam.
+Keputusan 2026-11-30: **email, nomor telepon, dan username** adalah identifier login. Masing-masing unik di seluruh platform (satu nilai = satu akun), bukan per company.
+
+- [ ] `users.phone` (E.164, unik) dan `users.username` (huruf kecil, unik; `^[a-z][a-z0-9._-]{2,49}$`). Username wajib diawali huruf dan tanpa `@`, sehingga tidak mungkin menyerupai telepon atau email milik orang lain. `users.email` tetap unik.
+- [ ] **Minimal satu identifier terisi** (diputuskan 2026-11-30); `users.email` menjadi nullable dengan CHECK.
+- [ ] Telepon dinormalkan ke E.164 sebelum disimpan dan dicari; format lokal (`0812...`) memakai `DEFAULT_PHONE_COUNTRY` (usulan `ID`). `0812...`, `62812...`, dan `+62812...` adalah akun yang sama.
+- [ ] Login menerima `identifier`; `email` tetap diterima untuk kompatibilitas, dan tepat satu wajib diisi. Mengandung `@` → email; diawali `+` atau angka → telepon; selainnya → username. Pesan, waktu respons (hash dummy), dan rate limit seragam.
+- [ ] Keunikan dijaga unique index di database, bukan hanya pengecekan usecase. Bentrok → 409 per field (email, telepon, atau username).
 - [ ] Pembuatan user company menerima `email`, `username`, `phone` (minimal satu).
 - [ ] `PATCH /users/me` dapat mengubah username dan telepon. Email baru disimpan di token verifikasi dan aktif setelah dikonfirmasi; wajib `current_password`. Alamat lama diberi tahu.
 - [ ] `PATCH /companies/{companyId}/users/{userId}/identifiers` (`member.manage` / `users:write`), dengan pembatasan target yang sama seperti reset. Mengganti email menghapus status verifikasi dan membatalkan token yang masih hidup.
@@ -319,7 +324,7 @@ Berlaku untuk semua fase, mengikuti [licensing](../domain/licensing.md). `ReadOn
 |---|---|---|---|
 | Refresh ditolak bila member/company tidak aktif | Berhasil tanpa `cid` | A1 | User dapat memilih company lain tanpa login ulang |
 | Satu `permission_catalog_version` untuk semua sync | `role_catalog_version` terpisah | A2 | Bila versinya sama, sync role terlewat setelah sync permission |
-| `users.email` wajib | Boleh kosong | B3 | Akun tanpa email; **menunggu keputusan** |
+| `users.email` wajib | Boleh kosong | B3 | Akun tanpa email; diputuskan 2026-11-30 |
 | Status member `invited`, `active`, `inactive` | Tambah `suspended` | B4 | Menghentikan akses tanpa menghapus role |
 | Claim token user | Tambah `act`, `act_scope` | D1 | Solution perlu mengenali impersonation |
 
@@ -367,7 +372,8 @@ Plan ini memakai usulan berikut sampai diputuskan lain.
 
 | # | Pertanyaan | Usulan | Dampak bila berbeda |
 |---|---|---|---|
-| 1 | Akun tanpa email didukung? | Ya | Bila tidak, B3 turun ke P2 |
+| 1 | ~~Identifier login?~~ | **Diputuskan:** email, telepon, username; masing-masing unik di seluruh platform | — |
+| 1b | ~~Identifier mana yang wajib diisi?~~ | **Diputuskan:** minimal satu dari ketiganya | — |
 | 2 | Akun yang sudah ada wajib menerima undangan? | Ya | Bila tidak, B4 menyusut ke aktivasi dan suspend |
 | 3 | Minimal password global 12? | Ya | Hanya mengubah config |
 | 4 | Registrasi mandiri dibuka? | Dibangun, default mati | Bila tidak perlu, hapus dari C3 |
