@@ -66,8 +66,9 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 | `CreateForCompany` (custom role) | Ditolak tanpa subscription usable |
 | `AssignRole` | Ditolak tanpa subscription usable |
 | `effectiveGrants` (authz) | Tidak ada izin tanpa subscription usable |
+| `eventRoutedToSolution` (webhook, `GET /events`) | Event company dan user hanya ke solution yang dilanggan |
 
-Routing event company dan user, entitlement, serta periode usage `billing_period` **tetap** berbasis subscription. Akibatnya company tanpa subscription dapat memakai solution, tetapi event company dan user-nya tidak sampai ke solution itu.
+Entitlement dan periode usage `billing_period` **tetap** berbasis subscription.
 
 ## Catatan tambahan
 

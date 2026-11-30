@@ -49,7 +49,7 @@ func mapCompanyDomainError(err error) error {
 		return apperror.NotFound(string(de.Code))
 	case constant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case constant.CodeCompanyAccessDenied, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied:
+	case constant.CodeCompanyAccessDenied, constant.CodeCompanyNotActive, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeCompanySlugDuplicate, constant.CodeMemberAlreadyExists, constant.CodeBranchCodeDuplicate,
 		userconstant.CodeUserEmailDuplicate:

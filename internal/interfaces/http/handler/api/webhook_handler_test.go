@@ -197,10 +197,14 @@ func TestEvent_List_Success_RoutedToCallerSolution(t *testing.T) {
 	assert.Equal(t, 50, page.Meta.Limit)
 	assert.Nil(t, page.Meta.NextCursor)
 
-	// Company yang tidak berlangganan tidak terlihat.
-	assert.Empty(t, listEvents(t, f.token, url.Values{"company_id": {f.otherCompany}}).Data)
-	// Solution lain tidak melihat event company fixture.
-	assert.Empty(t, listEvents(t, f.otherToken, url.Values{"company_id": {f.sub.companyID}}).Data)
+	// GATE-SUBSCRIPTION (nonaktif sementara): event company terlihat walau tidak berlangganan.
+	// assert.Empty(t, listEvents(t, f.token, url.Values{"company_id": {f.otherCompany}}).Data)
+	assert.Contains(t, eventTypesOf(listEvents(t, f.token, url.Values{"company_id": {f.otherCompany}}).Data), "branch.created")
+	// Solution lain melihat event company, tetapi tidak event milik solution fixture.
+	// assert.Empty(t, listEvents(t, f.otherToken, url.Values{"company_id": {f.sub.companyID}}).Data)
+	other := eventTypesOf(listEvents(t, f.otherToken, url.Values{"company_id": {f.sub.companyID}}).Data)
+	assert.Contains(t, other, "branch.created")
+	assert.NotContains(t, other, "subscription.created", "event solution lain tidak bocor")
 }
 
 func TestEvent_List_Filters(t *testing.T) {
@@ -441,7 +445,7 @@ func TestWebhookDispatch_OnlyRoutedEvents(t *testing.T) {
 	mustSubscribe(t, f.companyID, f.basicPlan)
 	recv := newHookReceiver(t, 200)
 
-	// Solution lain yang tidak dilanggani company fixture.
+	// GATE-SUBSCRIPTION (nonaktif sementara): solution yang tidak dilanggani ikut menerima.
 	otherHook := mustCreateWebhook(t, mustCreateSolution(t, testhelper.UniqueCode("oth")), recv.URL, "branch.created")
 	// Solution fixture, tetapi tidak berlangganan branch.created.
 	unsubscribedHook := mustCreateWebhook(t, f.solutionID, recv.URL, "company.updated")
@@ -452,8 +456,9 @@ func TestWebhookDispatch_OnlyRoutedEvents(t *testing.T) {
 	_, _, err := testSrv.NewDispatcher().RunOnce(context.Background())
 	require.NoError(t, err)
 
-	assert.Empty(t, deliveriesFor(t, otherHook.ID), "company tidak subscribe solution")
+	// assert.Empty(t, deliveriesFor(t, otherHook.ID), "company tidak subscribe solution")
+	assert.Len(t, deliveriesFor(t, otherHook.ID), 1, "company tidak subscribe solution")
 	assert.Empty(t, deliveriesFor(t, unsubscribedHook.ID), "event type tidak dilanggani")
 	assert.Empty(t, deliveriesFor(t, lateHook.ID), "event lebih lama dari webhook")
-	assert.Empty(t, recv.all())
+	assert.Len(t, recv.all(), 1)
 }

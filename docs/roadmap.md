@@ -11,7 +11,7 @@ Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau
 | Fase 0–16 | ✅ Selesai |
 | Fase 17 (licensing) | Belum |
 | L1 — Identity & Session | 3 selesai, 2 belum |
-| L2 — Company & Organization | 5 selesai, 2 belum |
+| L2 — Company & Organization | 7 selesai, 1 belum |
 | L3 — Catalog | 1 selesai, 3 belum |
 | L4 — Subscription | 0 selesai, 3 belum |
 | L5 — Entitlement & Usage (read) | 0 selesai, 3 belum |
@@ -429,7 +429,8 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `PATCH /companies/{companyId}/members/{userId}`, `DELETE /companies/{companyId}/members/{userId}` (status `inactive` + hapus role assignment)
 - [x] `PATCH/DELETE /branches/{branchId}` (soft delete + hapus assignment ber-scope branch)
 - [ ] `DELETE /companies/{companyId}`, `GET /branches/{branchId}`
-- [ ] Tulis event `company.created` saat company dibuat
+- [x] Tulis event `company.created` saat company dibuat (2026-11-30)
+- [x] Perbaikan authz fase A1 ([plan](plan/auth-authz.md#a1--perbaikan-authz)): company tidak aktif tanpa hak, sesi dilepas dari company, scope role terpakai ditolak 409, routing event ikut GATE-SUBSCRIPTION
 
 ### L3 — Catalog
 - [x] `PATCH /solutions/{solutionId}` (kode tidak bisa diubah; solution sesi sendiri tidak bisa dinonaktifkan)

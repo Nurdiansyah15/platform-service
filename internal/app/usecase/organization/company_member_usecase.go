@@ -26,7 +26,7 @@ type CompanyMemberUseCase struct {
 }
 
 func NewCompanyMemberUseCase(deps OrganizationDeps) *CompanyMemberUseCase {
-	return &CompanyMemberUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &CompanyMemberUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // List menampilkan member company beserta data user.
@@ -211,6 +211,11 @@ func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, companyID, use
 		}
 		if err := uc.deps.Members.Save(ctx, m); err != nil {
 			return err
+		}
+		if !m.IsActive() {
+			if err := uc.deps.Sessions.DetachCompany(ctx, companyID, &userID); err != nil {
+				return err
+			}
 		}
 		eventType := event.TypeCompanyMemberUpdated
 		if m.IsRemoved() {

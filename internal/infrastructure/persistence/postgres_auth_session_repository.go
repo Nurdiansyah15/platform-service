@@ -51,13 +51,13 @@ func (r *PostgresAuthSessionRepository) FindByRefreshTokenHash(ctx context.Conte
 	return r.findOne(ctx, `SELECT `+authSessionColumns+` FROM auth_sessions WHERE refresh_token_hash = $1`, hash)
 }
 
-func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *entity.AuthSession, previousHash string) error {
+func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *entity.AuthSession, previousHash string, previousCompanyID *string) error {
 	const q = `
 		UPDATE auth_sessions
 		SET refresh_token_hash = $2, expires_at = $3, last_used_at = $4, company_id = $6
-		WHERE id = $1 AND refresh_token_hash = $5 AND revoked_at IS NULL`
+		WHERE id = $1 AND refresh_token_hash = $5 AND company_id IS NOT DISTINCT FROM $7::uuid AND revoked_at IS NULL`
 
-	res, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RefreshTokenHash, s.ExpiresAt, s.LastUsedAt, previousHash, s.CompanyID)
+	res, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RefreshTokenHash, s.ExpiresAt, s.LastUsedAt, previousHash, s.CompanyID, previousCompanyID)
 	if err != nil {
 		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
 	}
@@ -67,6 +67,16 @@ func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *ent
 	}
 	if n == 0 {
 		return domainerr.New(constant.CodeSessionRotationConflict)
+	}
+	return nil
+}
+
+func (r *PostgresAuthSessionRepository) DetachCompany(ctx context.Context, companyID string, userID *string) error {
+	const q = `
+		UPDATE auth_sessions SET company_id = NULL
+		WHERE company_id = $1 AND ($2::uuid IS NULL OR user_id = $2::uuid) AND revoked_at IS NULL`
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, companyID, userID); err != nil {
+		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
 	}
 	return nil
 }

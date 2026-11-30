@@ -75,7 +75,7 @@ func TestPostgresAuthSessionRepository(t *testing.T) {
 		// Rotasi berhasil sekali.
 		prev, err := got.Rotate("hash-2", time.Hour, now)
 		require.NoError(t, err)
-		require.NoError(t, repo.SaveRotation(ctx, got, prev))
+		require.NoError(t, repo.SaveRotation(ctx, got, prev, nil))
 
 		// Pemanggil kedua yang masih memegang hash lama kalah (compare-and-swap).
 		stale, err := repo.FindByID(ctx, s.ID)
@@ -83,10 +83,18 @@ func TestPostgresAuthSessionRepository(t *testing.T) {
 		stale.RefreshTokenHash = "hash-1"
 		prevStale, err := stale.Rotate("hash-3", time.Hour, now)
 		require.NoError(t, err)
-		testhelper.AssertDomainError(t, repo.SaveRotation(ctx, stale, prevStale), sessionconstant.CodeSessionRotationConflict)
+		testhelper.AssertDomainError(t, repo.SaveRotation(ctx, stale, prevStale, nil), sessionconstant.CodeSessionRotationConflict)
 
 		_, err = repo.FindByRefreshTokenHash(ctx, "hash-1")
 		testhelper.AssertDomainError(t, err, sessionconstant.CodeSessionNotFound)
+
+		// company_id di DB berbeda dari yang dibaca pemanggil → kalah.
+		moved, err := repo.FindByID(ctx, s.ID)
+		require.NoError(t, err)
+		prevMoved, err := moved.Rotate("hash-4", time.Hour, now)
+		require.NoError(t, err)
+		staleCompany := "00000000-0000-0000-0000-000000000001"
+		testhelper.AssertDomainError(t, repo.SaveRotation(ctx, moved, prevMoved, &staleCompany), sessionconstant.CodeSessionRotationConflict)
 
 		// Revoke.
 		got.Revoke(now)

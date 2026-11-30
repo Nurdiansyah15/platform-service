@@ -106,6 +106,18 @@ func (r *PostgresRoleAssignmentRepository) DeleteByMember(ctx context.Context, c
 	return nil
 }
 
+// HasMissingScope: true bila ada assignment role tanpa nilai untuk salah satu scopeTypes.
+func (r *PostgresRoleAssignmentRepository) HasMissingScope(ctx context.Context, roleID string, scopeTypes []string) (bool, error) {
+	var missing bool
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM user_role_assignments WHERE role_id = $1 AND NOT (scope_values ?& $2::text[]))`,
+		roleID, scopeTypes).Scan(&missing)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeAuthzQueryFailed, err)
+	}
+	return missing, nil
+}
+
 // PostgresGrantReader implements repository.GrantReader.
 type PostgresGrantReader struct {
 	db *sql.DB
@@ -118,7 +130,8 @@ func NewPostgresGrantReader(db *sql.DB) *PostgresGrantReader {
 // Grants: assignment user di company → role solution (belum dihapus; global atau custom milik
 // company) → permission role (termasuk deprecated yang masih terpasang). Scope grant =
 // role_permissions.scope_type dengan nilai dari assignment (company = company assignment);
-// permission yang nilai scope-nya tidak ada di assignment dilewati.
+// permission yang nilai scope-nya tidak ada di assignment dilewati. Company yang tidak active
+// tidak memberi grant apa pun (authz check maupun permission platform).
 func (r *PostgresGrantReader) Grants(ctx context.Context, companyID, userID, solutionID string) ([]entity.Grant, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT code, perm, scope_type, scope_id FROM (
@@ -126,6 +139,7 @@ func (r *PostgresGrantReader) Grants(ctx context.Context, companyID, userID, sol
 				CASE rp.scope_type WHEN 'company' THEN ura.company_id::text
 					ELSE ura.scope_values ->> rp.scope_type END AS scope_id
 			FROM user_role_assignments ura
+			JOIN companies c ON c.id = ura.company_id AND c.status = 'active'
 			JOIN roles r ON r.id = ura.role_id
 			JOIN role_permissions rp ON rp.role_id = r.id
 			JOIN permissions p ON p.id = rp.permission_id

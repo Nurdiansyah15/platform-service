@@ -51,7 +51,7 @@ type RoleUseCase struct {
 }
 
 func NewRoleUseCase(deps RoleDeps) *RoleUseCase {
-	return &RoleUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &RoleUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // ── Role global (platform) ───────────────────────────────────────────────────
@@ -403,6 +403,9 @@ func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, i
 		in = append(in, entity.PermissionInput{Code: it.Code, ScopeType: it.ScopeType})
 	}
 	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
+			return err
+		}
 		catalog, err := uc.deps.Permissions.ListBySolution(ctx, r.SolutionID)
 		if err != nil {
 			return err
@@ -418,6 +421,15 @@ func (uc *RoleUseCase) replacePermissions(ctx context.Context, r *entity.Role, i
 		grants, err := roleservice.ResolvePermissions(in, catalog, scopeTypes, current)
 		if err != nil {
 			return err
+		}
+		if added := roleservice.AddedScopeTypes(current, grants); len(added) > 0 {
+			missing, err := uc.deps.Assignments.HasMissingScope(ctx, r.ID, added)
+			if err != nil {
+				return err
+			}
+			if missing {
+				return domainerr.New(constant.CodeRoleScopeInUse)
+			}
 		}
 		if err := uc.deps.RolePermissions.ReplaceAll(ctx, r.ID, r.SolutionID, grants); err != nil {
 			return err

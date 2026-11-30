@@ -13,6 +13,11 @@ import (
 )
 
 func mapAuthzDomainError(err error) error {
+	// Error dari dalam Transactor.WithTx bisa sudah dipetakan.
+	var ae *apperror.AppError
+	if errors.As(err, &ae) {
+		return ae
+	}
 	var de *domainerr.DomainError
 	if !errors.As(err, &de) {
 		return apperror.Internal(string(apperror.CodeInternal), err)
@@ -22,7 +27,7 @@ func mapAuthzDomainError(err error) error {
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case orgconstant.CodeCompanyAccessDenied, constant.CodeAssignmentNotSubscribed, constant.CodeAdminPermissionDenied:
+	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeAssignmentNotSubscribed, constant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeAssignmentDuplicate:
 		return apperror.Conflict(string(de.Code), err)

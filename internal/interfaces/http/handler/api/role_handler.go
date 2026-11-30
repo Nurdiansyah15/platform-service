@@ -119,7 +119,7 @@ func (h *RoleHandler) ListPermissions(c *gin.Context) {
 //	@Param			roleId			path		string								true	"Role ID"
 //	@Param			body			body		dto.ReplaceRolePermissionsRequest	true	"Permission codes"
 //	@Success		200				{object}	respond.SuccessBody{data=[]dto.RolePermissionResponse}
-//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
 //	@Router			/api/v1/roles/{roleId}/permissions [put]
 func (h *RoleHandler) ReplaceGlobalPermissions(c *gin.Context) {
 	var param dto.RoleIDParam
@@ -221,7 +221,7 @@ func (h *RoleHandler) CreateForCompany(c *gin.Context) {
 //	@Param			roleId			path		string								true	"Role ID"
 //	@Param			body			body		dto.ReplaceRolePermissionsRequest	true	"Permission codes"
 //	@Success		200				{object}	respond.SuccessBody{data=[]dto.RolePermissionResponse}
-//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
 //	@Router			/api/v1/companies/{companyId}/roles/{roleId}/permissions [put]
 func (h *RoleHandler) ReplaceCompanyRolePermissions(c *gin.Context) {
 	var param dto.CompanyRoleParam

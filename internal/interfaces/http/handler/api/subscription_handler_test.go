@@ -167,7 +167,7 @@ func TestSubscription_Create_Success_SnapshotAndEvents(t *testing.T) {
 	assert.Contains(t, got.CurrentPeriodEnd, "2027-01-31")
 
 	assert.Equal(t, map[string]string{f.maxEmp: "100", f.payroll: "true"}, snapshotValues(t, got.ID, false))
-	assert.ElementsMatch(t, []string{"entitlement.changed", "subscription.created"}, eventTypesFor(t, f.companyID))
+	assert.ElementsMatch(t, []string{"company.created", "entitlement.changed", "subscription.created"}, eventTypesFor(t, f.companyID))
 }
 
 func TestSubscription_Snapshot_UnaffectedByPlanChanges(t *testing.T) {

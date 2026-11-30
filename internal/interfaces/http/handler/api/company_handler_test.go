@@ -188,7 +188,24 @@ func TestCompany_Get_Forbidden_InactiveMember(t *testing.T) {
 		`UPDATE company_members SET status = 'inactive' WHERE company_id = $1 AND user_id = $2`, companyID, userID)
 	require.NoError(t, err)
 
-	assert.Equal(t, 403, testSrv.GET("/api/v1/companies/"+companyID, h).Code)
+	assert.Equal(t, 401, testSrv.GET("/api/v1/companies/"+companyID, h).Code, "sesi dilepas dari company")
+	assert.Equal(t, 403, testSrv.GET("/api/v1/companies/"+companyID, companyToken(userID, companyID)).Code)
+}
+
+func TestCompany_Get_Forbidden_CompanyNotActive(t *testing.T) {
+	_, userID, companyID := mustCompanyOwner(t)
+	require.Equal(t, 200, testSrv.PATCH(companyPath(companyID), map[string]any{"status": "suspended"}, adminHeader()).Code)
+
+	w := testSrv.GET(companyPath(companyID), companyToken(userID, companyID))
+	assert.Equal(t, 403, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "not active")
+	assert.Equal(t, 200, testSrv.GET(companyPath(companyID), adminHeader()).Code, "platform admin tetap boleh")
+}
+
+func TestCompany_Create_WritesCreatedEvent(t *testing.T) {
+	_, _, companyID := mustCompanyOwner(t)
+	assert.Equal(t, 1, countEvents(t, "company.created", companyID))
+	assert.Equal(t, 1, countEvents(t, "company.created", mustCreateCompany(t, adminHeader())), "dibuat platform admin")
 }
 
 // ── Update ───────────────────────────────────────────────────────────────────

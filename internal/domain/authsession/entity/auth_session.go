@@ -97,6 +97,11 @@ func (s *AuthSession) SwitchCompany(companyID, newHash string, ttl time.Duration
 	return previousHash, nil
 }
 
+// DetachCompany melepas sesi dari company aktif (member / company tidak lagi active).
+func (s *AuthSession) DetachCompany() {
+	s.CompanyID = nil
+}
+
 // Revoke mengakhiri sesi. Idempotent: sesi yang sudah revoked tidak berubah.
 func (s *AuthSession) Revoke(now time.Time) {
 	if s.RevokedAt != nil {

@@ -16,6 +16,8 @@ type RoleAssignmentRepository interface {
 	DeleteByScope(ctx context.Context, scopeType, scopeID string) error
 	// DeleteByRole menghapus semua assignment role tertentu (role dihapus).
 	DeleteByRole(ctx context.Context, roleID string) error
+	// HasMissingScope — ada assignment role yang belum punya nilai untuk salah satu scopeTypes.
+	HasMissingScope(ctx context.Context, roleID string, scopeTypes []string) (bool, error)
 	// DeleteByMember menghapus semua assignment user di company (member dikeluarkan).
 	DeleteByMember(ctx context.Context, companyID, userID string) error
 }

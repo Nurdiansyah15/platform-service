@@ -182,23 +182,77 @@ func TestLogin_MultipleCompanies_NoAutoSelect(t *testing.T) {
 
 // ── Refresh & company ─────────────────────────────────────────────────────────
 
-func TestRefresh_RejectedAfterMembershipInactive(t *testing.T) {
+// assertDetached: access token ber-cid ditolak, refresh menghasilkan token tanpa cid.
+func assertDetached(t *testing.T, tok tokenPair) {
+	t.Helper()
+	assert.Equal(t, 401, testSrv.GET("/api/v1/auth/me", testhelper.BearerHeader(tok.AccessToken)).Code, "token ber-cid ditolak")
+
+	w := testSrv.POST("/api/v1/auth/refresh", map[string]any{"refresh_token": tok.RefreshToken})
+	require.Equal(t, 200, w.Code, w.Body.String())
+	refreshed := decodeTokens(w.Body.Bytes())
+	assert.Nil(t, refreshed.CompanyID)
+	assert.Equal(t, 200, testSrv.GET("/api/v1/auth/me", testhelper.BearerHeader(refreshed.AccessToken)).Code)
+}
+
+func TestRefresh_DetachedAfterMembershipInactive(t *testing.T) {
 	u := newUserWithSolution(t)
 	companyID := u.mustOwnedCompany(t, true)
 	switched := mustSwitchCompany(t, u.tok.AccessToken, companyID)
 
+	// Status diubah langsung di DB: tanpa pelepasan sesi oleh usecase.
 	_, err := testSrv.DB.ExecContext(context.Background(),
 		`UPDATE company_members SET status = 'inactive' WHERE company_id = $1 AND user_id = $2`, companyID, u.userID)
 	require.NoError(t, err)
-	assert.Equal(t, 401, testSrv.POST("/api/v1/auth/refresh", map[string]any{"refresh_token": switched.RefreshToken}).Code)
+	assertDetached(t, switched)
 }
 
-func TestRefresh_RejectedAfterCompanySuspended(t *testing.T) {
+func TestRefresh_DetachedAfterCompanySuspended(t *testing.T) {
 	u := newUserWithSolution(t)
 	companyID := u.mustOwnedCompany(t, true)
 	switched := mustSwitchCompany(t, u.tok.AccessToken, companyID)
 
 	_, err := testSrv.DB.ExecContext(context.Background(), `UPDATE companies SET status = 'suspended' WHERE id = $1`, companyID)
 	require.NoError(t, err)
-	assert.Equal(t, 401, testSrv.POST("/api/v1/auth/refresh", map[string]any{"refresh_token": switched.RefreshToken}).Code)
+	assertDetached(t, switched)
+}
+
+// ── Pelepasan sesi dari company ───────────────────────────────────────────────
+
+func sessionCompany(t *testing.T, sessionID string) *string {
+	t.Helper()
+	var id *string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(),
+		`SELECT company_id FROM auth_sessions WHERE id = $1`, sessionID).Scan(&id))
+	return id
+}
+
+func TestSession_DetachedWhenMemberRemoved(t *testing.T) {
+	u := newUserWithSolution(t)
+	companyID := u.mustOwnedCompany(t, true)
+	otherID := u.mustOwnedCompany(t, true)
+	removed := mustSwitchCompany(t, u.tok.AccessToken, companyID)
+	kept := mustSwitchCompany(t, mustLogin(t, u.email, u.code).AccessToken, otherID)
+
+	path := "/api/v1/companies/" + companyID + "/members/" + u.userID
+	require.Less(t, testSrv.DELETE(path, adminHeader()).Code, 300)
+
+	assert.Nil(t, sessionCompany(t, removed.SessionID))
+	assert.NotNil(t, sessionCompany(t, kept.SessionID), "sesi di company lain tidak tersentuh")
+	assert.Equal(t, 200, testSrv.GET("/api/v1/auth/me", testhelper.BearerHeader(kept.AccessToken)).Code)
+
+	// Menjadi member lagi tidak menghidupkan token lama.
+	w := testSrv.POST("/api/v1/companies/"+companyID+"/members", map[string]any{"user_id": u.userID}, adminHeader())
+	require.Equal(t, 201, w.Code, w.Body.String())
+	assertDetached(t, removed)
+}
+
+func TestSession_DetachedWhenCompanySuspended(t *testing.T) {
+	u := newUserWithSolution(t)
+	companyID := u.mustOwnedCompany(t, true)
+	switched := mustSwitchCompany(t, u.tok.AccessToken, companyID)
+
+	w := testSrv.PATCH("/api/v1/companies/"+companyID, map[string]any{"status": "suspended"}, adminHeader())
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.Nil(t, sessionCompany(t, switched.SessionID))
+	assertDetached(t, switched)
 }

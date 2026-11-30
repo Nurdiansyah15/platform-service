@@ -11,6 +11,9 @@ type RoleRepository interface {
 	Save(ctx context.Context, r *entity.Role) error
 	// FindByID mengabaikan role yang sudah di-soft delete.
 	FindByID(ctx context.Context, id string) (*entity.Role, error)
+	// Lock mengunci baris role (belum dihapus) sampai transaksi selesai, agar perubahan
+	// permission role dan pemberian role tidak saling mendahului. Tidak ada → CodeRoleNotFound.
+	Lock(ctx context.Context, id string) error
 	// FindGlobalByCode — role global (company_id NULL) solution dengan code tersebut.
 	FindGlobalByCode(ctx context.Context, solutionID, code string) (*entity.Role, error)
 }

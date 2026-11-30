@@ -44,6 +44,7 @@ Katalog terdiri atas permission, permission group, dan scope type. Setiap entri 
 
 - Custom role hanya terlihat dan dapat diberikan di company pemiliknya.
 - Permission dipasang memakai code, dengan `scope_type` opsional (default `company`), dan selalu replace-all.
+- Scope type baru ditolak 409 (`DOMAIN_ROLE_SCOPE_IN_USE`) bila role sudah diberikan dan ada assignment tanpa nilainya. Baris role dikunci saat mengubah permission dan saat memberi role.
 - Menghapus role berarti soft delete disertai penghapusan assignment-nya.
 
 ## Assignment
@@ -71,7 +72,7 @@ Cek level company hanya dipenuhi grant level company. Respons memuat `allowed` d
 | Token service (`authz:check`) | Wajib mengisi `company_id` dan `user_id`; solution = milik client |
 | Token user | Hanya dirinya sendiri pada `cid`; solution = `aud` |
 
-- `allowed: false` bila member tidak aktif, role dihapus, atau permission tidak diberikan maupun tidak dikenal.
+- `allowed: false` bila member atau company tidak aktif, role dihapus, atau permission tidak diberikan maupun tidak dikenal.
 - `check-batch` menerima 1–100 cek. Satu scope yang tidak valid menolak seluruh request (422).
 - `effective-permissions` mewajibkan `solution_id` untuk token user.
 

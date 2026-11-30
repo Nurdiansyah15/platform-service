@@ -15,7 +15,7 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 | Grup | Ditulis saat ini | Terdaftar, belum ditulis |
 |---|---|---|
 | User | `user.updated`, `user.status_changed` | — |
-| Company | `company.updated` | `company.created`, `company.deleted` |
+| Company | `company.created`, `.updated` | `company.deleted` |
 | Member | `company_member.added`, `.updated`, `.removed` | — |
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
 | Subscription | `subscription.created`, `.plan_changed`, `.status_changed` | — |
@@ -33,12 +33,12 @@ Perubahan katalog permission tidak menghasilkan event.
 | Event | Dikirim ke solution |
 |---|---|
 | `solution_id` terisi | Solution itu |
-| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`) |
-| Event user (keduanya NULL) | Yang dilanggan company tempat user menjadi member aktif |
+| Hanya `company_id` terisi | Semua solution |
+| Event user (keduanya NULL) | Semua solution, bila user member aktif suatu company |
 
 - Event user wajib memuat `user_id` di payload.
 - Aturan ini berada di `eventRoutedToSolution` dan dipakai bersama oleh fan-out dan `GET /events`.
-- Routing tetap berbasis subscription walaupun [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) nonaktif.
+- Saat [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) aktif, event company dan user hanya dikirim ke solution yang dilanggan (`trialing`, `active`, `past_due`).
 
 ## Pengiriman
 

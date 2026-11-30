@@ -66,6 +66,10 @@ export const useAuthStore = defineStore('auth', () => {
         body: { refresh_token: token },
       })
       applyTokens(res.data)
+      // Company aktif bisa dilepas server (member dikeluarkan / company dinonaktifkan).
+      if (me.value && (res.data.company_id ?? null) !== activeCompanyId.value) {
+        await Promise.all([loadMe(), loadCompanies()]).catch(() => {})
+      }
       return true
     } catch {
       clear()

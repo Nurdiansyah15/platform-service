@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -661,13 +662,68 @@ func TestAuthzCheck_CustomScopeHierarchy(t *testing.T) {
 	assert.Equal(t, 422, w.Code)
 }
 
-func TestAuthzCheck_RoleChangedAfterAssignment(t *testing.T) {
+func TestRole_ReplacePermissions_Conflict_ScopeInUse(t *testing.T) {
 	f := newCustomScopeFixture(t)
+	put := func(body map[string]any) int {
+		return testSrv.PUT(rolePermissionsPath(f.kacab), body, adminHeader()).Code
+	}
+	// Belum diberikan ke siapa pun → scope bebas diubah.
+	require.Equal(t, 200, put(scopedPermsBody("self", "leave.approve")))
+	require.Equal(t, 200, put(scopedPermsBody("branch", "leave.approve")))
 	require.Equal(t, 201, f.assignValues(t, f.kacab, map[string]string{"branch": f.b1}, nil).Code)
-	// Role diubah: permission dipindah ke scope self → assignment lama tidak punya nilai self.
-	require.Equal(t, 200, testSrv.PUT(rolePermissionsPath(f.kacab), scopedPermsBody("self", "leave.approve"), adminHeader()).Code)
-	assert.False(t, f.checkScope(t, "leave.approve", "branch", f.b1, "").Allowed)
-	assert.False(t, f.checkScope(t, "leave.approve", "self", f.b1, "").Allowed)
+
+	// Assignment tidak punya nilai self → ditolak, grant lama utuh.
+	assert.Equal(t, 409, put(scopedPermsBody("self", "leave.approve")))
+	assert.True(t, f.checkScope(t, "leave.approve", "branch", f.b1, "").Allowed)
+
+	// Perubahan yang tidak butuh nilai scope baru tetap boleh.
+	assert.Equal(t, 200, put(scopedPermsBody("branch", "leave.approve", "attendance.edit")))
+	assert.Equal(t, 200, put(scopedPermsBody("company", "leave.approve")))
+	// Semua assignment masih punya nilai branch → boleh kembali ke branch.
+	assert.Equal(t, 200, put(scopedPermsBody("branch", "leave.approve")))
+	assert.True(t, f.checkScope(t, "leave.approve", "branch", f.b1, "").Allowed)
+}
+
+// Ubah scope role bersamaan dengan pemberian role: apa pun urutannya, setiap assignment yang
+// tersimpan punya nilai untuk scope yang dipakai role.
+func TestRole_ReplacePermissions_ConcurrentWithAssign(t *testing.T) {
+	f := newCustomScopeFixture(t)
+	for range 15 {
+		require.Equal(t, 200, testSrv.PUT(rolePermissionsPath(f.kacab), scopedPermsBody("branch", "leave.approve"), adminHeader()).Code)
+		var (
+			wg             sync.WaitGroup
+			assign, change int
+		)
+		body := map[string]any{"role_id": f.kacab, "scope_values": map[string]string{"branch": f.b1}}
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			assign = testSrv.POST(assignPath(f.companyID, f.staffID), body, f.ownerH).Code
+		}()
+		go func() {
+			defer wg.Done()
+			change = testSrv.PUT(rolePermissionsPath(f.kacab), scopedPermsBody("self", "leave.approve"), adminHeader()).Code
+		}()
+		wg.Wait()
+		assert.True(t, (assign == 201 && change == 409) || (assign == 422 && change == 200), "assign=%d change=%d", assign, change)
+
+		_, err := testSrv.DB.ExecContext(context.Background(), `DELETE FROM user_role_assignments WHERE role_id = $1`, f.kacab)
+		require.NoError(t, err)
+	}
+}
+
+func TestAuthzCheck_DeniedWhenCompanyNotActive(t *testing.T) {
+	f := newAuthzFixture(t)
+	f.assign(t, f.hrAdmin, "", "")
+	require.True(t, f.serviceCheck(t, "employee.read", "", "").Allowed)
+
+	setStatus := func(s string) {
+		require.Equal(t, 200, testSrv.PATCH("/api/v1/companies/"+f.companyID, map[string]any{"status": s}, adminHeader()).Code)
+	}
+	setStatus("suspended")
+	assert.False(t, f.serviceCheck(t, "employee.read", "", "").Allowed, "company suspended")
+	setStatus("active")
+	assert.True(t, f.serviceCheck(t, "employee.read", "", "").Allowed, "aktif kembali")
 }
 
 func TestRoleAssignment_BranchAdminScope(t *testing.T) {

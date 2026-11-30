@@ -38,7 +38,7 @@ type EntitlementUseCase struct {
 }
 
 func NewEntitlementUseCase(deps EntitlementDeps) *EntitlementUseCase {
-	return &EntitlementUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &EntitlementUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // List menghitung entitlement company atas seluruh benefit solution dari snapshot

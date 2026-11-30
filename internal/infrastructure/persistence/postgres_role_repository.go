@@ -53,6 +53,19 @@ func (r *PostgresRoleRepository) FindGlobalByCode(ctx context.Context, solutionI
 	return r.findOne(ctx, `WHERE solution_id = $1 AND company_id IS NULL AND code = $2 AND deleted_at IS NULL`, solutionID, code)
 }
 
+func (r *PostgresRoleRepository) Lock(ctx context.Context, id string) error {
+	var locked string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT id FROM roles WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`, id).Scan(&locked)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domainerr.New(constant.CodeRoleNotFound)
+		}
+		return domainerr.Wrap(constant.CodeRoleQueryFailed, err)
+	}
+	return nil
+}
+
 func (r *PostgresRoleRepository) findOne(ctx context.Context, where string, args ...any) (*entity.Role, error) {
 	var (
 		role entity.Role

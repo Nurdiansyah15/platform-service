@@ -14,8 +14,11 @@ const (
 	CodeRolePermissionDeprecated domainerr.Code = "DOMAIN_ROLE_PERMISSION_DEPRECATED"
 	// CodeRolePermissionScopeInvalid — scope_type permission role tidak dikenal / deprecated.
 	CodeRolePermissionScopeInvalid domainerr.Code = "DOMAIN_ROLE_PERMISSION_SCOPE_INVALID"
-	CodeRolePersistenceFailed      domainerr.Code = "DOMAIN_ROLE_PERSISTENCE_FAILED"
-	CodeRoleQueryFailed            domainerr.Code = "DOMAIN_ROLE_QUERY_FAILED"
+	// CodeRoleScopeInUse — scope_type baru pada role yang sudah diberikan: assignment lama tidak
+	// punya nilainya, sehingga permission itu akan hilang diam-diam.
+	CodeRoleScopeInUse        domainerr.Code = "DOMAIN_ROLE_SCOPE_IN_USE"
+	CodeRolePersistenceFailed domainerr.Code = "DOMAIN_ROLE_PERSISTENCE_FAILED"
+	CodeRoleQueryFailed       domainerr.Code = "DOMAIN_ROLE_QUERY_FAILED"
 )
 
 const (

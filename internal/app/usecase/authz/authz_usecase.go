@@ -36,6 +36,7 @@ type AuthzDeps struct {
 	Scopes        *authzservice.ScopeValidator
 	Roles         rolerepo.RoleRepository
 	Members       orgrepo.CompanyMemberRepository
+	Companies     orgrepo.CompanyRepository
 	Subscriptions subrepo.SubscriptionRepository
 	Solutions     solutionrepo.SolutionRepository
 	Query         port.RoleAssignmentQueryReadModel
@@ -55,7 +56,7 @@ type AuthzUseCase struct {
 }
 
 func NewAuthzUseCase(deps AuthzDeps) *AuthzUseCase {
-	return &AuthzUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &AuthzUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // AssignRole memberi role ke user dalam company (spec §2.6): user member active, custom role
@@ -94,20 +95,28 @@ func (uc *AuthzUseCase) AssignRole(ctx context.Context, actor *principal.Princip
 	// 	return nil, mapAuthzDomainError(domainerr.New(constant.CodeAssignmentNotSubscribed))
 	// }
 
-	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
-	if err != nil {
-		return nil, mapAuthzDomainError(err)
-	}
-	values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, req.ScopeValues, req.ScopeLabels)
-	if err != nil {
-		return nil, mapAuthzDomainError(err)
-	}
-	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
-		return nil, err
-	}
-
-	a := entity.NewRoleAssignment(companyID, userID, r.ID, values, labels, uc.now())
+	var a *entity.RoleAssignment
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		// Kunci role sebelum membaca scope_type-nya: perubahan permission role yang berjalan
+		// bersamaan tidak boleh membuat nilai scope assignment ini tidak lengkap.
+		if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
+			if isDomainCode(err, roleconstant.CodeRoleNotFound) {
+				return domainerr.New(constant.CodeAssignmentRoleUnavailable)
+			}
+			return err
+		}
+		roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, req.ScopeValues, req.ScopeLabels)
+		if err != nil {
+			return err
+		}
+		if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
+			return err
+		}
+		a = entity.NewRoleAssignment(companyID, userID, r.ID, values, labels, uc.now())
 		if err := uc.deps.Assignments.Create(ctx, a); err != nil {
 			return err
 		}

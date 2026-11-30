@@ -14,7 +14,9 @@
 | Company wajib subscribe (Fase 10, 11, 14, 15) | GATE-SUBSCRIPTION nonaktif |
 | Spec tidak punya solution console (Fase 3) | Ada: `CONSOLE_SOLUTION_CODE` |
 | Event `company.status_changed` di katalog spec | Tidak ada; perubahan status memakai `company.updated` |
-| Event `company.created` disebut ditulis (Fase 6) | Saat ini tidak ditulis (lihat [roadmap](roadmap.md)) |
+| Event `company.created` disebut ditulis (Fase 6) | Baru ditulis sejak 2026-11-30 |
+| Refresh ditolak bila membership/company tidak aktif (Fase 5) | Refresh berhasil tanpa `cid` |
+| Scope role bebas diubah setelah diberikan (L6) | Ditolak 409 bila assignment belum punya nilainya |
 | `cmd/migrate` `version`/`force`, golang-migrate (Fase 0) | Migrator internal: `up`, `down`, `fresh`, `status` |
 | CRUD permission manual, GET/PATCH/DELETE role "belum" (Fase 13, 14) | Sudah ada (L6) |
 

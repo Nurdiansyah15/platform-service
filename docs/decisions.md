@@ -16,6 +16,7 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | L1 | Console menjadi identity provider SSO dengan kode + PKCE | Token console tidak pernah berpindah ke solution |
 | L2 | Operasi tulis company memerlukan permission platform (2026-10-30) | Menggantikan keputusan Fase 15 bahwa semua member aktif boleh mengelola |
 | L2 | Role console hanya dikelola pemegang seluruh permission platform | Anti eskalasi hak |
+| A1 | Sesi dilepas dari company, bukan dicabut (2026-11-30) | User tetap login dan dapat memilih company lain |
 
 ## Katalog, subscription, entitlement
 
@@ -38,6 +39,7 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 13 | Permission hilang dari sync menjadi `deprecated` | Role lama tidak rusak |
 | 14 | Permission role dipasang dengan code dan replace-all | Idempotent, mudah dipakai solution |
 | L6 | Scope berada di `role_permissions`, nilainya di assignment (2026-11-24) | Satu role dapat memuat permission dengan level berbeda |
+| A1 | Scope baru pada role yang sudah diberikan ditolak (2026-11-30) | Grant tidak hilang diam-diam |
 | L6 | Katalog memiliki `source` `sync` dan `manual` (2026-11-24) | Sync tidak menimpa entri buatan admin |
 | L6 | Satu permission hanya satu group; group maksimal tiga level (2026-11-24) | Kepemilikan mengikuti modul pemilik data |
 

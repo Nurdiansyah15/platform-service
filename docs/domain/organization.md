@@ -14,12 +14,13 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 - Entitas tertinggi. Status: `active`, `suspended`, `closed`; tidak memakai soft delete.
 - Semua user yang login boleh membuat company. Pembuat yang bukan platform admin otomatis menjadi member aktif dengan role `company_admin`, dalam transaksi yang sama.
 - Perubahan status company hanya boleh dilakukan platform admin.
+- Company yang tidak `active` tidak memberi hak apa pun: token user ditolak, grant kosong, dan semua sesinya dilepas dari company. Assignment tidak dihapus, sehingga hak kembali saat diaktifkan.
 
 ## Member
 
 - Status: `invited`, `active`, `inactive`.
 - Member ditambahkan lewat `user_id` atau `email` milik user yang sudah ada. Member `inactive` diaktifkan ulang; member yang masih `active` atau `invited` menghasilkan 409.
-- Mengeluarkan member berarti mengubah status menjadi `inactive` dan menghapus seluruh role assignment-nya di company itu.
+- Mengeluarkan member berarti mengubah status menjadi `inactive` dan menghapus seluruh role assignment-nya di company itu. Sesinya dilepas dari company tersebut.
 
 ## Branch
 
@@ -34,7 +35,7 @@ Setiap endpoint per-company melewati `AccessPolicy.EnsureCanAccess`:
 |---|---|
 | Platform admin | Selalu boleh |
 | Token service | Scope client mencukupi. Syarat subscription [sedang nonaktif](catalog-subscription.md#gate-subscription) |
-| Token user | `cid` sama dengan `companyId` **dan** user adalah member `active` |
+| Token user | `cid` sama dengan `companyId`, user member `active`, **dan** company `active` |
 
 - Token user tanpa `cid` mendapat 403, kecuali di endpoint identitas dan pemilihan company (`/auth/*`, `GET` dan `POST /companies`).
 - Resource anak yang diakses lewat ID-nya sendiri, misalnya `/branches/{branchId}`, menghasilkan **404** bila milik company lain, agar keberadaannya tidak bocor.

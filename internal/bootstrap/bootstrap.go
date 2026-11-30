@@ -213,6 +213,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		BranchQuery:  orgQuery,
 		// Member dikeluarkan → role assignment-nya ikut dihapus.
 		RoleAssignments: assignmentRepo,
+		// Member / company tidak lagi active → sesinya dilepas dari company.
+		Sessions: sessionRepo,
 		// AccessPolicy: token service hanya untuk company yang subscribe solution-nya
 		// (GATE-SUBSCRIPTION nonaktif sementara).
 		Subscriptions: subscriptionRepo,
@@ -275,6 +277,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Admin:           adminPolicy,
 	})
 	authzUC := authz.NewAuthzUseCase(authz.AuthzDeps{
+		Companies:     companyRepo,
 		Tx:            transactor,
 		Outbox:        outbox,
 		Assignments:   assignmentRepo,
@@ -302,6 +305,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		CompanyUsage:  companyUsageRepo,
 	})
 	usageUC := usage.NewUsageUseCase(usage.UsageDeps{
+		Companies:     companyRepo,
 		Tx:            transactor,
 		Outbox:        outbox,
 		Resolver:      entitlementResolver,

@@ -20,7 +20,7 @@ Access token berupa JWT RS256, default berlaku 15 menit (`ACCESS_TOKEN_TTL`). He
 
 Claim hanya titik awal. **Platform memvalidasi ulang setiap request ke database:**
 
-- Token user: sesi aktif, user dan solution `active`, dan `cid` sama dengan sesi. Status platform admin selalu dibaca dari database.
+- Token user: sesi aktif, user dan solution `active`, `cid` sama dengan sesi, serta member dan company pada `cid` masih `active`. Status platform admin selalu dibaca dari database.
 - Token service: client dan solution `active`, `sol` cocok, dan scope diiris dengan scope client terkini. Pencabutan client atau pengurangan scope karenanya langsung berlaku.
 
 Solution yang memverifikasi JWT secara lokal lewat JWKS tidak melakukan validasi database ini. Di sana, token yang sudah terbit tetap lolos sampai `exp`.
@@ -38,7 +38,8 @@ Aturan keamanan:
 
 - Email tidak terdaftar dan password salah menghasilkan pesan yang sama. Status akun diperiksa setelah password benar.
 - Refresh token acak 256 bit, hanya disimpan sebagai hash SHA-256, dan dirotasi secara compare-and-swap. Masa berlakunya diperpanjang setiap rotasi (default 720 jam).
-- Refresh ditolak bila sesi dicabut atau kedaluwarsa, user atau solution tidak aktif, atau membership maupun company aktif sesi tidak lagi `active`.
+- Refresh ditolak bila sesi dicabut atau kedaluwarsa, atau user maupun solution tidak aktif.
+- Bila member atau company pada `cid` tidak lagi `active`, sesi **dilepas dari company** (`company_id` NULL): access token lama ditolak 401, dan refresh menghasilkan token tanpa `cid`. Menjadi member lagi tidak menghidupkan token lama yang sudah dilepas.
 - Deteksi pemakaian ulang refresh token lama **belum ada**.
 
 ## SSO console ke solution
@@ -106,7 +107,7 @@ Kredensial service-to-service untuk OAuth2 client credentials (`POST /oauth/toke
 - Key `retiring` dipertahankan di JWKS sampai semua token yang ditandatanganinya kedaluwarsa, lalu menjadi `retired`.
 - Login untuk email tidak terdaftar tetap menjalankan bcrypt tiruan agar waktu responsnya setara.
 - Secret client dan PKCE dibandingkan secara constant-time.
-- `ResolveUserPrincipal` menjalankan tiga query per request; dapat digabung bila perlu optimasi.
+- `ResolveUserPrincipal` menjalankan tiga query per request, ditambah satu bila ada `cid`; dapat digabung bila perlu optimasi.
 - Parameter `scope` di `POST /oauth/token` opsional dan harus subset scope client.
 - Merotasi secret client yang sudah dicabut menghasilkan 409.
 - Platform admin dapat login lewat solution aktif mana pun.

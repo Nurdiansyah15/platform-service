@@ -7,6 +7,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	sessionrepo "platform-service/internal/domain/authsession/repository"
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzentity "platform-service/internal/domain/authz/entity"
 	authzevent "platform-service/internal/domain/authz/event"
@@ -34,6 +35,8 @@ type OrganizationDeps struct {
 	BranchQuery  port.OrganizationQueryReadModel
 	// RoleAssignments dipakai saat member dikeluarkan (assignment-nya ikut dihapus).
 	RoleAssignments authzrepo.RoleAssignmentRepository
+	// Sessions dipakai melepas sesi dari company saat member / company tidak lagi active.
+	Sessions sessionrepo.AuthSessionRepository
 	// Subscriptions dipakai AccessPolicy untuk akses token service.
 	Subscriptions service.SubscriptionChecker
 	// Admin menegakkan permission platform (company.manage, member.manage, branch.manage)
@@ -53,7 +56,7 @@ type CompanyUseCase struct {
 }
 
 func NewCompanyUseCase(deps OrganizationDeps) *CompanyUseCase {
-	return &CompanyUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &CompanyUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // Create membuat company baru. Pembuat non-admin otomatis menjadi member active dengan role
@@ -70,6 +73,9 @@ func (uc *CompanyUseCase) Create(ctx context.Context, actor *principal.Principal
 
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Companies.Save(ctx, c); err != nil {
+			return err
+		}
+		if err := uc.deps.Outbox.Append(ctx, companyEvent(event.TypeCompanyCreated, c)); err != nil {
 			return err
 		}
 		if actor.IsPlatformAdmin {
@@ -176,6 +182,11 @@ func (uc *CompanyUseCase) Update(ctx context.Context, actor *principal.Principal
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := uc.deps.Companies.Save(ctx, c); err != nil {
 			return err
+		}
+		if !c.IsActive() {
+			if err := uc.deps.Sessions.DetachCompany(ctx, c.ID, nil); err != nil {
+				return err
+			}
 		}
 		return uc.deps.Outbox.Append(ctx, companyEvent(event.TypeCompanyUpdated, c))
 	})

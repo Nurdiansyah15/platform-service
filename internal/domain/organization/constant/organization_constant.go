@@ -10,6 +10,8 @@ const (
 	CodeCompanyStatusInvalid domainerr.Code = "DOMAIN_COMPANY_STATUS_INVALID"
 	CodeCompanyAccessDenied  domainerr.Code = "DOMAIN_COMPANY_ACCESS_DENIED"
 	CodeCompanyNotSelected   domainerr.Code = "DOMAIN_COMPANY_NOT_SELECTED"
+	// CodeCompanyNotActive — company suspended / closed; token user member-nya ditolak.
+	CodeCompanyNotActive domainerr.Code = "DOMAIN_COMPANY_NOT_ACTIVE"
 	// CodeCompanyStatusForbidden — status company hanya boleh diubah platform admin.
 	CodeCompanyStatusForbidden   domainerr.Code = "DOMAIN_COMPANY_STATUS_FORBIDDEN"
 	CodeCompanyPersistenceFailed domainerr.Code = "DOMAIN_COMPANY_PERSISTENCE_FAILED"

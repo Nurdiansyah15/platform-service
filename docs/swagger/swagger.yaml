@@ -3502,6 +3502,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
         "422":
           description: Unprocessable Entity
           schema:
@@ -4883,6 +4887,10 @@ paths:
             $ref: '#/definitions/respond.ErrorBody'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/respond.ErrorBody'
         "422":

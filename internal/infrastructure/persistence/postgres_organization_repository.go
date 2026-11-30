@@ -164,3 +164,17 @@ func (r *PostgresBranchRepository) FindByID(ctx context.Context, id string) (*en
 	}
 	return &b, nil
 }
+
+// HasActiveAccess dipanggil di setiap request ber-cid, jadi cukup satu query.
+func (r *PostgresCompanyMemberRepository) HasActiveAccess(ctx context.Context, companyID, userID string) (bool, error) {
+	var ok bool
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM company_members m JOIN companies c ON c.id = m.company_id
+			WHERE m.company_id = $1 AND m.user_id = $2 AND m.status = 'active' AND c.status = 'active')`,
+		companyID, userID).Scan(&ok)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+	}
+	return ok, nil
+}

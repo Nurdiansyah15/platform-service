@@ -15,8 +15,8 @@ func sprintf(format string, args ...any) string { return fmt.Sprintf(format, arg
 // urut (occurred_at, id) dengan cursor agar event ber-timestamp sama tidak terlewat.
 func (r *PostgresEventQuery) List(ctx context.Context, q port.EventListReadQuery) ([]port.EventReadItem, error) {
 	var w whereBuilder
-	w.args = append(w.args, q.SolutionID, liveStatuses)
-	w.conds = append(w.conds, sprintf(eventRoutedToSolution, "$1", "$2"))
+	w.args = append(w.args, q.SolutionID)
+	w.conds = append(w.conds, sprintf(eventRoutedToSolution, "$1"))
 	if q.Since != nil {
 		w.add(`e.occurred_at >= $%d`, *q.Since)
 	}

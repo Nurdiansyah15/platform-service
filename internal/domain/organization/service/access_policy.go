@@ -30,14 +30,16 @@ type SubscriptionChecker interface {
 //   - platform admin: selalu boleh
 //   - token service: company harus berlangganan (trialing / active) solution milik client
 //     — GATE-SUBSCRIPTION (nonaktif sementara): saat ini semua company boleh diakses
-//   - user lain: company harus menjadi company aktif di token (cid) DAN user member active
+//   - user lain: company harus menjadi company aktif di token (cid), user member active,
+//     DAN company berstatus active
 type AccessPolicy struct {
 	members       repository.CompanyMemberRepository
+	companies     repository.CompanyRepository
 	subscriptions SubscriptionChecker
 }
 
-func NewAccessPolicy(members repository.CompanyMemberRepository, subscriptions SubscriptionChecker) *AccessPolicy {
-	return &AccessPolicy{members: members, subscriptions: subscriptions}
+func NewAccessPolicy(members repository.CompanyMemberRepository, companies repository.CompanyRepository, subscriptions SubscriptionChecker) *AccessPolicy {
+	return &AccessPolicy{members: members, companies: companies, subscriptions: subscriptions}
 }
 
 func (p *AccessPolicy) EnsureCanAccess(ctx context.Context, a Accessor, companyID string) error {
@@ -72,6 +74,14 @@ func (p *AccessPolicy) EnsureCanAccess(ctx context.Context, a Accessor, companyI
 	}
 	if !m.IsActive() {
 		return domainerr.New(constant.CodeCompanyAccessDenied)
+	}
+	// Dicek setelah membership agar status company tidak bocor ke non-member.
+	c, err := p.companies.FindByID(ctx, companyID)
+	if err != nil {
+		return err
+	}
+	if !c.IsActive() {
+		return domainerr.New(constant.CodeCompanyNotActive)
 	}
 	return nil
 }

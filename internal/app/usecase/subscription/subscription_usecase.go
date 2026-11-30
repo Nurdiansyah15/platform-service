@@ -46,7 +46,7 @@ type SubscriptionUseCase struct {
 func NewSubscriptionUseCase(deps SubscriptionDeps) *SubscriptionUseCase {
 	return &SubscriptionUseCase{
 		deps:      deps,
-		access:    orgservice.NewAccessPolicy(deps.Members, deps.Subscriptions),
+		access:    orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions),
 		snapshots: subservice.NewSnapshotBuilder(deps.BenefitValues),
 		now:       time.Now,
 	}

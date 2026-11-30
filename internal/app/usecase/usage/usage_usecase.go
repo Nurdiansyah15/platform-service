@@ -36,6 +36,7 @@ type UsageDeps struct {
 	Clients       clientrepo.SolutionClientRepository
 	Subscriptions subrepo.SubscriptionRepository
 	Members       orgrepo.CompanyMemberRepository
+	Companies     orgrepo.CompanyRepository
 }
 
 type UsageUseCase struct {
@@ -45,7 +46,7 @@ type UsageUseCase struct {
 }
 
 func NewUsageUseCase(deps UsageDeps) *UsageUseCase {
-	return &UsageUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Subscriptions), now: time.Now}
+	return &UsageUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
 }
 
 // ReportDelta mencatat pemakaian benefit counter (used = used + quantity).

@@ -25,7 +25,7 @@ func mapEntitlementDomainError(err error) error {
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case orgconstant.CodeCompanyAccessDenied:
+	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive:
 		return apperror.Forbidden(string(de.Code))
 	default:
 		return apperror.Internal(string(de.Code), err)

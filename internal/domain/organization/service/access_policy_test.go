@@ -25,6 +25,20 @@ func (f fakeMembers) Find(_ context.Context, companyID, userID string) (*entity.
 	return nil, domainerr.New(constant.CodeMemberNotFound)
 }
 
+func (f fakeMembers) HasActiveAccess(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+type fakeCompanies map[string]valueobject.CompanyStatus
+
+func (f fakeCompanies) Save(context.Context, *entity.Company) error { return nil }
+func (f fakeCompanies) FindByID(_ context.Context, id string) (*entity.Company, error) {
+	if s, ok := f[id]; ok {
+		return &entity.Company{ID: id, Status: s}, nil
+	}
+	return nil, domainerr.New(constant.CodeCompanyNotFound)
+}
+
 type fakeSubs map[string]bool
 
 func (f fakeSubs) HasUsable(_ context.Context, companyID, solutionID string) (bool, error) {
@@ -37,7 +51,7 @@ func TestAccessPolicy(t *testing.T) {
 		"c1/invited":  {CompanyID: "c1", UserID: "invited", Status: valueobject.MemberStatusInvited, JoinedAt: time.Now()},
 		"c1/inactive": {CompanyID: "c1", UserID: "inactive", Status: valueobject.MemberStatusInactive, JoinedAt: time.Now()},
 	}
-	policy := service.NewAccessPolicy(members, fakeSubs{"c1/sol-a": true})
+	policy := service.NewAccessPolicy(members, fakeCompanies{"c1": valueobject.CompanyStatusActive}, fakeSubs{"c1/sol-a": true})
 
 	tests := []struct {
 		name string
@@ -65,5 +79,18 @@ func TestAccessPolicy(t *testing.T) {
 			}
 			testhelper.AssertDomainError(t, err, tt.want)
 		})
+	}
+}
+
+func TestAccessPolicy_CompanyNotActive(t *testing.T) {
+	members := fakeMembers{"c1/active": {CompanyID: "c1", UserID: "active", Status: valueobject.MemberStatusActive}}
+	for _, st := range []valueobject.CompanyStatus{valueobject.CompanyStatusSuspended, valueobject.CompanyStatusClosed} {
+		policy := service.NewAccessPolicy(members, fakeCompanies{"c1": st}, fakeSubs{})
+		ensure := func(a service.Accessor) error { return policy.EnsureCanAccess(context.Background(), a, "c1") }
+
+		testhelper.AssertDomainError(t, ensure(service.Accessor{UserID: "active", ActiveCompanyID: "c1"}), constant.CodeCompanyNotActive)
+		testhelper.AssertDomainError(t, ensure(service.Accessor{UserID: "x", ActiveCompanyID: "c1"}), constant.CodeCompanyAccessDenied)
+		assert.NoError(t, ensure(service.Accessor{UserID: "x", IsPlatformAdmin: true}))
+		assert.NoError(t, ensure(service.Accessor{ServiceSolutionID: "sol"}))
 	}
 }

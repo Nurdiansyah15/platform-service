@@ -12,7 +12,6 @@ import (
 	"platform-service/internal/domain/authsession/entity"
 	sessionrepo "platform-service/internal/domain/authsession/repository"
 	domainerr "platform-service/internal/domain/errors"
-	orgconstant "platform-service/internal/domain/organization/constant"
 	orgrepo "platform-service/internal/domain/organization/repository"
 	solutionentity "platform-service/internal/domain/solution/entity"
 	solutionrepo "platform-service/internal/domain/solution/repository"
@@ -138,17 +137,35 @@ func (uc *AuthUseCase) singleSelectableCompany(ctx context.Context, userID, solu
 }
 
 // Refresh menukar refresh token dengan pasangan token baru (refresh token di-rotate).
+// Bila membership / company aktif sesi tidak lagi active, sesi dilepas dari company: token
+// baru tanpa cid, agar user dapat memilih company lain.
 //
 // Required — auth: publik (refresh token) | scope: -
 func (uc *AuthUseCase) Refresh(ctx context.Context, req dto.RefreshTokenRequest) (*dto.AuthTokenResponse, error) {
-	invalid := mapAuthDomainError(domainerr.New(constant.CodeRefreshTokenInvalid))
+	resp, err := uc.refreshOnce(ctx, req)
+	if isDomainCode(err, constant.CodeSessionRotationConflict) {
+		// Kalah balapan dengan pelepasan company (refresh token masih sama) → coba sekali lagi.
+		// Bila kalah dari refresh lain, hash-nya sudah berganti sehingga percobaan ini ditolak.
+		resp, err = uc.refreshOnce(ctx, req)
+	}
+	if err != nil {
+		if isDomainCode(err, constant.CodeSessionRotationConflict) {
+			err = domainerr.New(constant.CodeRefreshTokenInvalid)
+		}
+		return nil, asAppError(err)
+	}
+	return resp, nil
+}
+
+func (uc *AuthUseCase) refreshOnce(ctx context.Context, req dto.RefreshTokenRequest) (*dto.AuthTokenResponse, error) {
+	invalid := domainerr.New(constant.CodeRefreshTokenInvalid)
 
 	session, err := uc.deps.Sessions.FindByRefreshTokenHash(ctx, hashRefreshToken(req.RefreshToken))
 	if err != nil {
 		if isNotFound(err) {
 			return nil, invalid
 		}
-		return nil, mapAuthDomainError(err)
+		return nil, err
 	}
 	if err := session.EnsureUsable(uc.now()); err != nil {
 		return nil, invalid
@@ -162,30 +179,28 @@ func (uc *AuthUseCase) Refresh(ctx context.Context, req dto.RefreshTokenRequest)
 	if err != nil || !sol.IsActive() {
 		return nil, invalid
 	}
-	// Spec §2.7: refresh ditolak bila membership atau company aktif sesi tidak lagi active.
+	previousCompanyID := session.CompanyID
 	if session.CompanyID != nil {
-		if ok, err := uc.companyStillAccessible(ctx, u.ID, *session.CompanyID); err != nil {
-			return nil, mapAuthDomainError(err)
-		} else if !ok {
-			return nil, invalid
+		ok, err := uc.companyStillAccessible(ctx, u.ID, *session.CompanyID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			session.DetachCompany()
 		}
 	}
 
 	refreshToken, refreshHash, err := newRefreshToken()
 	if err != nil {
-		return nil, mapAuthDomainError(err)
+		return nil, err
 	}
 	previousHash, err := session.Rotate(refreshHash, uc.deps.RefreshTokenTTL, uc.now())
 	if err != nil {
 		return nil, invalid
 	}
-	if err := uc.deps.Sessions.SaveRotation(ctx, session, previousHash); err != nil {
-		if isDomainCode(err, constant.CodeSessionRotationConflict) {
-			return nil, invalid
-		}
-		return nil, mapAuthDomainError(err)
+	if err := uc.deps.Sessions.SaveRotation(ctx, session, previousHash, previousCompanyID); err != nil {
+		return nil, err
 	}
-
 	return uc.issueTokens(ctx, session, sol.Code.Value(), refreshToken)
 }
 
@@ -298,11 +313,12 @@ func (uc *AuthUseCase) SwitchCompany(ctx context.Context, actor *principal.Princ
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
+	previousCompanyID := session.CompanyID
 	previousHash, err := session.SwitchCompany(req.CompanyID, refreshHash, uc.deps.RefreshTokenTTL, uc.now())
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
-	if err := uc.deps.Sessions.SaveRotation(ctx, session, previousHash); err != nil {
+	if err := uc.deps.Sessions.SaveRotation(ctx, session, previousHash, previousCompanyID); err != nil {
 		if isDomainCode(err, constant.CodeSessionRotationConflict) {
 			return nil, mapAuthDomainError(domainerr.New(constant.CodeSessionInvalid))
 		}
@@ -313,30 +329,13 @@ func (uc *AuthUseCase) SwitchCompany(ctx context.Context, actor *principal.Princ
 
 // companyStillAccessible — company ada & active dan user member active-nya.
 func (uc *AuthUseCase) companyStillAccessible(ctx context.Context, userID, companyID string) (bool, error) {
-	t, err := uc.deps.Companies.FindByID(ctx, companyID)
-	if err != nil {
-		if isDomainCode(err, orgconstant.CodeCompanyNotFound) {
-			return false, nil
-		}
-		return false, err
-	}
-	if !t.IsActive() {
-		return false, nil
-	}
-	m, err := uc.deps.Members.Find(ctx, companyID, userID)
-	if err != nil {
-		if isDomainCode(err, orgconstant.CodeMemberNotFound) {
-			return false, nil
-		}
-		return false, err
-	}
-	return m.IsActive(), nil
+	return uc.deps.Members.HasActiveAccess(ctx, companyID, userID)
 }
 
 // ResolveUserPrincipal memvalidasi principal dari token user terhadap DB dan
 // melengkapinya (IsPlatformAdmin). Dipanggil authenticator di setiap request:
 // token ditolak bila sesi revoked/expired, user tidak active, solution tidak
-// active, atau claim token tidak cocok dengan sesi.
+// active, member / company aktif (cid) tidak lagi active, atau claim token tidak cocok dengan sesi.
 //
 // Required — auth: internal (authenticator) | scope: -
 func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Principal) (*principal.Principal, error) {
@@ -367,6 +366,18 @@ func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Pr
 	}
 	if !u.IsActive() {
 		return nil, invalid
+	}
+
+	// Menutup celah sesi yang menyimpan cid bersamaan dengan pelepasan company (login, switch,
+	// SSO) dan perubahan status langsung di DB.
+	if p.CompanyID != "" {
+		ok, err := uc.companyStillAccessible(ctx, p.UserID, p.CompanyID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, invalid
+		}
 	}
 
 	resolved := *p
