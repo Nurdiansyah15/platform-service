@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
 	"platform-service/internal/app/apperror"
@@ -19,6 +20,8 @@ type SigningKeyDeps struct {
 	Repo     signingrepo.SigningKeyRepository
 	KeyStore port.KeyStore
 	Logger   *slog.Logger
+	// IssuerURL & ConsoleURL — dipakai dokumen discovery.
+	IssuerURL, ConsoleURL string
 }
 
 type SigningKeyUseCase struct {
@@ -58,6 +61,29 @@ func (uc *SigningKeyUseCase) EnsureActiveKey(ctx context.Context) error {
 	}
 	uc.deps.Logger.InfoContext(ctx, "signing key active dibuat", slog.String("kid", key.KID))
 	return nil
+}
+
+// OpenIDConfiguration menyusun dokumen discovery issuer.
+//
+// Required — auth: publik | scope: -
+func (uc *SigningKeyUseCase) OpenIDConfiguration() dto.OpenIDConfiguration {
+	api := strings.TrimRight(uc.deps.IssuerURL, "/") + "/api/v1"
+	return dto.OpenIDConfiguration{
+		Issuer:                            uc.deps.IssuerURL,
+		JWKSURI:                           api + "/.well-known/jwks.json",
+		AuthorizationEndpoint:             strings.TrimRight(uc.deps.ConsoleURL, "/") + "/authorize",
+		TokenEndpoint:                     api + "/oauth/token",
+		TokenExchangeEndpoint:             api + "/auth/token-exchange",
+		RefreshEndpoint:                   api + "/auth/refresh",
+		IntrospectionEndpoint:             api + "/oauth/introspect",
+		ResponseTypesSupported:            []string{"code"},
+		GrantTypesSupported:               []string{"client_credentials"},
+		SubjectTypesSupported:             []string{"public"},
+		IDTokenSigningAlgValuesSupported:  []string{"RS256"},
+		TokenEndpointAuthMethodsSupported: []string{"client_secret_basic", "client_secret_post"},
+		CodeChallengeMethodsSupported:     []string{"S256"},
+		ClaimsSupported:                   []string{"iss", "sub", "aud", "iat", "exp", "jti", "typ", "cid", "sid", "sol", "scope"},
+	}
 }
 
 // JWKS mengembalikan public key active + retiring.

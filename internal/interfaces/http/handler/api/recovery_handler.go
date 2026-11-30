@@ -55,6 +55,55 @@ func (h *RecoveryHandler) ForgotPassword(c *gin.Context) {
 	respond.Success(c, http.StatusAccepted, "if the account exists, an email will be sent", nil)
 }
 
+// Register godoc
+//
+//	@Summary		Register
+//	@Description	Selalu 202, baik email sudah terdaftar maupun belum. Email baru menerima tautan pendaftaran; akun baru dibuat saat tautan dipakai. 403 bila pendaftaran mandiri dimatikan.
+//	@Tags			Auth
+//	@Accept			json
+//	@Produce		json
+//	@Param			body		body		dto.RegisterRequest	true	"Email"
+//	@Success		202			{object}	respond.SuccessBody
+//	@Failure		403,422,429	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/register [post]
+func (h *RecoveryHandler) Register(c *gin.Context) {
+	var req dto.RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	if err := h.useCase.Register(c.Request.Context(), req, c.GetString("locale")); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.Success(c, http.StatusAccepted, "an email will be sent to this address", nil)
+}
+
+// CompleteRegistration godoc
+//
+//	@Summary		Complete registration
+//	@Description	Token sekali pakai dari email pendaftaran. Email langsung terverifikasi. Password yang melanggar aturan tidak menghanguskan token.
+//	@Tags			Auth
+//	@Accept			json
+//	@Produce		json
+//	@Param			body				body		dto.CompleteRegistrationRequest	true	"Token, nama, password"
+//	@Success		201					{object}	respond.SuccessBody{data=dto.RegistrationResponse}
+//	@Failure		400,403,409,422,429	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/register/complete [post]
+func (h *RecoveryHandler) CompleteRegistration(c *gin.Context) {
+	var req dto.CompleteRegistrationRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.CompleteRegistration(c.Request.Context(), req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.Created(c, "account created", resp)
+}
+
 // ResetPassword godoc
 //
 //	@Summary		Reset password

@@ -1,6 +1,6 @@
 # Plan: Melengkapi Auth & Authz Platform
 
-Status: **A1, A2, B1–B4, C1, dan C2 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
+Status: **A1, A2, B1–B4, dan C1–C3 selesai (2026-12-01)**; fase lain belum dikerjakan · Disusun 2026-11-30 · Dasar: `main` `56a462c`
 
 ## 1. Tujuan
 
@@ -300,11 +300,16 @@ Migrasi: `add_permission_allowed_scopes`, `add_user_token_issuer`.
 
 ### C3 — Kenyamanan & mobile
 
-- [ ] **Registrasi mandiri** `POST /auth/register` (`REGISTRATION_ENABLED`, default mati; mati total di on-prem). Respons selalu 202: email baru menerima link aktivasi, email terdaftar menerima pemberitahuan. Password ditentukan saat aktivasi, sehingga pendaftar tidak dapat memasang password pada email orang lain. Setelah aktif, user membuat company lewat onboarding yang ada.
-- [ ] **SSO mobile.** `redirect_uris` menerima skema reverse-domain (mis. `id.contoh.app:/callback`), wajib memuat titik, dengan daftar skema terlarang (`javascript`, `data`, `file`, `intent`). Cocok persis dan PKCE S256 tetap wajib. Pastikan skema ini tidak masuk allowlist CORS.
-- [ ] **Company terakhir**: `users.last_company_id` diisi saat switch, dikembalikan sebagai saran di `GET /auth/companies`.
-- [ ] **Introspeksi** `POST /oauth/introspect` (kredensial client, RFC 7662, tanpa envelope). Client hanya dapat memeriksa token user dengan `aud` solution-nya; lainnya `active: false`. Untuk operasi sensitif yang tidak boleh menunggu `exp`.
-- [ ] `GET /.well-known/openid-configuration`.
+Selesai 2026-12-01.
+
+- [x] **Registrasi mandiri** `POST /auth/register` (`REGISTRATION_ENABLED`, default mati; mati total di on-prem). Respons selalu 202: email baru menerima tautan, email terdaftar menerima pemberitahuan. **Akun baru dibuat saat tautan dipakai** (`POST /auth/register/complete`: nama dan password), bukan saat mendaftar, agar email orang lain tidak dapat diduduki. Password ditentukan saat itu, sehingga pendaftar tidak dapat memasang password pada email orang lain. Setelah aktif, user membuat company lewat onboarding yang ada.
+- [x] **SSO mobile.** `redirect_uris` menerima skema reverse-domain (mis. `id.contoh.app:/callback`), wajib memuat titik, dengan daftar skema terlarang (`javascript`, `data`, `file`, `intent`). Cocok persis dan PKCE S256 tetap wajib. Pastikan skema ini tidak masuk allowlist CORS.
+- [x] **Company terakhir**: `users.last_company_id` diisi saat switch, dikembalikan sebagai saran di `GET /auth/companies`.
+- [x] **Introspeksi** `POST /oauth/introspect` (kredensial client, RFC 7662, tanpa envelope). Client hanya dapat memeriksa token user dengan `aud` solution-nya; lainnya `active: false`. Untuk operasi sensitif yang tidak boleh menunggu `exp`.
+- [x] `GET /.well-known/openid-configuration`.
+- [x] Console meminta konfirmasi sebelum mengirim kode ke skema aplikasi native (RFC 8252 §8.6), karena aplikasi lain dapat mendaftarkan skema yang sama.
+
+Migrasi: `add_last_company_and_email_registrations`.
 
 ### C4 — Kelengkapan spec
 
@@ -348,6 +353,7 @@ Berlaku untuk semua fase, mengikuti [licensing](../domain/licensing.md). `ReadOn
 | Satu `permission_catalog_version` untuk semua sync | `role_catalog_version` terpisah | A2 | Bila versinya sama, sync role terlewat setelah sync permission |
 | `users.email` wajib | Boleh kosong | B3 | Akun tanpa email; diputuskan 2026-11-30 |
 | Status member `invited`, `active`, `inactive` | Tambah `suspended` | B4 | Menghentikan akses tanpa menghapus role |
+| `token_endpoint` OIDC menukar authorization code | Hanya client_credentials; kode SSO lewat `token_exchange_endpoint` | C3 | Endpoint tukar kode berformat JSON sejak awal |
 | Claim token user | Tambah `act`, `act_scope` | D1 | Solution perlu mengenali impersonation |
 
 ## 7. Aturan pengerjaan

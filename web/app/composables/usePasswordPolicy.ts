@@ -3,9 +3,11 @@ interface PasswordPolicy {
   max_bytes: number
   passphrase_min_length: number
   history: number
+  /** Pendaftaran mandiri dibuka. */
+  registration_open: boolean
 }
 
-const FALLBACK: PasswordPolicy = { min_length: 12, max_bytes: 72, passphrase_min_length: 20, history: 5 }
+const FALLBACK: PasswordPolicy = { min_length: 12, max_bytes: 72, passphrase_min_length: 20, history: 5, registration_open: false }
 
 /**
  * Aturan password dari server (GET /auth/password/policy), untuk petunjuk dan validasi form.

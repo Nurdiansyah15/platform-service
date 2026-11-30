@@ -21,6 +21,19 @@ func NewJWKSHandler(useCase *signingkey.SigningKeyUseCase) *JWKSHandler {
 	return &JWKSHandler{useCase: useCase}
 }
 
+// OpenIDConfiguration godoc
+//
+//	@Summary		OpenID configuration
+//	@Description	Metadata issuer tanpa envelope: JWKS, endpoint token & introspeksi, dan endpoint SSO. Platform tidak menerbitkan id_token.
+//	@Tags			Service Auth
+//	@Produce		json
+//	@Success		200	{object}	dto.OpenIDConfiguration
+//	@Router			/.well-known/openid-configuration [get]
+func (h *JWKSHandler) OpenIDConfiguration(c *gin.Context) {
+	c.Header("Cache-Control", jwksCacheControl)
+	c.JSON(http.StatusOK, h.useCase.OpenIDConfiguration())
+}
+
 // JWKS godoc
 //
 //	@Summary		JSON Web Key Set

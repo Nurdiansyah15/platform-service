@@ -64,6 +64,8 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `MAIL_FROM` | — | Wajib di production |
 | `MAIL_SECRET_KEY` | — | AES-256 base64 (32 byte) untuk antrean email; wajib di production. Harus sama di API dan worker |
 | `RATE_LIMIT_RECOVERY_PER_IP`, `RATE_LIMIT_RECOVERY_PER_IDENTIFIER` | `60`, `5` | Per jendela; per jam |
+| `REGISTRATION_ENABLED` | `false` | Pendaftaran mandiri; membutuhkan `MAIL_ENABLED=true`, selalu mati di on-prem. Harus sama di API dan worker |
+| `RATE_LIMIT_INTROSPECT_PER_IP` | `6000` | Per jendela; `0` = tidak dibatasi |
 | `RATE_LIMIT_WINDOW` | `1m` | |
 | `RATE_LIMIT_LOGIN_PER_IDENTIFIER`, `RATE_LIMIT_LOGIN_PER_IP`, `RATE_LIMIT_TOKEN_PER_IP` | `10`, `60`, `600` | Per jendela; `0` = tidak dibatasi |
 | `KEYSTORE_DIR` | `data/keys` | Private key JWT |

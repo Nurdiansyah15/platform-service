@@ -3,6 +3,7 @@ package entity
 import (
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -129,7 +130,7 @@ func (s *Solution) SetLinks(l AppLinks, now time.Time) error {
 		seen := make(map[string]bool, len(*l.RedirectURIs))
 		for _, raw := range *l.RedirectURIs {
 			u := strings.TrimSpace(raw)
-			if err := validateAppURL(u, l.AllowPrivateHTTP); err != nil {
+			if err := validateRedirectURI(u, l.AllowPrivateHTTP); err != nil {
 				return err
 			}
 			if !seen[u] {
@@ -249,6 +250,25 @@ func normalizeURL(v *string, allowPrivateHTTP bool) (*string, error) {
 		return nil, err
 	}
 	return &t, nil
+}
+
+// nativeSchemePattern — skema reverse-domain aplikasi native (RFC 8252 §7.1): huruf kecil dan wajib
+// memuat titik, sehingga skema bawaan (javascript, data, file, intent, ...) tidak pernah cocok.
+var nativeSchemePattern = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$`)
+
+// validateRedirectURI — URL aplikasi (validateAppURL), atau skema aplikasi native berbentuk
+// id.contoh.app:/callback maupun id.contoh.app://callback.
+func validateRedirectURI(raw string, allowPrivateHTTP bool) error {
+	scheme, rest, ok := strings.Cut(raw, ":")
+	if !ok || !nativeSchemePattern.MatchString(scheme) {
+		return validateAppURL(raw, allowPrivateHTTP)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || len(raw) > constant.URLMaxLength || !strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, "///") ||
+		strings.Trim(rest, "/") == "" || strings.ContainsAny(raw, "#\\ \"'<>`") || u.User != nil || u.Port() != "" {
+		return domainerr.New(constant.CodeSolutionURLInvalid)
+	}
+	return nil
 }
 
 // validateAppURL — URL absolut https tanpa fragment; http hanya untuk localhost / 127.0.0.1

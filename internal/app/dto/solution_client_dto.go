@@ -67,6 +67,29 @@ type OAuthTokenResponse struct {
 	Scope       string `json:"scope"`
 }
 
+// IntrospectRequest — form RFC 7662; kredensial client lewat HTTP Basic atau body.
+type IntrospectRequest struct {
+	Token         string `form:"token"`
+	TokenTypeHint string `form:"token_type_hint"`
+	ClientID      string `form:"client_id"`
+	ClientSecret  string `form:"client_secret"`
+	UsedBasicAuth bool   `form:"-"`
+}
+
+// IntrospectResponse — RFC 7662 §2.2, tanpa envelope. Token tidak aktif hanya berisi active=false.
+type IntrospectResponse struct {
+	Active    bool   `json:"active"`
+	TokenType string `json:"token_type,omitempty"`
+	Iss       string `json:"iss,omitempty"`
+	Sub       string `json:"sub,omitempty"`
+	Aud       string `json:"aud,omitempty"`
+	Exp       int64  `json:"exp,omitempty"`
+	Iat       int64  `json:"iat,omitempty"`
+	Sid       string `json:"sid,omitempty"`
+	// Cid — company aktif; tidak ada bila user belum memilih company.
+	Cid string `json:"cid,omitempty"`
+}
+
 // OAuthError adalah error RFC 6749 §5.2. Dikirim apa adanya (tanpa envelope).
 type OAuthError struct {
 	Status      int    `json:"-"`

@@ -563,6 +563,22 @@ definitions:
       role_assignments:
         type: integer
     type: object
+  dto.CompleteRegistrationRequest:
+    properties:
+      name:
+        maxLength: 255
+        type: string
+      password:
+        maxLength: 72
+        type: string
+      token:
+        maxLength: 200
+        type: string
+    required:
+    - name
+    - password
+    - token
+    type: object
   dto.CreateAddonRequest:
     properties:
       billing_cycle:
@@ -1108,6 +1124,28 @@ definitions:
       username:
         type: string
     type: object
+  dto.IntrospectResponse:
+    properties:
+      active:
+        type: boolean
+      aud:
+        type: string
+      cid:
+        description: Cid — company aktif; tidak ada bila user belum memilih company.
+        type: string
+      exp:
+        type: integer
+      iat:
+        type: integer
+      iss:
+        type: string
+      sid:
+        type: string
+      sub:
+        type: string
+      token_type:
+        type: string
+    type: object
   dto.InvitationResponse:
     properties:
       company:
@@ -1251,6 +1289,51 @@ definitions:
       token_type:
         type: string
     type: object
+  dto.OpenIDConfiguration:
+    properties:
+      authorization_endpoint:
+        type: string
+      claims_supported:
+        items:
+          type: string
+        type: array
+      code_challenge_methods_supported:
+        items:
+          type: string
+        type: array
+      grant_types_supported:
+        items:
+          type: string
+        type: array
+      id_token_signing_alg_values_supported:
+        items:
+          type: string
+        type: array
+      introspection_endpoint:
+        type: string
+      issuer:
+        type: string
+      jwks_uri:
+        type: string
+      refresh_endpoint:
+        type: string
+      response_types_supported:
+        items:
+          type: string
+        type: array
+      subject_types_supported:
+        items:
+          type: string
+        type: array
+      token_endpoint:
+        type: string
+      token_endpoint_auth_methods_supported:
+        items:
+          type: string
+        type: array
+      token_exchange_endpoint:
+        type: string
+    type: object
   dto.PasswordPolicyResponse:
     properties:
       history:
@@ -1264,6 +1347,9 @@ definitions:
         description: PassphraseMinLength — mulai panjang ini, gabungan huruf & angka/simbol
           tidak diwajibkan.
         type: integer
+      registration_open:
+        description: RegistrationOpen — pendaftaran mandiri dibuka.
+        type: boolean
     type: object
   dto.PermissionDefinition:
     properties:
@@ -1437,6 +1523,28 @@ definitions:
         type: string
     required:
     - refresh_token
+    type: object
+  dto.RegisterRequest:
+    properties:
+      email:
+        maxLength: 255
+        type: string
+      solution:
+        description: 'Solution — code solution asal (opsional): nama di email dan
+          tombol kembali.'
+        maxLength: 100
+        type: string
+    required:
+    - email
+    type: object
+  dto.RegistrationResponse:
+    properties:
+      email:
+        type: string
+      return_url:
+        type: string
+      user_id:
+        type: string
     type: object
   dto.ReplaceBenefitsRequest:
     properties:
@@ -1747,6 +1855,10 @@ definitions:
         type: string
       is_active:
         description: IsActive — company ini adalah company aktif token saat ini.
+        type: boolean
+      is_last:
+        description: IsLast — company yang terakhir dipilih user (di solution mana
+          pun); saran untuk pemilih company.
         type: boolean
       name:
         type: string
@@ -2504,6 +2616,20 @@ info:
   title: Central SaaS Platform API
   version: "1.0"
 paths:
+  /.well-known/openid-configuration:
+    get:
+      description: 'Metadata issuer tanpa envelope: JWKS, endpoint token & introspeksi,
+        dan endpoint SSO. Platform tidak menerbitkan id_token.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.OpenIDConfiguration'
+      summary: OpenID configuration
+      tags:
+      - Service Auth
   /api/v1/.well-known/jwks.json:
     get:
       description: Public key untuk memverifikasi token platform (key active & retiring).
@@ -3217,6 +3343,90 @@ paths:
           schema:
             $ref: '#/definitions/respond.ErrorBody'
       summary: Refresh token
+      tags:
+      - Auth
+  /api/v1/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Selalu 202, baik email sudah terdaftar maupun belum. Email baru
+        menerima tautan pendaftaran; akun baru dibuat saat tautan dipakai. 403 bila
+        pendaftaran mandiri dimatikan.
+      parameters:
+      - description: Email
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      summary: Register
+      tags:
+      - Auth
+  /api/v1/auth/register/complete:
+    post:
+      consumes:
+      - application/json
+      description: Token sekali pakai dari email pendaftaran. Email langsung terverifikasi.
+        Password yang melanggar aturan tidak menghanguskan token.
+      parameters:
+      - description: Token, nama, password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CompleteRegistrationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.RegistrationResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      summary: Complete registration
       tags:
       - Auth
   /api/v1/auth/sessions:
@@ -5810,6 +6020,53 @@ paths:
       summary: List events (polling / replay)
       tags:
       - Events
+  /api/v1/oauth/introspect:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: RFC 7662. Memeriksa token user langsung ke platform (sesi, user,
+        company). Hanya token milik solution client; selain itu active=false. Kredensial
+        via HTTP Basic atau field body. Tanpa envelope.
+      parameters:
+      - description: Access token user
+        in: formData
+        name: token
+        required: true
+        type: string
+      - description: Diabaikan
+        in: formData
+        name: token_type_hint
+        type: string
+      - description: Client ID (bila tidak memakai Basic)
+        in: formData
+        name: client_id
+        type: string
+      - description: Client secret (bila tidak memakai Basic)
+        in: formData
+        name: client_secret
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.IntrospectResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.OAuthError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.OAuthError'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.OAuthError'
+      summary: Token introspection
+      tags:
+      - Service Auth
   /api/v1/oauth/token:
     post:
       consumes:

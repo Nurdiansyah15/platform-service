@@ -30,6 +30,11 @@ const redirecting = ref(false)
 const needsPicker = computed(() =>
   !params.value.company_id && !auth.activeCompanyId && auth.companies.length > 1)
 
+// Skema aplikasi native (mis. id.contoh.app:/callback) dapat didaftarkan aplikasi lain di perangkat.
+// Karena itu user mengonfirmasi dulu (RFC 8252 §8.6); browser pun mewajibkan klik untuk membukanya.
+const isNative = computed(() => !/^https?:/i.test(params.value.redirect_uri))
+const needsConfirm = ref(false)
+
 async function authorize(companyId?: string) {
   error.value = ''
   busyId.value = companyId ?? 'auto'
@@ -45,6 +50,7 @@ async function authorize(companyId?: string) {
   try {
     const res = await api.post<AuthorizeResponse>('/api/v1/auth/authorize', body)
     redirecting.value = true
+    needsConfirm.value = false
     window.location.replace(res.data.redirect_to)
   } catch (err) {
     error.value = (err as { message?: string }).message || 'Gagal masuk ke aplikasi'
@@ -56,7 +62,9 @@ async function authorize(companyId?: string) {
 onMounted(async () => {
   if (missing.value) return
   if (!params.value.company_id && !auth.activeCompanyId) await auth.loadCompanies()
-  if (!needsPicker.value) await authorize()
+  if (needsPicker.value) return
+  if (isNative.value) needsConfirm.value = true
+  else await authorize()
 })
 </script>
 
@@ -95,9 +103,24 @@ onMounted(async () => {
             <span class="block truncate font-medium text-highlighted">{{ c.name }}</span>
             <span class="block truncate text-xs text-muted">{{ c.slug }}</span>
           </span>
+          <UBadge v-if="c.is_last" label="Terakhir dipakai" color="neutral" variant="soft" size="sm" />
           <UIcon v-if="busyId === c.id" name="i-lucide-loader-circle" class="size-5 animate-spin text-muted" />
           <UIcon v-else name="i-lucide-chevron-right" class="size-5 text-dimmed" />
         </button>
+      </div>
+      <div v-else-if="!missing && needsConfirm" class="space-y-3">
+        <UAlert
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-smartphone"
+          title="Buka aplikasi di perangkat ini?"
+          :description="`Aplikasi “${params.solution}” meminta masuk sebagai kamu. Lanjutkan hanya bila kamu sendiri yang baru saja membukanya.`"
+        />
+        <UButton block size="lg" :loading="!!busyId" @click="authorize()">Lanjutkan</UButton>
+        <UButton block color="neutral" variant="ghost" to="/">Batal</UButton>
+      </div>
+      <div v-else-if="!missing && !error && redirecting && isNative" class="space-y-2 py-4 text-center text-sm text-muted">
+        <p>Kembali ke aplikasi. Bila aplikasi tidak terbuka, ulangi masuk dari aplikasi.</p>
       </div>
       <div v-else-if="!missing && !error" class="flex items-center justify-center gap-2 py-4 text-sm text-muted">
         <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />

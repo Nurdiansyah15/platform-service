@@ -182,7 +182,7 @@ func TestRenderer(t *testing.T) {
 	require.NoError(t, err)
 	r := mail.NewRenderer(bundle)
 	link := "https://console.test/reset-password#token=abc"
-	for _, tpl := range []string{port.MailTemplatePasswordReset, port.MailTemplateVerifyEmail, port.MailTemplateActivation, port.MailTemplateInvitation, port.MailTemplateEmailChange, port.MailTemplateEmailChanged} {
+	for _, tpl := range []string{port.MailTemplatePasswordReset, port.MailTemplateVerifyEmail, port.MailTemplateActivation, port.MailTemplateInvitation, port.MailTemplateEmailChange, port.MailTemplateEmailChanged, port.MailTemplateRegister, port.MailTemplateAccountExists} {
 		for _, locale := range []string{"id", "en"} {
 			msg, err := r.Render(port.MailJob{Template: tpl, Locale: locale, To: "a@b.co", Link: link, App: "Kasir", Minutes: 30,
 				Name: "Budi <b>x</b>\nhttps://jahat.test"})

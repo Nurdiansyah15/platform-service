@@ -143,3 +143,33 @@ func TestLoad_Mail(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+
+func TestLoad_Registration(t *testing.T) {
+	open := func(env map[string]string) (bool, error) {
+		t.Setenv("REGISTRATION_ENABLED", "false")
+		t.Setenv("MAIL_ENABLED", "true")
+		t.Setenv("DEPLOYMENT_MODE", "cloud")
+		for k, v := range env {
+			t.Setenv(k, v)
+		}
+		cfg, err := config.Load()
+		if err != nil {
+			return false, err
+		}
+		return cfg.RegistrationOpen(), nil
+	}
+	for _, tc := range []struct {
+		env  map[string]string
+		want bool
+	}{
+		{nil, false},
+		{map[string]string{"REGISTRATION_ENABLED": "true"}, true},
+		{map[string]string{"REGISTRATION_ENABLED": "true", "DEPLOYMENT_MODE": "on_prem"}, false},
+	} {
+		got, err := open(tc.env)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, got, tc.env)
+	}
+	_, err := open(map[string]string{"REGISTRATION_ENABLED": "true", "MAIL_ENABLED": "false"})
+	assert.Error(t, err)
+}

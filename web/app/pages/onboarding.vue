@@ -91,6 +91,7 @@ onMounted(() => {
             <span class="block truncate font-medium text-highlighted">{{ c.name }}</span>
             <span class="block truncate text-xs text-muted">{{ c.slug }}</span>
           </span>
+          <UBadge v-if="c.is_last" label="Terakhir dipakai" color="neutral" variant="soft" size="sm" />
           <UIcon v-if="busyId === c.id" name="i-lucide-loader-circle" class="size-5 animate-spin text-muted" />
           <UIcon v-else name="i-lucide-chevron-right" class="size-5 text-dimmed" />
         </button>

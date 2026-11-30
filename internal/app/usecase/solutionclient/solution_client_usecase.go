@@ -11,6 +11,7 @@ import (
 	"platform-service/internal/app/principal"
 	auditconstant "platform-service/internal/domain/audit/constant"
 	domainerr "platform-service/internal/domain/errors"
+	solutionentity "platform-service/internal/domain/solution/entity"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	"platform-service/internal/domain/solutionclient/constant"
 	"platform-service/internal/domain/solutionclient/entity"
@@ -31,6 +32,9 @@ type SolutionClientDeps struct {
 	Logger    *slog.Logger
 	Tx        port.Transactor
 	Audit     port.AuditLog
+	// Verifier & ResolveUser dipakai introspeksi token user.
+	Verifier    port.UserTokenVerifier
+	ResolveUser func(ctx context.Context, p *principal.Principal) (*principal.Principal, error)
 }
 
 type SolutionClientUseCase struct {
@@ -174,28 +178,9 @@ func (uc *SolutionClientUseCase) IssueToken(ctx context.Context, req dto.ClientC
 	if req.GrantType != grantTypeClientCredentials {
 		return nil, dto.NewOAuthUnsupportedGrantType()
 	}
-	invalidClient := dto.NewOAuthInvalidClient(req.UsedBasicAuth)
-	if req.ClientID == "" || req.ClientSecret == "" {
-		return nil, invalidClient
-	}
-
-	c, err := uc.deps.Repo.FindByClientID(ctx, req.ClientID)
+	c, _, err := uc.authenticate(ctx, req.ClientID, req.ClientSecret, req.UsedBasicAuth)
 	if err != nil {
-		if isDomainCode(err, constant.CodeClientNotFound) {
-			// Tetap hitung hash agar waktu respons setara dengan client yang ada.
-			_ = hashSecret(req.ClientSecret)
-			uc.auditAuthFailed(ctx, nil)
-			return nil, invalidClient
-		}
-		return nil, mapSolutionClientDomainError(err)
-	}
-	if !c.SecretMatches(hashSecret(req.ClientSecret)) || !c.IsActive() {
-		uc.auditAuthFailed(ctx, c)
-		return nil, invalidClient
-	}
-	sol, err := uc.deps.Solutions.FindByID(ctx, c.SolutionID)
-	if err != nil || !sol.IsActive() {
-		return nil, invalidClient
+		return nil, err
 	}
 
 	requested, err := valueobject.ParseScopeParam(req.Scope)
@@ -227,6 +212,34 @@ func (uc *SolutionClientUseCase) IssueToken(ctx context.Context, req dto.ClientC
 		ExpiresIn:   int64(time.Until(issued.ExpiresAt).Round(time.Second).Seconds()),
 		Scope:       strings.Join(granted.Values(), " "),
 	}, nil
+}
+
+// authenticate memeriksa kredensial client; client dan solution-nya harus active. Semua kegagalan
+// menghasilkan invalid_client yang sama.
+func (uc *SolutionClientUseCase) authenticate(ctx context.Context, clientID, secret string, basicAuth bool) (*entity.SolutionClient, *solutionentity.Solution, error) {
+	invalidClient := dto.NewOAuthInvalidClient(basicAuth)
+	if clientID == "" || secret == "" {
+		return nil, nil, invalidClient
+	}
+	c, err := uc.deps.Repo.FindByClientID(ctx, clientID)
+	if err != nil {
+		if isDomainCode(err, constant.CodeClientNotFound) {
+			// Tetap hitung hash agar waktu respons setara dengan client yang ada.
+			_ = hashSecret(secret)
+			uc.auditAuthFailed(ctx, nil)
+			return nil, nil, invalidClient
+		}
+		return nil, nil, mapSolutionClientDomainError(err)
+	}
+	if !c.SecretMatches(hashSecret(secret)) || !c.IsActive() {
+		uc.auditAuthFailed(ctx, c)
+		return nil, nil, invalidClient
+	}
+	sol, err := uc.deps.Solutions.FindByID(ctx, c.SolutionID)
+	if err != nil || !sol.IsActive() {
+		return nil, nil, invalidClient
+	}
+	return c, sol, nil
 }
 
 // save menyimpan client beserta catatan auditnya dalam satu transaksi.

@@ -34,25 +34,28 @@ import (
 )
 
 type RecoveryDeps struct {
-	Identifiers service.Identifiers
-	Tx          port.Transactor
-	Outbox      port.EventOutbox
-	Audit       port.AuditLog
-	Users       userrepo.UserRepository
-	Tokens      userrepo.UserTokenRepository
-	Passwords   *password.Manager
-	Revoker     *session.Revoker
-	Guard       port.LoginGuard
-	Limiter     port.RateLimiter
-	Mail        port.MailQueue
-	Companies   orgrepo.CompanyRepository
-	Members     orgrepo.CompanyMemberRepository
-	Access      *orgservice.AccessPolicy
-	Admin       *authzservice.CompanyAdminPolicy
-	Console     authzservice.ConsoleSolution
-	Assignments authzrepo.RoleAssignmentRepository
-	Grants      authzrepo.AssignedGrantReader
-	Solutions   solutionrepo.SolutionRepository
+	Identifiers   service.Identifiers
+	Tx            port.Transactor
+	Outbox        port.EventOutbox
+	Audit         port.AuditLog
+	Users         userrepo.UserRepository
+	Tokens        userrepo.UserTokenRepository
+	Registrations userrepo.EmailRegistrationRepository
+	// RegistrationOpen — pendaftaran mandiri dibuka (lihat config.RegistrationOpen).
+	RegistrationOpen bool
+	Passwords        *password.Manager
+	Revoker          *session.Revoker
+	Guard            port.LoginGuard
+	Limiter          port.RateLimiter
+	Mail             port.MailQueue
+	Companies        orgrepo.CompanyRepository
+	Members          orgrepo.CompanyMemberRepository
+	Access           *orgservice.AccessPolicy
+	Admin            *authzservice.CompanyAdminPolicy
+	Console          authzservice.ConsoleSolution
+	Assignments      authzrepo.RoleAssignmentRepository
+	Grants           authzrepo.AssignedGrantReader
+	Solutions        solutionrepo.SolutionRepository
 
 	ConsoleURL string
 	// EmailTTL — umur token yang dikirim lewat email; LinkTTL — link yang diserahkan admin.
@@ -87,6 +90,7 @@ func (uc *RecoveryUseCase) Policy() dto.PasswordPolicyResponse {
 	return dto.PasswordPolicyResponse{
 		MinLength: p.MinLength, MaxBytes: constant.PasswordMaxLength,
 		PassphraseMinLength: constant.PassphraseMinLength, History: p.History,
+		RegistrationOpen: uc.deps.RegistrationOpen,
 	}
 }
 

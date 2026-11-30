@@ -104,6 +104,20 @@ Aturan untuk link **diperiksa lagi saat dipakai**: link hangus bila pemilik akun
 
 Urutan kunci di semua alur: **user → sesi**. Perubahan user selalu lewat `FindByIDForUpdate`, agar penyimpanan profil tidak menimpa password baru.
 
+## Pendaftaran mandiri
+
+Mati secara default (`REGISTRATION_ENABLED`), dan selalu mati di on-prem atau bila email dimatikan. `GET /auth/password/policy` memuat `registration_open`.
+
+1. `POST /auth/register` `{email, solution?}` menaruh pekerjaan ke antrean. Respons (202) dan waktunya sama untuk email terdaftar maupun tidak; batasnya sama dengan lupa password.
+2. Worker mengirim tautan (24 jam) ke email baru, atau pemberitahuan tanpa token ke pemilik akun aktif.
+3. `POST /auth/register/complete` `{token, name, password}` membuat akun dengan email terverifikasi. Setelah masuk, user membuat company lewat onboarding.
+
+Akun baru ada setelah langkah 3. Tautan lama tidak dibatalkan oleh pendaftaran berikutnya, dan semuanya hangus begitu satu dipakai. Bila akun dengan email itu sudah dibuat pihak lain di antaranya, hasilnya 409.
+
+## Introspeksi token
+
+`POST /oauth/introspect` (RFC 7662, kredensial client) memeriksa token user langsung ke database: sesi, user, solution, dan membership masih berlaku. Dipakai untuk operasi sensitif yang tidak boleh menunggu `exp`. Token solution lain, token service, dan token tidak sah dijawab `{"active": false}` tanpa alasan. Gangguan database menghasilkan 500, bukan `active: false`.
+
 ## SSO console ke solution
 
 Memakai authorization code dan PKCE (S256).
@@ -122,6 +136,7 @@ sequenceDiagram
 ```
 
 - Hanya sesi solution `CONSOLE_SOLUTION_CODE` yang boleh memanggil authorize.
+- `redirect_uris` menerima https, atau skema aplikasi native reverse-domain (`id.contoh.app:/callback`) yang wajib memuat titik. Skema native tidak masuk allowlist CORS, dan console meminta konfirmasi user sebelum mengirim kode ke sana.
 - `redirect_uri` harus persis sama dengan salah satu `solutions.redirect_uris`.
 - Kode berlaku 60 detik, sekali pakai, dan disimpan sebagai hash.
 - Saat penukaran, sesi console, user, solution, dan membership diperiksa ulang. Semua kegagalan menghasilkan `INVALID_GRANT` yang sama.

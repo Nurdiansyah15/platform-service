@@ -53,6 +53,7 @@ type serverOptions struct {
 	rateLimit      *config.RateLimitConfig
 	trustedProxies []string
 	mailDisabled   bool
+	registration   bool
 }
 
 type Option func(*serverOptions)
@@ -82,6 +83,11 @@ func WithRateLimit(rl config.RateLimitConfig) Option {
 // WithMailDisabled mematikan pengiriman email (MAIL_ENABLED=false).
 func WithMailDisabled() Option {
 	return func(o *serverOptions) { o.mailDisabled = true }
+}
+
+// WithRegistration menyalakan pendaftaran mandiri (REGISTRATION_ENABLED=true).
+func WithRegistration() Option {
+	return func(o *serverOptions) { o.registration = true }
 }
 
 // WithTrustedProxies mengisi TRUSTED_PROXIES.
@@ -143,6 +149,7 @@ func newTestServer(db *sql.DB, fake *FakeAuthenticator, ks *keystore.MemoryKeySt
 	if o.mailDisabled {
 		cfg.Mail = config.MailConfig{SMTPTLS: "starttls"}
 	}
+	cfg.Auth.RegistrationEnabled = o.registration
 	cfg.App.TrustedProxies = o.trustedProxies
 	app, err := bootstrap.New(context.Background(), bootstrap.Options{
 		Config:             cfg,

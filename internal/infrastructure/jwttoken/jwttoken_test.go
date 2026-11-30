@@ -234,3 +234,23 @@ func TestIssue_WithoutActiveKey(t *testing.T) {
 	_, err := issuer.IssueUserToken(context.Background(), port.UserTokenClaims{UserID: "u", SolutionCode: "x", SessionID: "s"})
 	assert.Error(t, err)
 }
+
+func TestVerifyUserToken(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, time.Minute)
+	user, err := f.issuer.IssueUserToken(ctx, port.UserTokenClaims{UserID: "u", SolutionCode: "kasir", SessionID: "s", CompanyID: "c"})
+	require.NoError(t, err)
+	got, err := f.authn.VerifyUserToken(ctx, user.Token)
+	require.NoError(t, err)
+	assert.Equal(t, principal.Principal{Kind: principal.KindUser, UserID: "u", SessionID: "s", CompanyID: "c", SolutionCode: "kasir"}, *got.Principal)
+	assert.Equal(t, issuerURL, got.Issuer)
+	assert.Equal(t, user.ExpiresAt.Unix(), got.ExpiresAt.Unix())
+	assert.Equal(t, time.Minute, got.ExpiresAt.Sub(got.IssuedAt))
+
+	service, err := f.issuer.IssueServiceToken(ctx, port.ServiceTokenClaims{ClientID: "c", SolutionID: "s"})
+	require.NoError(t, err)
+	_, err = f.authn.VerifyUserToken(ctx, service.Token)
+	assert.Error(t, err, "token service")
+	_, err = f.authn.VerifyUserToken(ctx, "bukan-token")
+	assert.Error(t, err)
+}

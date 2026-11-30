@@ -92,6 +92,8 @@ export interface SelectableCompany {
   slug: string
   status: string
   is_active: boolean
+  /** Company yang terakhir dipilih user; saran. */
+  is_last: boolean
 }
 
 // ── SSO & apps ──────────────────────────────────────────────────────────────

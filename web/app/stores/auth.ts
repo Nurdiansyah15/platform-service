@@ -97,7 +97,8 @@ export const useAuthStore = defineStore('auth', () => {
     const res = await apiFetch<SelectableCompany[]>('/api/v1/auth/companies', {
       token: accessToken.value,
     })
-    companies.value = res.data
+    // Yang terakhir dipilih tampil paling atas.
+    companies.value = [...res.data].sort((a, b) => Number(b.is_last) - Number(a.is_last))
     return res.data
   }
 

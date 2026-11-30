@@ -39,6 +39,9 @@ func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 		Link:     job.Link,
 		Button:   t(job.Template + "_BUTTON"),
 	}
+	if name == "" {
+		v.Greeting = t("GREETING_ANONYMOUS")
+	}
 	if job.Minutes > 0 {
 		v.Expiry, v.Ignore = fmt.Sprintf(t("EXPIRY"), job.Minutes), t("IGNORE")
 		if days := job.Minutes / (24 * 60); days >= 2 {

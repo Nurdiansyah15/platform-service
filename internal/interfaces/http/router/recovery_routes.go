@@ -9,6 +9,8 @@ import (
 func RegisterRecoveryRoutes(r Routes, h *api.RecoveryHandler) {
 	r.V1.GET("/auth/password/policy", h.PasswordPolicy)
 	r.V1.POST("/auth/password/forgot", r.RecoveryLimit, h.ForgotPassword)
+	r.V1.POST("/auth/register", r.RecoveryLimit, h.Register)
+	r.V1.POST("/auth/register/complete", r.RecoveryLimit, h.CompleteRegistration)
 	r.V1.POST("/auth/password/reset", r.RecoveryLimit, h.ResetPassword)
 	r.V1.POST("/auth/email/verify", r.RecoveryLimit, h.VerifyEmail)
 

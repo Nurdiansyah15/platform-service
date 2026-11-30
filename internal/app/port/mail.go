@@ -9,8 +9,10 @@ import (
 const (
 	// MailJobForgot — permintaan lupa password. Akun dicari di worker, bukan di request, sehingga
 	// langkah dan waktu respons request sama untuk akun yang ada maupun tidak.
-	MailJobForgot  = "password_forgot"
-	MailJobMessage = "message"
+	MailJobForgot = "password_forgot"
+	// MailJobRegister — permintaan pendaftaran mandiri; sama seperti lupa password, akun dicari di worker.
+	MailJobRegister = "register"
+	MailJobMessage  = "message"
 )
 
 // Template email (teks di locales/*.json dengan awalan MAIL_<TEMPLATE>_).
@@ -20,6 +22,9 @@ const (
 	MailTemplateActivation    = "ACTIVATION"
 	MailTemplateInvitation    = "INVITATION"
 	MailTemplateEmailChange   = "EMAIL_CHANGE"
+	MailTemplateRegister      = "REGISTER"
+	// MailTemplateAccountExists — pendaftaran memakai email yang sudah punya akun (tanpa token).
+	MailTemplateAccountExists = "ACCOUNT_EXISTS"
 	// MailTemplateEmailChanged — pemberitahuan ke alamat lama (tanpa token).
 	MailTemplateEmailChanged = "EMAIL_CHANGED"
 )
@@ -28,7 +33,7 @@ const (
 type MailJob struct {
 	Kind   string `json:"kind"`
 	Locale string `json:"locale"`
-	// MailJobForgot
+	// MailJobForgot, MailJobRegister
 	Identifier string `json:"identifier,omitempty"`
 	Solution   string `json:"solution,omitempty"`
 	// MailJobMessage

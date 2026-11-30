@@ -341,7 +341,8 @@ func (uc *AuthUseCase) Me(ctx context.Context, actor *principal.Principal) (*dto
 }
 
 // Companies menampilkan company yang bisa dipilih untuk solution sesi: user member active,
-// company active, dan company subscribe solution (trialing / active).
+// company active, dan company subscribe solution (trialing / active). Company yang terakhir dipilih
+// ditandai sebagai saran.
 // GATE-SUBSCRIPTION (nonaktif sementara): syarat subscribe tidak diterapkan.
 //
 // Required — auth: user (cid boleh kosong) | scope: -
@@ -354,10 +355,15 @@ func (uc *AuthUseCase) Companies(ctx context.Context, actor *principal.Principal
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
+	last, err := uc.deps.Users.LastCompany(ctx, actor.UserID)
+	if err != nil {
+		return nil, mapAuthDomainError(err)
+	}
 	out := make([]dto.SelectableCompanyResponse, 0, len(items))
 	for _, it := range items {
 		out = append(out, dto.SelectableCompanyResponse{
 			ID: it.ID, Name: it.Name, Slug: it.Slug, Status: it.Status, IsActive: it.ID == actor.CompanyID,
+			IsLast: last != nil && it.ID == *last,
 		})
 	}
 	return out, nil
@@ -403,7 +409,14 @@ func (uc *AuthUseCase) SwitchCompany(ctx context.Context, actor *principal.Princ
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
-	if err := uc.deps.Sessions.SaveRotation(ctx, session, previousHash, previousCompanyID); err != nil {
+	// Urutan kunci user → sesi.
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Users.SetLastCompany(ctx, actor.UserID, req.CompanyID); err != nil {
+			return err
+		}
+		return uc.deps.Sessions.SaveRotation(ctx, session, previousHash, previousCompanyID)
+	})
+	if err != nil {
 		if isDomainCode(err, constant.CodeSessionRotationConflict) {
 			return nil, mapAuthDomainError(domainerr.New(constant.CodeSessionInvalid))
 		}

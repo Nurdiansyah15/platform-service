@@ -6,6 +6,7 @@ definePageMeta({ layout: 'auth' })
 const auth = useAuthStore()
 const route = useRoute()
 const config = useRuntimeConfig()
+const { policy } = usePasswordPolicy()
 
 const state = reactive({ identifier: '', password: '' })
 const showPassword = ref(false)
@@ -74,7 +75,9 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
       </UForm>
 
       <p class="text-center text-sm text-muted">
-        Belum punya akun? Hubungi admin platform di perusahaanmu.
+        Belum punya akun?
+        <ULink v-if="policy.registration_open" to="/register" class="text-primary">Daftar</ULink>
+        <template v-else>Hubungi admin platform di perusahaanmu.</template>
       </p>
       <p class="text-center text-sm">
         <ULink to="/docs" class="text-primary">Dokumentasi integrasi solution</ULink>

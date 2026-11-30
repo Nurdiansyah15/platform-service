@@ -36,6 +36,8 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/healthz` |  | Publik | Di luar `/api/v1`; 503 bila database tidak sehat |
 | GET | `/.well-known/jwks.json` | ✓ | Publik | Format RFC 7517 |
 | POST | `/oauth/token` | ✓ | Publik (kredensial client) | OAuth2 client credentials |
+| POST | `/oauth/introspect` |  | Publik (kredensial client) | RFC 7662, tanpa envelope |
+| GET | `/.well-known/openid-configuration` (root, tanpa `/api/v1`) |  | Publik | Tanpa envelope |
 
 ## Autentikasi
 
@@ -50,11 +52,13 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | DELETE | `/auth/sessions/{sessionId}` |  | User | Milik sendiri; ikut mencabut turunan SSO |
 | GET | `/auth/password/policy` |  | Publik | Aturan password |
 | POST | `/auth/password/forgot` |  | Publik | Selalu 202 |
+| POST | `/auth/register` |  | Publik | Selalu 202; 403 bila pendaftaran mandiri mati |
+| POST | `/auth/register/complete` |  | Publik (token) | Membuat akun dengan email terverifikasi |
 | POST | `/auth/password/reset` |  | Publik (token) | Mencabut semua sesi |
 | POST | `/auth/email/verify` |  | Publik (token) |  |
 | POST | `/users/me/email/verification` |  | User | Kirim tautan verifikasi |
 | GET | `/auth/me` | ✓ | User | User dan sesi |
-| GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih |
+| GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih; `is_last` = terakhir dipilih |
 | GET | `/auth/invitations` |  | User | Undangan yang menunggu jawaban |
 | POST | `/auth/invitations/{companyId}/accept` |  | User | Email wajib terverifikasi (bila ada) |
 | POST | `/auth/invitations/{companyId}/decline` |  | User |  |

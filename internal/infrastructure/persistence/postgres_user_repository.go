@@ -119,3 +119,22 @@ func (r *PostgresUserRepository) findOne(ctx context.Context, q string, args ...
 	}
 	return &u, nil
 }
+
+func (r *PostgresUserRepository) SetLastCompany(ctx context.Context, userID, companyID string) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx,
+		`UPDATE users SET last_company_id = $2 WHERE id = $1 AND last_company_id IS DISTINCT FROM $2::uuid`, userID, companyID); err != nil {
+		return domainerr.Wrap(constant.CodeUserPersistenceFailed, err)
+	}
+	return nil
+}
+
+func (r *PostgresUserRepository) LastCompany(ctx context.Context, userID string) (*string, error) {
+	var id *string
+	if err := execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT last_company_id FROM users WHERE id = $1`, userID).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domainerr.New(constant.CodeUserNotFound)
+		}
+		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+	}
+	return id, nil
+}

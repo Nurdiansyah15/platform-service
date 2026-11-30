@@ -420,6 +420,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET /users/me`, `PATCH /users/me` (ganti password wajib `current_password`)
 - [x] `GET /users`, `GET /users/{userId}` (+ keanggotaan company), `PATCH /users/{userId}`, `PATCH /users/{userId}/status`
 - [x] Deteksi pemakaian ulang refresh token
+- [x] Pendaftaran mandiri, SSO mobile, company terakhir, introspeksi token (2026-12-01, [plan C3](plan/auth-authz.md#c3--kenyamanan--mobile))
 - [x] Jejak audit (2026-12-01, [plan C1](plan/auth-authz.md#c1--audit-log))
 - [x] Undangan member, aktivasi akun, status `suspended`, perlindungan admin terakhir (2026-11-30, [plan B4](plan/auth-authz.md#b4--membership--undangan))
 - [x] Identifier login email, telepon, username; email opsional (2026-11-30, [plan B3](plan/auth-authz.md#b3--identifier-login))
@@ -475,7 +476,7 @@ Pola sama: usecase + handler + handler test wajib.
   - Test: `catalog_sync_handler_test.go` (grup/scope type, payload lama, validasi, CRUD manual), `authz_handler_test.go` (role campuran company+custom, nilai scope wajib/berlebih, hierarki custom, role diubah setelah assign, batas role.assign cabang), `permission_evaluator_test.go`, `catalog_sync_test.go`, `role/service` ResolvePermissions
 
 ### L7 — Service Auth & Keys
-- [ ] `GET /.well-known/openid-configuration` — issuer, JWKS URI, token endpoint
+- [x] `GET /.well-known/openid-configuration` — issuer, JWKS URI, token endpoint
 - [ ] `GET /admin/signing-keys`, `POST /admin/signing-keys/rotate` (key lama menjadi `retiring`)
 - [x] `GET /solutions/{solutionId}/clients`, `GET/PATCH /solution-clients/{clientId}`, `POST /solution-clients/{clientId}/revoke`
 - [ ] Key store production (KMS atau Vault)

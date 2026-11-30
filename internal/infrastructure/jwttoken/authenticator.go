@@ -10,6 +10,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
 )
 
@@ -33,6 +34,30 @@ func NewAuthenticator(keys *KeyRing, issuerURL string) *Authenticator {
 }
 
 func (a *Authenticator) Authenticate(ctx context.Context, token string) (*principal.Principal, error) {
+	claims, err := a.parse(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	return toPrincipal(claims)
+}
+
+// VerifyUserToken implements port.UserTokenVerifier.
+func (a *Authenticator) VerifyUserToken(ctx context.Context, token string) (*port.VerifiedUserToken, error) {
+	claims, err := a.parse(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	p, err := toPrincipal(claims)
+	if err != nil {
+		return nil, err
+	}
+	if !p.IsUser() || claims.IssuedAt == nil {
+		return nil, errInvalidClaims
+	}
+	return &port.VerifiedUserToken{Principal: p, Issuer: claims.Issuer, IssuedAt: claims.IssuedAt.Time, ExpiresAt: claims.ExpiresAt.Time}, nil
+}
+
+func (a *Authenticator) parse(ctx context.Context, token string) (*parsedClaims, error) {
 	var claims parsedClaims
 	_, err := jwt.ParseWithClaims(token, &claims, func(t *jwt.Token) (any, error) {
 		kid, _ := t.Header["kid"].(string)
@@ -51,7 +76,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, token string) (*princi
 	if err != nil {
 		return nil, fmt.Errorf("jwt: token tidak valid: %w", err)
 	}
-	return toPrincipal(&claims)
+	return &claims, nil
 }
 
 func toPrincipal(c *parsedClaims) (*principal.Principal, error) {

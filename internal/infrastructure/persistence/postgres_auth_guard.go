@@ -117,6 +117,7 @@ func (c *PostgresAuthDataCleaner) Clean(ctx context.Context, now time.Time) (int
 		{`DELETE FROM rate_limit_counters WHERE expires_at < $1`, []any{now}},
 		{`DELETE FROM login_guards WHERE updated_at < $1 AND (locked_until IS NULL OR locked_until < $2)`, []any{now.Add(-c.lockFor), now}},
 		{`DELETE FROM user_tokens WHERE expires_at < $1`, []any{now.Add(-7 * 24 * time.Hour)}},
+		{`DELETE FROM email_registrations WHERE expires_at < $1`, []any{now}},
 		{`DELETE FROM email_outbox WHERE status <> 'pending' AND finished_at < $1`, []any{now.Add(-30 * 24 * time.Hour)}},
 		{`DELETE FROM auth_refresh_token_history h USING auth_sessions s
 		  WHERE s.id = h.session_id AND (s.revoked_at IS NOT NULL OR s.expires_at < $1 OR h.rotated_at < $2)`,

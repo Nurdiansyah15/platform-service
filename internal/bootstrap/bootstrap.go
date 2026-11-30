@@ -173,6 +173,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 
 	// ── Token ───────────────────────────────────────────────────────────────
 	keyRing := jwttoken.NewKeyRing(signingKeyRepo, keyStore)
+	tokenVerifier := jwttoken.NewAuthenticator(keyRing, cfg.App.IssuerURL)
 	tokenIssuer := jwttoken.NewIssuer(keyRing, cfg.App.IssuerURL, cfg.Auth.AccessTokenTTL)
 
 	// ── Usecases ────────────────────────────────────────────────────────────
@@ -188,9 +189,10 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		AllowPrivateHTTPAppURLs: cfg.App.AllowPrivateHTTPAppURLs,
 	})
 	signingKeyUC := signingkey.NewSigningKeyUseCase(signingkey.SigningKeyDeps{
-		Repo:     signingKeyRepo,
-		KeyStore: keyStore,
-		Logger:   opts.Logger,
+		Repo:      signingKeyRepo,
+		KeyStore:  keyStore,
+		Logger:    opts.Logger,
+		IssuerURL: cfg.App.IssuerURL, ConsoleURL: cfg.Auth.ConsoleURL,
 	})
 	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
 		Audit: auditLog, Outbox: outbox,
@@ -234,8 +236,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Repo:      clientRepo,
 		Query:     clientQuery,
 		Solutions: solutionRepo,
-		Tokens:    tokenIssuer,
-		Logger:    opts.Logger,
+		Verifier:  tokenVerifier, ResolveUser: authUC.ResolveUserPrincipal,
+		Tokens: tokenIssuer,
+		Logger: opts.Logger,
 	})
 
 	orgDeps := organization.OrganizationDeps{
@@ -376,7 +379,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	// JWT diverifikasi dulu, lalu principal divalidasi ulang ke DB
 	// (user: sesi & status user; service: status client & scope terkini).
 	var authn port.TokenAuthenticator = dbValidatedAuthenticator{
-		token:          jwttoken.NewAuthenticator(keyRing, cfg.App.IssuerURL),
+		token:          tokenVerifier,
 		resolveUser:    authUC.ResolveUserPrincipal,
 		resolveService: clientUC.ResolveServicePrincipal,
 	}
@@ -472,6 +475,8 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 		Outbox:             p.Outbox,
 		Audit:              p.Audit,
 		Users:              persistence.NewPostgresUserRepository(p.DB),
+		Registrations:      persistence.NewPostgresEmailRegistrationRepository(p.DB),
+		RegistrationOpen:   cfg.RegistrationOpen(),
 		Tokens:             persistence.NewPostgresUserTokenRepository(p.DB),
 		Passwords:          p.Passwords,
 		Revoker:            p.Revoker,
@@ -521,7 +526,7 @@ func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mail
 		Outbox:   outbox,
 		Renderer: mailinfra.NewRenderer(bundle),
 		Mailer:   mailer,
-		Forgot: newRecoveryUseCase(cfg, recoveryParts{
+		Accounts: newRecoveryUseCase(cfg, recoveryParts{
 			DB: db, Mail: outbox, Passwords: newPasswordManager(cfg, db, crypto.NewBcryptHasher(0)),
 			Audit: auditLog, Outbox: events,
 			Revoker: session.NewRevoker(sessions, events),

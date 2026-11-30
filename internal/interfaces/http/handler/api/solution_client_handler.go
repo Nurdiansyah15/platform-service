@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/usecase/solutionclient"
@@ -227,6 +228,50 @@ func (h *SolutionClientHandler) Token(c *gin.Context) {
 	}
 
 	resp, err := h.useCase.IssueToken(c.Request.Context(), req)
+	if err != nil {
+		var oauthErr *dto.OAuthError
+		if errors.As(err, &oauthErr) {
+			writeOAuthError(c, oauthErr)
+			return
+		}
+		httperror.Handle(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+// Introspect godoc
+//
+//	@Summary		Token introspection
+//	@Description	RFC 7662. Memeriksa token user langsung ke platform (sesi, user, company). Hanya token milik solution client; selain itu active=false. Kredensial via HTTP Basic atau field body. Tanpa envelope.
+//	@Tags			Service Auth
+//	@Accept			x-www-form-urlencoded
+//	@Produce		json
+//	@Param			token			formData	string	true	"Access token user"
+//	@Param			token_type_hint	formData	string	false	"Diabaikan"
+//	@Param			client_id		formData	string	false	"Client ID (bila tidak memakai Basic)"
+//	@Param			client_secret	formData	string	false	"Client secret (bila tidak memakai Basic)"
+//	@Success		200				{object}	dto.IntrospectResponse
+//	@Failure		400,401,429		{object}	dto.OAuthError
+//	@Router			/api/v1/oauth/introspect [post]
+func (h *SolutionClientHandler) Introspect(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Pragma", "no-cache")
+
+	// Hanya form body: token di query string akan tercatat di log.
+	var req dto.IntrospectRequest
+	if err := c.ShouldBindWith(&req, binding.FormPost); err != nil {
+		writeOAuthError(c, dto.NewOAuthInvalidRequest("malformed request body"))
+		return
+	}
+	if id, secret, ok := c.Request.BasicAuth(); ok {
+		if req.ClientID != "" || req.ClientSecret != "" {
+			writeOAuthError(c, dto.NewOAuthInvalidRequest("use either HTTP Basic or body credentials, not both"))
+			return
+		}
+		req.ClientID, req.ClientSecret, req.UsedBasicAuth = id, secret, true
+	}
+	resp, err := h.useCase.Introspect(c.Request.Context(), req)
 	if err != nil {
 		var oauthErr *dto.OAuthError
 		if errors.As(err, &oauthErr) {

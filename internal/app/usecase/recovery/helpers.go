@@ -34,11 +34,11 @@ func mapRecoveryDomainError(err error) error {
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, authzconstant.CodeAdminPermissionDenied,
-		constant.CodeResetTargetProtected:
+		constant.CodeResetTargetProtected, constant.CodeRegistrationDisabled:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeUserEmailDuplicate, constant.CodeUserPhoneDuplicate, constant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeUserEmailInvalid, constant.CodeUserPhoneInvalid, constant.CodeUserUsernameInvalid,
+	case constant.CodeUserNameInvalid, constant.CodeUserEmailInvalid, constant.CodeUserPhoneInvalid, constant.CodeUserUsernameInvalid,
 		constant.CodeUserIdentifierRequired, constant.CodeUserEmailMissing,
 		constant.CodeUserPasswordInvalid, constant.CodeUserPasswordReused, constant.CodeUserEmailUnverified, constant.CodeMailDisabled:
 		return apperror.Unprocessable(string(de.Code), nil, err)

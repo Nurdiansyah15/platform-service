@@ -18,8 +18,10 @@ const (
 	// CodeUserPasswordReused — sama dengan password sekarang / yang baru dipakai.
 	CodeUserPasswordReused domainerr.Code = "DOMAIN_USER_PASSWORD_REUSED"
 	// CodeUserTokenInvalid — satu kode untuk token tidak ada, terpakai, kedaluwarsa, atau tidak berlaku lagi.
-	CodeUserTokenInvalid    domainerr.Code = "DOMAIN_USER_TOKEN_INVALID"
-	CodeUserEmailUnverified domainerr.Code = "DOMAIN_USER_EMAIL_UNVERIFIED"
+	// CodeRegistrationDisabled — pendaftaran mandiri dimatikan.
+	CodeRegistrationDisabled domainerr.Code = "DOMAIN_USER_REGISTRATION_DISABLED"
+	CodeUserTokenInvalid     domainerr.Code = "DOMAIN_USER_TOKEN_INVALID"
+	CodeUserEmailUnverified  domainerr.Code = "DOMAIN_USER_EMAIL_UNVERIFIED"
 	// CodeResetTargetProtected — company tidak boleh me-reset akun ini.
 	CodeResetTargetProtected domainerr.Code = "DOMAIN_USER_RESET_TARGET_PROTECTED"
 	CodeMailDisabled         domainerr.Code = "DOMAIN_MAIL_DISABLED"

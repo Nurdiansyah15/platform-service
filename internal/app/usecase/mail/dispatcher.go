@@ -15,16 +15,17 @@ const (
 	batchSize    = 20
 )
 
-// ForgotProcessor memproses permintaan lupa password (usecase recovery).
-type ForgotProcessor interface {
+// AccountProcessor memproses permintaan lupa password & pendaftaran (usecase recovery).
+type AccountProcessor interface {
 	ProcessForgot(ctx context.Context, job port.MailJob) error
+	ProcessRegister(ctx context.Context, job port.MailJob) error
 }
 
 type Deps struct {
 	Outbox   port.MailOutbox
 	Renderer port.MailRenderer
 	Mailer   port.Mailer
-	Forgot   ForgotProcessor
+	Accounts AccountProcessor
 	Logger   *slog.Logger
 	// Lease harus lebih lama dari waktu mengirim satu batch.
 	Lease time.Duration
@@ -84,8 +85,11 @@ func (d *Dispatcher) handle(ctx context.Context, q port.QueuedMail) error {
 }
 
 func (d *Dispatcher) process(ctx context.Context, job port.MailJob) error {
-	if job.Kind == port.MailJobForgot {
-		return d.deps.Forgot.ProcessForgot(ctx, job)
+	switch job.Kind {
+	case port.MailJobForgot:
+		return d.deps.Accounts.ProcessForgot(ctx, job)
+	case port.MailJobRegister:
+		return d.deps.Accounts.ProcessRegister(ctx, job)
 	}
 	msg, err := d.deps.Renderer.Render(job)
 	if err != nil {

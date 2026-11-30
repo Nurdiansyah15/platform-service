@@ -137,6 +137,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `is_platform_admin` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
 | `email_verified_at` | `TIMESTAMPTZ` | NULL = belum terverifikasi |
+| `last_company_id` | `UUID` | NULL REFERENCES companies (id); saran, bukan hak akses |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -202,6 +203,21 @@ Token sekali pakai; hanya hash yang disimpan.
 
 - `uq_user_tokens_live`: unique `(user_id, purpose) WHERE used_at IS NULL`
 - `ck_user_tokens_purpose`, `ck_user_tokens_delivered_via`, `ck_user_tokens_delivery`
+
+### `email_registrations`
+
+Pendaftaran mandiri yang menunggu konfirmasi; dihapus saat dipakai atau kedaluwarsa (worker).
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY |
+| `email` | `VARCHAR(255)` | NOT NULL, lowercase; boleh lebih dari satu baris per email |
+| `token_hash` | `TEXT` | NOT NULL UNIQUE |
+| `solution_id` | `UUID` | NULL REFERENCES solutions (id) |
+| `expires_at`, `created_at` | `TIMESTAMPTZ` | NOT NULL |
+
+- `uq_email_registrations_token`, `ck_email_registrations_email`
+- index `idx_email_registrations_email`, `idx_email_registrations_expires_at`
 
 ### `user_password_history`
 

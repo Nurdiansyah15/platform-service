@@ -1,6 +1,6 @@
-const PUBLIC_ROUTES = ['/login', '/forgot-password']
+const PUBLIC_ROUTES = ['/login', '/forgot-password', '/register']
 /** Tautan dari email / admin: terbuka juga saat sudah login. */
-const LINK_ROUTES = ['/reset-password', '/verify-email']
+const LINK_ROUTES = ['/reset-password', '/verify-email', '/register/complete']
 
 /** Route lama → route baru (link lama tetap berfungsi). */
 function legacyRedirect(path: string, query: Record<string, unknown>, isAdmin: boolean, companyId: string | null) {

@@ -68,6 +68,11 @@ function isAppURL(v: string) {
   }
 }
 
+/** Skema aplikasi native reverse-domain, mis. id.contoh.app:/callback (aturan server yang sama). */
+function isNativeURI(v: string) {
+  return /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+:\/{1,2}[^/#\s]/.test(v)
+}
+
 function validateLinks(s: typeof links): FormError[] {
   const errors: FormError[] = []
   const msg = allowPrivateHttp
@@ -77,7 +82,7 @@ function validateLinks(s: typeof links): FormError[] {
   if (s.icon_url.trim() && !isAppURL(s.icon_url.trim())) errors.push({ name: 'icon_url', message: msg })
   const uris = splitLines(s.redirect_uris)
   if (uris.length > 10) errors.push({ name: 'redirect_uris', message: 'Maksimal 10 redirect URI' })
-  else if (uris.some(u => !isAppURL(u) || u.includes('#'))) errors.push({ name: 'redirect_uris', message: `${msg}, tanpa #fragment` })
+  else if (uris.some(u => (!isAppURL(u) && !isNativeURI(u)) || u.includes('#'))) errors.push({ name: 'redirect_uris', message: `${msg}, tanpa #fragment` })
   return errors
 }
 
@@ -183,7 +188,7 @@ async function toggleStatus() {
           <UFormField
             label="Redirect URI"
             name="redirect_uris"
-            help="Satu per baris, maksimal 10. Harus sama persis dengan redirect_uri yang dikirim solution saat SSO."
+            help="Satu per baris, maksimal 10. Aplikasi mobile memakai skema sendiri, mis. id.contoh.app:/callback. Harus sama persis dengan redirect_uri yang dikirim solution saat SSO."
           >
             <UTextarea
               v-model="links.redirect_uris"

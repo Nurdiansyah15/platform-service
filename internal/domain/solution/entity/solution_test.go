@@ -129,3 +129,31 @@ func TestSolution_SetLinks_PrivateHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestSolution_SetLinks_NativeRedirect(t *testing.T) {
+	s, err := entity.NewSolution(entity.NewSolutionParams{Code: "kasir", Name: "Kasir"})
+	require.NoError(t, err)
+	set := func(uri string) error {
+		uris := []string{uri}
+		return s.SetLinks(entity.AppLinks{RedirectURIs: &uris}, time.Now())
+	}
+	for _, ok := range []string{"id.contoh.app:/callback", "id.contoh.app://callback", "id.contoh-app.x1:/a/b?x=1", "com.example:/cb"} {
+		require.NoError(t, set(ok), ok)
+		assert.True(t, s.AllowsRedirect(ok))
+		assert.Empty(t, s.Origins(), "skema native tidak masuk allowlist CORS")
+	}
+	for _, bad := range []string{
+		"javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "intent://x#Intent;end", "kasir:/callback", "kasir://callback",
+		"blob:https://x", "vbscript:x", "about:blank", "ftp://a.b/c",
+		"id.contoh.app:callback", "id.contoh.app:", "id.contoh.app:/", "id.contoh.app://", "id.contoh.app:///x",
+		"ID.contoh.app:/x", ".contoh.app:/x", "id..app:/x", "id.contoh.:/x", "1d.contoh:/x", "id.contoh.app:/x#f",
+		"id.contoh.app://u:p@h/x", "id.contoh.app://h:80/x", "id.contoh.app:/a b", `id.contoh.app:/a"b`, "id.contoh.app:/<x>",
+		"id.contoh.app:/%zz", "id_contoh.app:/x", "id.contoh.app:/" + strings.Repeat("a", 2000),
+	} {
+		testhelper.AssertDomainError(t, set(bad), constant.CodeSolutionURLInvalid)
+	}
+	for _, link := range []string{"id.contoh.app:/x", "id.contoh.app://x"} {
+		testhelper.AssertDomainError(t, s.SetLinks(entity.AppLinks{LaunchURL: &link}, time.Now()), constant.CodeSolutionURLInvalid)
+		testhelper.AssertDomainError(t, s.SetLinks(entity.AppLinks{IconURL: &link}, time.Now()), constant.CodeSolutionURLInvalid)
+	}
+}

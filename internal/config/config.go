@@ -109,6 +109,8 @@ type AuthConfig struct {
 	PhoneCallingCode string
 	// PasswordMinLength & PasswordHistory — berlaku untuk password baru di semua solution.
 	PasswordMinLength, PasswordHistory int
+	// RegistrationEnabled — izinkan pendaftaran mandiri; lihat Config.RegistrationOpen.
+	RegistrationEnabled bool
 	// ResetTokenTTL — token lewat email; ResetLinkTTL — link yang diserahkan admin company.
 	ResetTokenTTL, ResetLinkTTL time.Duration
 	// ConsoleURL — alamat console; tujuan link di email.
@@ -138,6 +140,8 @@ type RateLimitConfig struct {
 	LoginPerIP int
 	// TokenPerIP — refresh, token-exchange, dan /oauth/token.
 	TokenPerIP int
+	// IntrospectPerIP — /oauth/introspect.
+	IntrospectPerIP int
 	// RecoveryPerIP — lupa/reset password & verifikasi email. RecoveryPerIdentifier — email per
 	// identifier per jam.
 	RecoveryPerIP, RecoveryPerIdentifier int
@@ -173,6 +177,7 @@ func Load() (*Config, error) {
 		Auth: AuthConfig{
 			KeyStoreDir:         getEnv("KEYSTORE_DIR", "data/keys"),
 			PhoneCallingCode:    getEnv("DEFAULT_PHONE_CALLING_CODE", "62"),
+			RegistrationEnabled: getEnv("REGISTRATION_ENABLED", "false") == "true",
 			ConsoleURL:          getEnv("CONSOLE_URL", "http://localhost:3000"),
 			ConsoleSolutionCode: getEnv("CONSOLE_SOLUTION_CODE", "platform-console"),
 		},
@@ -225,6 +230,9 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	if cfg.RateLimit.IntrospectPerIP, err = parseInt("RATE_LIMIT_INTROSPECT_PER_IP", 6000); err != nil {
+		return nil, err
+	}
 	if cfg.RateLimit.RecoveryPerIP, err = parseInt("RATE_LIMIT_RECOVERY_PER_IP", 60); err != nil {
 		return nil, err
 	}
@@ -279,6 +287,12 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
+// RegistrationOpen — pendaftaran mandiri diaktifkan, email menyala, dan bukan on-prem (di sana akun
+// hanya dibuat admin pelanggan).
+func (c *Config) RegistrationOpen() bool {
+	return c.Auth.RegistrationEnabled && c.Mail.Enabled && c.App.DeploymentMode == DeploymentCloud
+}
+
 func (c *Config) Validate() error {
 	if !c.App.DeploymentMode.Valid() {
 		return fmt.Errorf("config: DEPLOYMENT_MODE harus %q atau %q, didapat %q",
@@ -309,6 +323,9 @@ func (c *Config) Validate() error {
 	}
 	if c.App.AuditRetention != 0 && c.App.AuditRetention < 720*time.Hour {
 		return fmt.Errorf("config: AUDIT_RETENTION minimal 720h, atau 0 untuk menyimpan selamanya")
+	}
+	if c.Auth.RegistrationEnabled && !c.Mail.Enabled {
+		return fmt.Errorf("config: REGISTRATION_ENABLED membutuhkan MAIL_ENABLED=true")
 	}
 	if err := c.validateMail(); err != nil {
 		return err

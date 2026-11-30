@@ -18,4 +18,7 @@ type UserRepository interface {
 	FindByPhone(ctx context.Context, phone valueobject.Phone) (*entity.User, error)
 	FindByUsername(ctx context.Context, username valueobject.Username) (*entity.User, error)
 	FindByEmail(ctx context.Context, email string) (*entity.User, error)
+	// SetLastCompany mencatat company yang terakhir dipilih; LastCompany nil bila belum pernah.
+	SetLastCompany(ctx context.Context, userID, companyID string) error
+	LastCompany(ctx context.Context, userID string) (*string, error)
 }

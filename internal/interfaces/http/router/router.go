@@ -59,6 +59,8 @@ type Routes struct {
 	// LoginLimit & TokenLimit — rate limit per IP (login; refresh & tukar kode). OAuthLimit sama
 	// dengan TokenLimit, tetapi respons 429-nya berformat OAuth.
 	LoginLimit, TokenLimit, OAuthLimit gin.HandlerFunc
+	// IntrospectLimit — satu backend solution memeriksa banyak token, jadi batasnya tersendiri.
+	IntrospectLimit gin.HandlerFunc
 	// RecoveryLimit — lupa/reset password & verifikasi email.
 	RecoveryLimit gin.HandlerFunc
 }
@@ -86,17 +88,19 @@ func Setup(d Deps) *gin.Engine {
 	r.NoRoute(httperror.NoRoute)
 
 	RegisterSystemRoutes(r, d.Handlers.System)
+	RegisterDiscoveryRoutes(r, d.Handlers.JWKS)
 
 	v1 := r.Group("/api/v1")
 	limits := d.Config.RateLimit
 	routes := Routes{
-		RecoveryLimit: middleware.IPRateLimit(d.Limiter, "recovery", limits.RecoveryPerIP, limits.Window, nil),
-		LoginLimit:    middleware.IPRateLimit(d.Limiter, "login", limits.LoginPerIP, limits.Window, nil),
-		TokenLimit:    middleware.IPRateLimit(d.Limiter, "token", limits.TokenPerIP, limits.Window, nil),
-		OAuthLimit:    middleware.IPRateLimit(d.Limiter, "oauth", limits.TokenPerIP, limits.Window, api.WriteOAuthRateLimited),
-		V1:            v1,
-		Authenticated: v1.Group("", middleware.Authenticate(d.Authenticator), middleware.AuditDenied(d.Audit, d.Limiter)),
-		Deployment:    middleware.NewDeploymentGuard(d.Config.App.DeploymentMode),
+		RecoveryLimit:   middleware.IPRateLimit(d.Limiter, "recovery", limits.RecoveryPerIP, limits.Window, nil),
+		LoginLimit:      middleware.IPRateLimit(d.Limiter, "login", limits.LoginPerIP, limits.Window, nil),
+		TokenLimit:      middleware.IPRateLimit(d.Limiter, "token", limits.TokenPerIP, limits.Window, nil),
+		OAuthLimit:      middleware.IPRateLimit(d.Limiter, "oauth", limits.TokenPerIP, limits.Window, api.WriteOAuthRateLimited),
+		IntrospectLimit: middleware.IPRateLimit(d.Limiter, "introspect", limits.IntrospectPerIP, limits.Window, api.WriteOAuthRateLimited),
+		V1:              v1,
+		Authenticated:   v1.Group("", middleware.Authenticate(d.Authenticator), middleware.AuditDenied(d.Audit, d.Limiter)),
+		Deployment:      middleware.NewDeploymentGuard(d.Config.App.DeploymentMode),
 	}
 	registerDomainRoutes(routes, d.Handlers)
 

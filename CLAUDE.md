@@ -191,7 +191,7 @@ Persistence tidak pernah mengembalikan AppError.
 
 Envelope respons:
 - Sukses: `{status: "success", status_code, message, data, meta}`
-  - Pengecualian: dokumen standar yang dibaca library pihak ketiga dikirim tanpa envelope — JWKS, openid-configuration, dan `POST /oauth/token` (respons & error RFC 6749 via `dto.OAuthError`).
+  - Pengecualian: dokumen standar yang dibaca library pihak ketiga dikirim tanpa envelope — JWKS, openid-configuration, dan `POST /oauth/token` & `POST /oauth/introspect` (respons & error RFC 6749/7662 via `dto.OAuthError`).
 - Error: `{status: "error", status_code, error_code, errors}` — `errors` berisi pesan terjemahan dari message key (string) atau map field → pesan untuk validasi.
 
 Message key lintas domain (auth, dsb.) ada di `apperror` (`MsgTokenMissing`, `MsgInsufficientScope`, ...). Setiap key baru wajib ditambahkan ke **kedua** `locales/en.json` dan `locales/id.json`.
@@ -259,6 +259,7 @@ Setiap perubahan yang ada di katalog event (`docs/domain/events-webhooks.md`) me
 - **Anti eskalasi:** setiap jalur token user yang memberi role atau menambah permission role wajib lewat `CompanyAdminPolicy.EnsureCanGrant` (pemberi memegang permission itu pada scope-nya; pemegang seluruh permission platform, platform admin, dan token service dikecualikan). Level pemasangan permission dibatasi `permissions.allowed_scopes` lewat `ResolvePermissions`.
 - Operasi company yang dapat mengambil alih akun (link reset/aktivasi, identifier) wajib lewat `RecoveryUseCase.linkTargetAllowed`: pelaku memegang seluruh hak target.
 - Kolom `TEXT[]` dibaca dengan `to_jsonb(kolom)` + `jsonStrings`; jangan menyimpan `pgtype.Map` bersama di repository (data race).
+- Pendaftaran mandiri (`Register`/`CompleteRegistration` di usecase recovery) tidak boleh membuat akun sebelum email terbukti, dan respons `Register` tidak boleh bergantung pada keberadaan akun.
 - Service client hanya boleh akses data `solution_id`-nya dan company yang subscribe solution tersebut. Data per-solution (subscription, entitlement, usage) wajib difilter ke `principal.SolutionID` untuk token service.
 - Subscription: maksimal satu yang live per company per solution; "usable" = `trialing`/`active` (`valueobject.UsableStatuses`).
 - **GATE-SUBSCRIPTION (nonaktif sementara):** plan/entitlement belum dipakai sebagai batasan, jadi syarat "company subscribe solution" di-comment-out (bukan dihapus) di `AccessPolicy` (token service), `SwitchCompany`, `ListSelectableCompanies`, `CreateForCompany`, `AssignRole`, `effectiveGrants`, `CompanyAdminGranter` + `SubscriptionUseCase.Create` (role turunan company_admin), dan `PermissionHolders` — semua company aktif bisa memakai semua solution. Cari `GATE-SUBSCRIPTION` untuk mengaktifkannya lagi (termasuk test yang ikut di-comment). Routing webhook & usage/entitlement tetap berbasis subscription.

@@ -64,6 +64,8 @@ type SelectableCompanyResponse struct {
 	Status string `json:"status"`
 	// IsActive — company ini adalah company aktif token saat ini.
 	IsActive bool `json:"is_active"`
+	// IsLast — company yang terakhir dipilih user (di solution mana pun); saran untuk pemilih company.
+	IsLast bool `json:"is_last"`
 }
 
 // AuthorizeRequest — langkah 1 SSO console → solution (OAuth2 authorization code + PKCE).
