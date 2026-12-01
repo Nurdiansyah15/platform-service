@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1–S3 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S4 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -165,15 +165,17 @@ Migrasi: `extend_subscriptions`, `create_subscription_trials`.
 
 ### S4 — Entitlement & usage
 
-- [ ] **Respons entitlement** ditambah `access_mode`, `grace_ends_at`, `trial_ends_at`, `next_change_at`, dan `revision`. `revision` berubah setiap kali hasil dapat berubah, dan dipakai sebagai `ETag` (`If-None-Match` → 304).
-- [ ] **`entitlement.changed`** memuat `access_mode` dan `revision`, ditulis juga saat trial berakhir, tenggang habis, override berubah, dan add-on berubah.
-- [ ] **Override** (`company_benefit_overrides`): `company_id`, `benefit_id`, `value`, `reason` wajib, `expires_at`. Satu yang berlaku per benefit per company. Override menggantikan hasil akhir benefit, setelah agregasi plan dan add-on. CRUD platform admin, diaudit.
-- [ ] **`POST /companies/{id}/solutions/{id}/entitlements/check`** (batch): `benefit`, `adding`, dan opsional `current`. Tanpa `current` memakai usage terakhir. Hasil per item: `allowed`, `limit`, `would_be`, dan alasan (`no_subscription`, `read_only`, `not_included`, `limit_exceeded`). Hanya membaca, bukan memesan kuota.
-- [ ] **Baca usage:** `GET .../usage` dan `.../usage/{benefitCode}`.
-- [ ] **`usage.limit_reached`** dihitung dari nilai sebelum dan sesudah yang dikembalikan statement upsert yang sama (cacat 7).
-- [ ] **Sumber usage platform.** `benefits.usage_source` (`reported` default, `platform.members`, `platform.branches`). Untuk sumber platform, laporan solution ditolak dan `used` dihitung langsung dari data.
-- [ ] **Seat** (`platform.members`): member yang tidak dikeluarkan dan memegang minimal satu role solution itu, termasuk undangan. Pemberian role **pertama** yang melewati batas ditolak 409 `DOMAIN_SEAT_LIMIT_REACHED`, di semua jalur (satuan, bulk, ganti seluruhnya, token service), dengan kunci per company + solution. Role turunan `company_admin` dihitung, tetapi tidak pernah ditolak.
-- [ ] Batas ditegakkan hanya pada solution ber-`access_mode = subscription`. Pada `open`, seat dilaporkan saja.
+Selesai 2026-12-01. Berbeda dari rencana: `ETag` mencakup pemakaian dan terpisah dari `revision`; kolom `solutions.access_mode` dibuat di sini (tanpa API) karena penegakan kursi memerlukannya. UI override menyusul di S5.
+
+- [x] **Respons entitlement** ditambah `access_mode`, `grace_ends_at`, `trial_ends_at`, `next_change_at`, dan `revision`. `revision` berubah setiap kali hasil dapat berubah, dan dipakai sebagai `ETag` (`If-None-Match` → 304).
+- [x] **`entitlement.changed`** memuat `access_mode` dan `revision`, ditulis juga saat trial berakhir, tenggang habis, override berubah, dan add-on berubah.
+- [x] **Override** (`company_benefit_overrides`): `company_id`, `benefit_id`, `value`, `reason` wajib, `expires_at`. Satu yang berlaku per benefit per company. Override menggantikan hasil akhir benefit, setelah agregasi plan dan add-on. CRUD platform admin, diaudit.
+- [x] **`POST /companies/{id}/solutions/{id}/entitlements/check`** (batch): `benefit`, `adding`, dan opsional `current`. Tanpa `current` memakai usage terakhir. Hasil per item: `allowed`, `limit`, `would_be`, dan alasan (`no_subscription`, `read_only`, `not_included`, `limit_exceeded`). Hanya membaca, bukan memesan kuota.
+- [x] **Baca usage:** `GET .../usage` dan `.../usage/{benefitCode}`.
+- [x] **`usage.limit_reached`** dihitung dari nilai sebelum dan sesudah yang dikembalikan statement upsert yang sama (cacat 7).
+- [x] **Sumber usage platform.** `benefits.usage_source` (`reported` default, `platform.members`, `platform.branches`). Untuk sumber platform, laporan solution ditolak dan `used` dihitung langsung dari data.
+- [x] **Seat** (`platform.members`): member yang tidak dikeluarkan dan memegang minimal satu role solution itu, termasuk undangan. Pemberian role **pertama** yang melewati batas ditolak 409 `DOMAIN_SEAT_LIMIT_REACHED`, di semua jalur (satuan, bulk, ganti seluruhnya, token service), dengan kunci per company + solution. Role turunan `company_admin` dihitung, tetapi tidak pernah ditolak.
+- [x] Batas ditegakkan hanya pada solution ber-`access_mode = subscription`. Pada `open`, seat dilaporkan saja.
 
 Migrasi: `create_company_benefit_overrides`, `add_benefit_usage_source`.
 
@@ -216,7 +218,7 @@ Migrasi: `create_plan_requests`, `add_solution_auto_subscribe`.
 - [ ] **Pemeriksaan sebelum menyalakan:** `GET /solutions/{id}/gate-preview` melaporkan company yang akan kehilangan akses. Mengubah ke `subscription` saat masih ada memerlukan `confirm: true`.
 - [ ] Gate membaca satu query berindeks. Validasi token tidak boleh bertambah lebih dari satu query.
 
-Migrasi: `add_solution_access_mode`.
+Kolom `solutions.access_mode` sudah ada sejak S4.
 
 ### S7 — Pemeliharaan
 

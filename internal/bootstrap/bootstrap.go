@@ -44,6 +44,7 @@ import (
 	orgservice "platform-service/internal/domain/organization/service"
 	solutionservice "platform-service/internal/domain/solution/service"
 	subservice "platform-service/internal/domain/subscription/service"
+	usageservice "platform-service/internal/domain/usage/service"
 	userservice "platform-service/internal/domain/user/service"
 	"platform-service/internal/infrastructure/crypto"
 	i18n "platform-service/internal/infrastructure/i18n"
@@ -155,7 +156,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	consoleLocator := solutionservice.NewConsoleLocator(solutionRepo, cfg.Auth.ConsoleSolutionCode)
 	adminPolicy := authzservice.NewCompanyAdminPolicy(grantReader, consoleLocator)
 	auditLog := persistence.NewPostgresAuditLog(opts.DB, opts.Logger)
-	outbox := audit.NewOutbox(persistence.NewPostgresEventOutbox(), auditLog)
+	outbox := newOutbox(cfg, opts.DB, auditLog)
 	mailQueue, err := newMailOutbox(cfg, opts.DB)
 	if err != nil {
 		return nil, err
@@ -293,7 +294,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	subscriptionUC := subscription.NewSubscriptionUseCase(subscription.SubscriptionDeps{
 		Lifecycle:          lifecycle,
 		Trials:             persistence.NewPostgresTrialRepository(opts.DB),
-		CompanyUsage:       persistence.NewPostgresCompanyUsageRepository(opts.DB),
+		Usage:              newCurrentUsage(opts.DB),
+		Overrides:          persistence.NewPostgresOverrideRepository(opts.DB),
 		Audit:              auditLog,
 		Benefits:           benefitRepo,
 		EffectiveSnapshots: snapshotReader,
@@ -333,6 +335,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Admin:           adminPolicy,
 	})
 	authzUC := authz.NewAuthzUseCase(authz.AuthzDeps{
+		Seats:         entitlement.NewSeatGuard(benefitRepo, newResolver(cfg, opts.DB), persistence.NewPostgresPlatformUsageRepository(opts.DB)),
 		Console:       consoleLocator,
 		CompanyAdmin:  companyAdmin,
 		Holders:       grantReader,
@@ -353,22 +356,24 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		PermissionGroups: permissionGroupRepo,
 		RolePermissions:  rolePermissionRepo,
 	})
-	entitlementResolver := entservice.NewResolver(subscriptionRepo, snapshotReader, companyRepo,
-		accessRules(cfg))
 	entitlementUC := entitlement.NewEntitlementUseCase(entitlement.EntitlementDeps{
 		Benefits:      benefitRepo,
 		Solutions:     solutionRepo,
 		Companies:     companyRepo,
 		Members:       memberRepo,
 		Subscriptions: subscriptionRepo,
-		Resolver:      entitlementResolver,
-		CompanyUsage:  companyUsageRepo,
+		Evaluator:     newEvaluator(cfg, opts.DB),
+		Usage:         newCurrentUsage(opts.DB),
+	})
+	overrideUC := entitlement.NewOverrideUseCase(entitlement.OverrideDeps{
+		Tx: transactor, Outbox: outbox, Audit: auditLog, Overrides: persistence.NewPostgresOverrideRepository(opts.DB),
+		Benefits: benefitRepo, Companies: companyRepo, Solutions: solutionRepo,
 	})
 	usageUC := usage.NewUsageUseCase(usage.UsageDeps{
 		Companies:     companyRepo,
 		Tx:            transactor,
 		Outbox:        outbox,
-		Resolver:      entitlementResolver,
+		Resolver:      newResolver(cfg, opts.DB),
 		Records:       usageRecordRepo,
 		CompanyUsage:  companyUsageRepo,
 		Benefits:      benefitRepo,
@@ -431,7 +436,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			Addon:    api.NewAddonHandler(addonUC),
 			Sub:      api.NewSubscriptionHandler(subscriptionUC),
 			Usage:    api.NewUsageHandler(usageUC),
-			Ent:      api.NewEntitlementHandler(entitlementUC),
+			Ent:      api.NewEntitlementHandler(entitlementUC, overrideUC),
 			Perm:     api.NewPermissionHandler(permissionUC),
 			Role:     api.NewRoleHandler(roleUC),
 			Authz:    api.NewAuthzHandler(authzUC),
@@ -558,6 +563,24 @@ func accessRules(cfg *config.Config) subservice.AccessRules {
 	return subservice.AccessRules{Grace: cfg.Subscription.Grace, ReadOnly: cfg.Subscription.ReadOnly}
 }
 
+func newResolver(cfg *config.Config, db *sql.DB) *entservice.Resolver {
+	return entservice.NewResolver(persistence.NewPostgresSubscriptionRepository(db), persistence.NewPostgresSnapshotReader(db),
+		persistence.NewPostgresCompanyRepository(db), persistence.NewPostgresOverrideRepository(db), accessRules(cfg))
+}
+
+func newEvaluator(cfg *config.Config, db *sql.DB) *entitlement.Evaluator {
+	return entitlement.NewEvaluator(persistence.NewPostgresBenefitRepository(db), newResolver(cfg, db))
+}
+
+func newCurrentUsage(db *sql.DB) *usageservice.CurrentUsage {
+	return usageservice.NewCurrentUsage(persistence.NewPostgresCompanyUsageRepository(db), persistence.NewPostgresPlatformUsageRepository(db))
+}
+
+// newOutbox — event dilengkapi hak terkini, diaudit, lalu ditulis ke outbox.
+func newOutbox(cfg *config.Config, db *sql.DB, auditLog port.AuditLog) port.EventOutbox {
+	return entitlement.NewOutbox(audit.NewOutbox(persistence.NewPostgresEventOutbox(), auditLog), newEvaluator(cfg, db))
+}
+
 func newLifecycle(cfg *config.Config, db *sql.DB, outbox port.EventOutbox, mail port.MailQueue) *subscription.Lifecycle {
 	solutions := persistence.NewPostgresSolutionRepository(db)
 	return subscription.NewLifecycle(subscription.LifecycleDeps{
@@ -570,6 +593,7 @@ func newLifecycle(cfg *config.Config, db *sql.DB, outbox port.EventOutbox, mail 
 		Trials:             persistence.NewPostgresTrialRepository(db),
 		Plans:              persistence.NewPostgresPlanRepository(db),
 		Rules:              accessRules(cfg),
+		Overrides:          persistence.NewPostgresOverrideRepository(db),
 		Mail:               mail,
 		Grants:             persistence.NewPostgresGrantReader(db),
 		Users:              persistence.NewPostgresUserRepository(db),
@@ -586,7 +610,7 @@ func NewSubscriptionLifecycle(cfg *config.Config, db *sql.DB, logger *slog.Logge
 	if err != nil {
 		return nil, err
 	}
-	outbox := audit.NewOutbox(persistence.NewPostgresEventOutbox(), persistence.NewPostgresAuditLog(db, logger))
+	outbox := newOutbox(cfg, db, persistence.NewPostgresAuditLog(db, logger))
 	return newLifecycle(cfg, db, outbox, mail), nil
 }
 

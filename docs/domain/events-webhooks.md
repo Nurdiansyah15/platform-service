@@ -20,7 +20,7 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
 | Subscription | `subscription.created`, `.updated`, `.renewed`, `.plan_changed`, `.status_changed` | — |
 | Add-on | `subscription_addon.added`, `.updated`, `.removed` | — |
-| Entitlement | `entitlement.changed` (tanpa nilai entitlement) | — |
+| Entitlement | `entitlement.changed` (tanpa nilai benefit) | — |
 | Role | `role.created`, `.updated`, `.deleted`, `.permissions_changed` | — |
 | Assignment | `role_assignment.created`, `.deleted` | — |
 | Usage | `usage.limit_reached` | — |
@@ -82,12 +82,12 @@ Pembersihan event dan delivery lama [belum tersedia](../roadmap.md).
 | `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `timezone`, `updated_at` |
 | `subscription.*` | `id`, `company_id`, `solution_id`, `plan_id`, `status`, `previous_plan_id`, `previous_status`, `updated_at` |
 | `subscription_addon.*` | `id`, `subscription_id`, `company_id`, `solution_id`, `addon_id`, `quantity`, `status`, `updated_at` |
-| `entitlement.changed` | `company_id`, `solution_id`, `subscription_id`, `reason`, `occurred_at` |
+| `entitlement.changed` | `company_id`, `solution_id`, `subscription_id` (kosong untuk override), `reason`, `access_mode`, `revision`, `occurred_at` |
 | `role.*` | `id`, `solution_id`, `company_id`, `code`, `name`, `is_system`, `updated_at`; `permissions` (`[{code, scope_type}]`) pada `role.permissions_changed` |
 | `role_assignment.*` | `id`, `company_id`, `user_id`, `role_id`, `role_code`, `solution_id`, `scope_values`, `scope_labels`, `created_at` |
 
 - Penerima memakai `updated_at`, bila ada, untuk mengabaikan event yang lebih lama.
-- `entitlement.changed` dipicu perubahan snapshot.
+- `entitlement.changed` dipicu perubahan snapshot, status atau jadwal langganan, override, dan habisnya masa tenggang.
 - Spec awal memuat `company.status_changed`; event itu tidak ada di katalog, dan perubahan status company memakai `company.updated`.
 - Cursor `GET /events` mengikuti urutan `(occurred_at, id)`.
 - Lease klaim delivery default 1 menit. Saat shutdown, worker menyelesaikan siklus yang sedang berjalan.

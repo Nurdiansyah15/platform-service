@@ -11,12 +11,14 @@ type CreateBenefitRequest struct {
 	Unit                *string `json:"unit" binding:"omitempty,max=50"`
 	Metering            string  `json:"metering" binding:"omitempty,oneof=none counter gauge"`
 	UsageReset          string  `json:"usage_reset" binding:"omitempty,oneof=never billing_period monthly"`
+	// UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).
+	UsageSource string `json:"usage_source" binding:"omitempty,oneof=reported platform.members platform.branches"`
 	// GroupName & SortOrder hanya untuk tampilan.
 	GroupName *string `json:"group_name" binding:"omitempty,max=100"`
 	SortOrder int     `json:"sort_order" binding:"min=-1000000,max=1000000"`
 }
 
-// UpdateBenefitRequest — field kosong tidak diubah; code, value_type, dan metering tidak dapat diubah.
+// UpdateBenefitRequest — field kosong tidak diubah; code, value_type, metering, dan usage_source tidak dapat diubah.
 // description, unit, dan group_name "" mengosongkan.
 type UpdateBenefitRequest struct {
 	Name                *string `json:"name" binding:"omitempty,max=255"`
@@ -45,7 +47,9 @@ type BenefitDefinition struct {
 	Unit                *string `json:"unit" binding:"omitempty,max=50"`
 	Metering            string  `json:"metering" binding:"omitempty,oneof=none counter gauge"`
 	UsageReset          string  `json:"usage_reset" binding:"omitempty,oneof=never billing_period monthly"`
-	Group               *string `json:"group" binding:"omitempty,max=100"`
+	// UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).
+	UsageSource string  `json:"usage_source" binding:"omitempty,oneof=reported platform.members platform.branches"`
+	Group       *string `json:"group" binding:"omitempty,max=100"`
 }
 
 type SyncBenefitsResponse struct {
@@ -79,6 +83,7 @@ type BenefitResponse struct {
 	Unit                *string   `json:"unit"`
 	Metering            string    `json:"metering"`
 	UsageReset          string    `json:"usage_reset"`
+	UsageSource         string    `json:"usage_source"`
 	Source              string    `json:"source"`
 	Status              string    `json:"status"`
 	GroupName           *string   `json:"group_name"`

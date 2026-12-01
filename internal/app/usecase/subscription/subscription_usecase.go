@@ -24,7 +24,7 @@ import (
 	subrepo "platform-service/internal/domain/subscription/repository"
 	subservice "platform-service/internal/domain/subscription/service"
 	"platform-service/internal/domain/subscription/valueobject"
-	usagerepo "platform-service/internal/domain/usage/repository"
+	usageservice "platform-service/internal/domain/usage/service"
 )
 
 type SubscriptionDeps struct {
@@ -48,7 +48,8 @@ type SubscriptionDeps struct {
 	EffectiveSnapshots entrepo.SnapshotReader
 	Audit              port.AuditLog
 	Trials             subrepo.TrialRepository
-	CompanyUsage       usagerepo.CompanyUsageRepository
+	Usage              *usageservice.CurrentUsage
+	Overrides          entrepo.OverrideRepository
 }
 
 type SubscriptionUseCase struct {

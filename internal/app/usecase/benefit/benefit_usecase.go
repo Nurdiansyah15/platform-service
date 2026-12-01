@@ -52,6 +52,7 @@ func (uc *BenefitUseCase) Create(ctx context.Context, solutionID string, req dto
 		Unit:                req.Unit,
 		Metering:            req.Metering,
 		UsageReset:          req.UsageReset,
+		UsageSource:         req.UsageSource,
 		GroupName:           req.GroupName,
 		SortOrder:           req.SortOrder,
 	}, uc.now())
@@ -167,7 +168,7 @@ func (uc *BenefitUseCase) Sync(ctx context.Context, actor *principal.Principal, 
 		b, err := entity.NewBenefit(entity.NewBenefitParams{
 			SolutionID: solutionID, Code: d.Code, Name: d.Name, Description: d.Description, ValueType: d.ValueType,
 			AggregationStrategy: d.AggregationStrategy, Unit: d.Unit, Metering: d.Metering, UsageReset: d.UsageReset,
-			GroupName: d.Group, SortOrder: i,
+			UsageSource: d.UsageSource, GroupName: d.Group, SortOrder: i,
 		}, now)
 		if err != nil {
 			return nil, mapBenefitDomainError(err)

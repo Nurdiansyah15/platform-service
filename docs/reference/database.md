@@ -41,6 +41,8 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 | `solutions.status` | `active`, `inactive` |
 | `addons.billing_cycle` | `monthly`, `yearly` |
 | `plans.price_model` | `flat`, `per_unit`, `custom` |
+| `benefits.usage_source` | `reported`, `platform.members`, `platform.branches` |
+| `solutions.access_mode` | `open`, `subscription` |
 | `benefits.status` | `active`, `deprecated` |
 | `benefits.source` | `sync`, `manual` |
 | `benefits.value_type` | `boolean`, `integer`, `decimal`, `string`, `json` |
@@ -103,6 +105,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `permission_catalog_version` | `VARCHAR(50)` | NULL |
 | `role_catalog_version` | `VARCHAR(50)` | NULL |
 | `benefit_catalog_version` | `VARCHAR(50)` | NULL |
+| `access_mode` | `VARCHAR(20)` | NOT NULL DEFAULT 'open'; `open`, `subscription` |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `launch_url` | `TEXT` | NULL |
@@ -375,6 +378,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `usage_reset` | `VARCHAR(30)` | NOT NULL DEFAULT 'never' |
 | `source` | `VARCHAR(20)` | NOT NULL DEFAULT 'manual' |
 | `status` | `VARCHAR(20)` | NOT NULL DEFAULT 'active' |
+| `usage_source` | `VARCHAR(30)` | NOT NULL DEFAULT 'reported' |
 | `group_name` | `VARCHAR(100)` | NULL |
 | `sort_order` | `INTEGER` | NOT NULL DEFAULT 0 |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
@@ -386,6 +390,8 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_benefits_aggregation_strategy`: `CHECK (aggregation_strategy IN ('sum', 'max', 'min', 'override', 'any_true'))`
 - `ck_benefits_metering`: `CHECK (metering IN ('none', 'counter', 'gauge'))`
 - `ck_benefits_usage_reset`: `CHECK (usage_reset IN ('never', 'billing_period', 'monthly'))`
+- `ck_benefits_usage_source`: `CHECK (usage_source IN ('reported', 'platform.members', 'platform.branches'))`
+- `ck_benefits_platform_usage`: `CHECK (usage_source = 'reported' OR (value_type = 'integer' AND metering = 'gauge'))`
 - `ck_benefits_source`: `CHECK (source IN ('sync', 'manual'))`
 - `ck_benefits_status`: `CHECK (status IN ('active', 'deprecated'))`
 - index `idx_benefits_solution_id`: `(solution_id)`
@@ -521,6 +527,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `paused_at` | `TIMESTAMPTZ` | NULL; company suspended |
 | `custom_price` | `NUMERIC(18,2)` | NULL |
 | `note` | `TEXT` | NULL |
+| `access_notified_until` | `TIMESTAMPTZ` | NULL; akhir periode yang event habis tenggangnya sudah ditulis |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -541,6 +548,28 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_subscriptions_custom_price`: `CHECK (custom_price >= 0)`
 - index `idx_subscriptions_pending_plan_id`: `(pending_plan_id) WHERE pending_plan_id IS NOT NULL`
 - index `idx_subscriptions_due`: `(current_period_end) WHERE status IN ('trialing', 'active', 'past_due') AND paused_at IS NULL`
+
+### `company_benefit_overrides`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL |
+| `benefit_id` | `UUID` | NOT NULL |
+| `value` | `JSONB` | NOT NULL |
+| `reason` | `TEXT` | NOT NULL |
+| `expires_at` | `TIMESTAMPTZ` | NULL |
+| `created_by` | `UUID` | NULL REFERENCES users (id) |
+| `expiry_notified_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_company_benefit_overrides`: `UNIQUE (company_id, benefit_id)`
+- `fk_company_benefit_overrides_benefit`: `FOREIGN KEY (benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+- `ck_company_benefit_overrides_reason`: `CHECK (btrim(reason) <> '')`
+- index `idx_company_benefit_overrides_company_solution`: `(company_id, solution_id)`
+- index `idx_company_benefit_overrides_expiry`: `(expires_at) WHERE expires_at IS NOT NULL AND expiry_notified_at IS NULL`
 
 ### `subscription_trials`
 

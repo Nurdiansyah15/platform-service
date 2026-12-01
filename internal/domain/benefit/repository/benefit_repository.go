@@ -15,6 +15,8 @@ type BenefitRepository interface {
 	ListBySolution(ctx context.Context, solutionID string) ([]*entity.Benefit, error)
 	// FindByIDs mengembalikan benefit yang ditemukan (urutan tidak dijamin; ID tak dikenal diabaikan).
 	FindByIDs(ctx context.Context, ids []string) ([]*entity.Benefit, error)
+	// ListByUsageSource — benefit active solution dengan usage_source tertentu.
+	ListByUsageSource(ctx context.Context, solutionID, source string) ([]*entity.Benefit, error)
 	// UsedByActivePlan — benefit terpasang di plan / add-on aktif, atau menjadi unit harga plan aktif.
 	UsedByActivePlan(ctx context.Context, benefitID string) (bool, error)
 }

@@ -5,6 +5,7 @@ import domainerr "platform-service/internal/domain/errors"
 const (
 	CodeUsageQuantityInvalid       domainerr.Code = "DOMAIN_USAGE_QUANTITY_INVALID"
 	CodeUsageIdempotencyKeyInvalid domainerr.Code = "DOMAIN_USAGE_IDEMPOTENCY_KEY_INVALID"
+	CodeUsagePlatformManaged       domainerr.Code = "DOMAIN_USAGE_PLATFORM_MANAGED"
 	CodeUsageNotMetered            domainerr.Code = "DOMAIN_USAGE_NOT_METERED"
 	CodeUsageWrongMode             domainerr.Code = "DOMAIN_USAGE_WRONG_MODE"
 	CodeUsageSolutionMismatch      domainerr.Code = "DOMAIN_USAGE_SOLUTION_MISMATCH"

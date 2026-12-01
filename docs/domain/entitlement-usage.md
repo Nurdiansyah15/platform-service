@@ -1,6 +1,6 @@
 # Entitlement & Usage
 
-Tabel: `usage_records`, `company_usage`, serta snapshot dari [subscription](catalog-subscription.md#snapshot).
+Tabel: `usage_records`, `company_usage`, `company_benefit_overrides`, serta snapshot dari [subscription](catalog-subscription.md#snapshot).
 
 ## Perhitungan entitlement
 
@@ -38,6 +38,58 @@ Sumbernya adalah snapshot subscription *live* yang masih memberi [akses](#akses)
 
 Benefit tetap dilaporkan pada `read_only`; solution menolak operasi tulis. Aturan akhir periode ada di [katalog & subscription](catalog-subscription.md#akhir-periode).
 
+## Override
+
+Penyesuaian nilai satu benefit untuk satu company, dikelola platform admin dengan alasan wajib dan masa berlaku opsional. Menggantikan **hasil akhir** (setelah agregasi plan dan add-on), termasuk bila lebih kecil. Satu per benefit per company; memasang lagi menggantikan yang lama.
+
+- Masa berlaku diperiksa saat dibaca, sehingga hak kembali tanpa proses apa pun.
+- Tidak memberi hak bila akses `none`.
+- Benefit yang di-override dilewati saat ganti plan dan `apply` menentukan hak yang berkurang.
+- Perhitungan dengan override selalu lewat `Source.Entitlement`; jangan memanggil `Calculate` langsung untuk hak company.
+
+## Revision dan cache
+
+`revision` adalah sidik dari semua yang menentukan hak: tingkat akses dan tanggalnya, langganan, serta nilai setiap benefit. Pemakaian tidak memengaruhinya. Dihitung `usecase/entitlement.Evaluator`, dipakai bersama respons dan event.
+
+`GET .../entitlements` mengirim `ETag` dari seluruh isi, termasuk pemakaian, karena respons memuat `used`. `If-None-Match` yang cocok menghasilkan 304.
+
+`entitlement.changed` memuat `access_mode` dan `revision` sesudah perubahan, diisi `entitlement.Outbox` di transaksi yang sama. Datanya harus sudah disimpan sebelum `Append`. Worker menulisnya juga untuk hak yang berubah hanya karena waktu: tenggang habis (`grace_ended`) dan override berakhir (`override_expired`), masing-masing sekali.
+
+`next_change_at` adalah perubahan terdekat karena waktu. Solution yang menyimpan cache wajib membaca ulang pada saat itu.
+
+## Cek kuota
+
+`POST .../entitlements/check` memeriksa beberapa benefit sekaligus. Hanya membaca, **tidak memesan kuota**: dua pemeriksaan bersamaan dapat sama-sama lolos.
+
+`adding` default 1. Tanpa `current` dipakai pemakaian terakhir; untuk sumber platform `current` diabaikan. Alasan pertama yang cocok dipakai.
+
+| `reason` | Keadaan |
+|---|---|
+| `no_subscription` | Akses `none` |
+| `read_only` | Akses `read_only` |
+| `not_included` | Tidak diberikan, atau fitur bernilai `false` |
+| `limit_exceeded` | `current + adding` melebihi batas |
+
+## Sumber pemakaian
+
+| `usage_source` | `used` berasal dari |
+|---|---|
+| `reported` | Laporan solution |
+| `platform.members` | Member yang tidak dikeluarkan (termasuk undangan) dan memegang minimal satu role solution |
+| `platform.branches` | Cabang company yang belum dihapus; hanya dilaporkan |
+
+Sumber platform hanya untuk benefit `integer` ber-`gauge`, dihitung langsung saat dibaca, dan laporan solution ditolak 422. Tidak dapat diubah setelah dibuat.
+
+### Batas pengguna
+
+Pada solution ber-`access_mode = subscription`, role **pertama** untuk seorang user ditolak 409 `DOMAIN_SEAT_LIMIT_REACHED` bila melewati batas `platform.members` (`entitlement.SeatGuard`). Berlaku di semua jalur: satuan, bulk, ganti seluruhnya, dan token service.
+
+- Dijaga advisory lock per company + solution, diambil **sebelum** kunci role.
+- User yang sudah menempati kursi bebas menambah, mengganti, dan mengubah role, walau batas sudah terlampaui.
+- Benefit kursi yang tidak diberikan plan berarti batas nol. Akses `none` tidak diperiksa di sini.
+- Role turunan `company_admin` dihitung, tetapi tidak pernah ditolak.
+- Solution `open` hanya melaporkan. `access_mode` belum dapat diubah lewat API sampai [S6](../plan/subscription.md#s6--gate-per-solution).
+
 ## Pelaporan usage
 
 Hanya token service ber-scope `usage:write` untuk solution miliknya.
@@ -68,7 +120,7 @@ Setiap laporan wajib membawa `idempotency_key`, unik per solution.
 | Key sama, payload sama | 200 dengan `replayed: true`; tidak diterapkan ulang |
 | Key sama, payload berbeda | 409 |
 
-Event `usage.limit_reached` ditulis hanya saat pemakaian **melewati** batas, yaitu sebelumnya di bawah limit dan sekarang mencapai atau melampauinya.
+Event `usage.limit_reached` ditulis hanya saat pemakaian **melewati** batas, yaitu sebelumnya di bawah limit dan sekarang mencapai atau melampauinya. Nilai sebelum dan sesudah dibaca di bawah kunci baris yang sama, sehingga laporan paralel menghasilkan tepat satu event.
 
 ## Arti metering
 

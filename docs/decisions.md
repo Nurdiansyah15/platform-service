@@ -59,6 +59,10 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | S3 | Plan terjadwal mengalahkan `auto_renew = false`, dan pembatalan terjadwal mengalahkan keduanya (2026-12-01) | Perintah yang lebih baru dan lebih tegas yang berlaku |
 | S3 | Jeda dicatat di subscription (`paused_at`), bukan dihitung dari riwayat status company (2026-12-01) | Satu kolom cukup untuk worker, akses, dan penggeseran |
 | S3 | Siklus langganan tidak berjalan di on-prem (2026-12-01) | Masa berlaku di sana ditentukan license |
+| S4 | `ETag` terpisah dari `revision` (2026-12-01) | Respons memuat pemakaian; memakai `revision` sebagai ETag akan mengirim 304 dengan pemakaian basi |
+| S4 | Cek kuota tidak memesan kuota (2026-12-01) | Pemesanan memerlukan pelepasan dan kedaluwarsa; batas keras tetap ditegakkan pemilik data |
+| S4 | Batas pengguna memakai advisory lock sebelum kunci role (2026-12-01) | Satu urutan kunci untuk semua jalur; tanpa deadlock dan tanpa kursi berlebih |
+| S4 | `solutions.access_mode` dibuat lebih awal, tanpa API (2026-12-01) | Penegakan kursi memerlukannya; pengubahannya menunggu gate S6 |
 | — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
 
 ## Otorisasi

@@ -12,7 +12,6 @@ import (
 	entservice "platform-service/internal/domain/entitlement/service"
 	"platform-service/internal/domain/subscription/constant"
 	"platform-service/internal/domain/subscription/entity"
-	usageservice "platform-service/internal/domain/usage/service"
 )
 
 // reduction adalah hak yang berkurang bila subscription pindah ke plan lain (termasuk add-on).
@@ -52,15 +51,11 @@ func (uc *SubscriptionUseCase) ensureUsageFits(ctx context.Context, s *entity.Su
 				continue
 			}
 		}
-		period := usageservice.ResolvePeriod(b.UsageReset, now, s.CurrentPeriodStart, s.CurrentPeriodEnd)
-		usage, err := uc.deps.CompanyUsage.Get(ctx, s.CompanyID, b.ID, period.Start)
+		used, _, err := uc.deps.Usage.Used(ctx, b, s.CompanyID, s.CurrentPeriodStart, s.CurrentPeriodEnd, now)
 		if err != nil {
 			return err
 		}
-		used, limit := new(big.Rat), new(big.Rat)
-		if usage != nil {
-			used.SetString(usage.Used)
-		}
+		limit := new(big.Rat)
 		if r.after.Limit != nil {
 			limit = r.after.Limit
 		}

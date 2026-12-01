@@ -6,6 +6,7 @@ import (
 	"platform-service/internal/app/apperror"
 	"platform-service/internal/app/principal"
 	"platform-service/internal/domain/authz/constant"
+	entconstant "platform-service/internal/domain/entitlement/constant"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
@@ -29,7 +30,7 @@ func mapAuthzDomainError(err error) error {
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeAssignmentNotSubscribed, constant.CodeAdminPermissionDenied, constant.CodeGrantNotHeld:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeAssignmentDuplicate, constant.CodeLastCompanyAdmin:
+	case entconstant.CodeSeatLimitReached, constant.CodeAssignmentDuplicate, constant.CodeLastCompanyAdmin:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeAssignmentNotMember, constant.CodeAssignmentRoleUnavailable, constant.CodeScopeTypeInvalid,
 		constant.CodeAssignmentScopeMissing, constant.CodeAssignmentScopeUnexpected,

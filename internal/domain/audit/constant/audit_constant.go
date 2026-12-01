@@ -51,6 +51,8 @@ const (
 	ActionAddonBenefitsChanged = "addon.benefits_changed"
 	ActionBenefitCreated       = "benefit.created"
 	ActionBenefitUpdated       = "benefit.updated"
+	ActionOverrideSet          = "entitlement_override.set"
+	ActionOverrideRemoved      = "entitlement_override.removed"
 	ActionBenefitCatalogSynced = "benefit.catalog_synced"
 )
 

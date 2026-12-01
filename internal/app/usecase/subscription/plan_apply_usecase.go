@@ -114,7 +114,18 @@ func (uc *SubscriptionUseCase) planImpact(ctx context.Context, s *entity.Subscri
 			out.changed = true
 		}
 	}
+	overrides, err := uc.deps.Overrides.List(ctx, s.CompanyID, s.SolutionID)
+	if err != nil {
+		return nil, err
+	}
+	overridden := map[string]bool{}
+	for _, o := range overrides {
+		overridden[o.BenefitID] = o.ActiveAt(now)
+	}
 	for _, b := range benefits {
+		if overridden[b.ID] {
+			continue // hasil akhirnya tidak mengikuti plan
+		}
 		was, is := entservice.Calculate(b, before[b.ID]), entservice.Calculate(b, after[b.ID])
 		if entservice.IsReduced(was, is) {
 			out.reductions = append(out.reductions, reduction{before: was, after: is})

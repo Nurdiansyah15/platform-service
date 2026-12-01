@@ -81,6 +81,9 @@ func (uc *UsageUseCase) report(ctx context.Context, actor *principal.Principal, 
 	if err != nil {
 		return nil, mapUsageDomainError(err)
 	}
+	if b.UsageSource.IsPlatform() {
+		return nil, mapUsageDomainError(domainerr.New(constant.CodeUsagePlatformManaged))
+	}
 	qty, err := valueobject.ParseQuantityJSON(rawQty)
 	if err != nil {
 		return nil, mapUsageDomainError(err)
@@ -114,14 +117,11 @@ func (uc *UsageUseCase) report(ctx context.Context, actor *principal.Principal, 
 	if err != nil {
 		return nil, mapUsageDomainError(err)
 	}
-	limit := entservice.Calculate(b, src.ByBenefit[b.ID]).Limit
+	limit := src.Entitlement(b).Limit
 
 	var current *entity.CompanyUsage
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Records.Insert(ctx, record); err != nil {
-			return err
-		}
-		previous, err := uc.previousUsed(ctx, record, period)
+		err := uc.deps.Records.Insert(ctx, record)
 		if err != nil {
 			return err
 		}
@@ -133,7 +133,7 @@ func (uc *UsageUseCase) report(ctx context.Context, actor *principal.Principal, 
 		if err != nil {
 			return err
 		}
-		return uc.emitLimitReached(ctx, b, record, current, previous, limit)
+		return uc.emitLimitReached(ctx, b, record, current, limit)
 	})
 	if err != nil {
 		if isDomainCode(err, constant.CodeUsageDuplicateKey) {
@@ -168,27 +168,15 @@ func (uc *UsageUseCase) replay(ctx context.Context, attempted *entity.UsageRecor
 	return toResponse(b, original, current, limit, true), nil
 }
 
-// previousUsed membaca pemakaian sebelum laporan diterapkan (di dalam transaksi).
-func (uc *UsageUseCase) previousUsed(ctx context.Context, r *entity.UsageRecord, period entity.Period) (*big.Rat, error) {
-	prev := new(big.Rat)
-	tu, err := uc.deps.CompanyUsage.Get(ctx, r.CompanyID, r.BenefitID, period.Start)
-	if err != nil {
-		return nil, err
-	}
-	if tu != nil {
-		prev.SetString(tu.Used)
-	}
-	return prev, nil
-}
-
 // emitLimitReached menulis usage.limit_reached hanya saat pemakaian melewati limit
 // (sebelumnya < limit, sekarang >= limit), agar tidak dikirim berulang setiap laporan.
-func (uc *UsageUseCase) emitLimitReached(ctx context.Context, b *benefitentity.Benefit, r *entity.UsageRecord, current *entity.CompanyUsage, previous, limit *big.Rat) error {
+func (uc *UsageUseCase) emitLimitReached(ctx context.Context, b *benefitentity.Benefit, r *entity.UsageRecord, current *entity.CompanyUsage, limit *big.Rat) error {
 	if limit == nil {
 		return nil
 	}
 	used, ok := new(big.Rat).SetString(current.Used)
-	if !ok || previous.Cmp(limit) >= 0 || used.Cmp(limit) < 0 {
+	previous, prevOK := new(big.Rat).SetString(current.Previous)
+	if !ok || !prevOK || previous.Cmp(limit) >= 0 || used.Cmp(limit) < 0 {
 		return nil
 	}
 	return uc.deps.Outbox.Append(ctx, port.OutboxEvent{

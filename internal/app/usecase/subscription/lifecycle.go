@@ -10,6 +10,7 @@ import (
 	authzentity "platform-service/internal/domain/authz/entity"
 	authzrepo "platform-service/internal/domain/authz/repository"
 	authzservice "platform-service/internal/domain/authz/service"
+	entrepo "platform-service/internal/domain/entitlement/repository"
 	orgvo "platform-service/internal/domain/organization/valueobject"
 	planentity "platform-service/internal/domain/plan/entity"
 	planrepo "platform-service/internal/domain/plan/repository"
@@ -38,6 +39,7 @@ type LifecycleDeps struct {
 	Trials             subrepo.TrialRepository
 	Plans              planrepo.PlanRepository
 	Rules              subservice.AccessRules
+	Overrides          entrepo.OverrideRepository
 	// Berikut hanya untuk RemindTrials.
 	Mail       port.MailQueue
 	Grants     authzrepo.PermissionGrantReader
@@ -213,6 +215,51 @@ func (l *Lifecycle) CompanyStatusChanged(ctx context.Context, companyID string, 
 		}
 	}
 	return nil
+}
+
+// NotifyTimed menulis entitlement.changed untuk hak yang berubah hanya karena waktu: masa tenggang habis
+// dan override berakhir. Akses sendiri dihitung saat dibaca, tidak menunggu proses ini.
+func (l *Lifecycle) NotifyTimed(ctx context.Context, now time.Time) (int, error) {
+	graceEnded, err := l.drain(ctx, func(ctx context.Context) (*port.OutboxEvent, error) {
+		s, err := l.deps.Subscriptions.ClaimGraceEnded(ctx, now, l.deps.Rules.Grace)
+		if err != nil || s == nil {
+			return nil, err
+		}
+		ev := entitlementChanged(s, "grace_ended", now)
+		return &ev, nil
+	})
+	if err != nil {
+		return graceEnded, err
+	}
+	expired, err := l.drain(ctx, func(ctx context.Context) (*port.OutboxEvent, error) {
+		o, err := l.deps.Overrides.ClaimExpired(ctx, now)
+		if err != nil || o == nil {
+			return nil, err
+		}
+		ev := port.OutboxEvent{
+			EventType: event.TypeEntitlementChanged, CompanyID: &o.CompanyID, SolutionID: &o.SolutionID,
+			Payload: event.EntitlementChangedPayload{CompanyID: o.CompanyID, SolutionID: o.SolutionID, Reason: "override_expired", OccurredAt: now.UTC()},
+		}
+		return &ev, nil
+	})
+	return graceEnded + expired, err
+}
+
+// drain menjalankan claim sampai habis, satu transaksi per event.
+func (l *Lifecycle) drain(ctx context.Context, claim func(ctx context.Context) (*port.OutboxEvent, error)) (int, error) {
+	for done := 0; ; done++ {
+		var ev *port.OutboxEvent
+		err := l.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+			var err error
+			if ev, err = claim(ctx); err != nil || ev == nil {
+				return err
+			}
+			return l.deps.Outbox.Append(ctx, *ev)
+		})
+		if err != nil || ev == nil {
+			return done, err
+		}
+	}
 }
 
 // RemindTrials memberi tahu pemegang company.manage bahwa trial akan berakhir, sekali per batas hari per

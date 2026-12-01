@@ -179,6 +179,10 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 |---|---|:-:|---|---|
 | GET | `/companies/{companyId}/solutions/{solutionId}/entitlements` | ✓ | Member, atau service `entitlements:read` |  |
 | GET | `/companies/{companyId}/solutions/{solutionId}/entitlements/{benefitCode}` | ✓ | Member, atau service `entitlements:read` |  |
+| POST | `/companies/{companyId}/solutions/{solutionId}/entitlements/check` |  | Member, atau service `entitlements:read` | Cek kuota |
+| GET | `/companies/{companyId}/solutions/{solutionId}/usage`, `.../usage/{benefitCode}` |  | Member, atau service `entitlements:read` |  |
+| GET | `/companies/{companyId}/solutions/{solutionId}/overrides` |  | Platform admin |  |
+| PUT, DELETE | `/companies/{companyId}/solutions/{solutionId}/overrides/{benefitCode}` |  | Platform admin · LM |  |
 | POST | `/companies/{companyId}/solutions/{solutionId}/usage` | ✓ | Service `usage:write` | Delta (counter) |
 | PUT | `/companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}` | ✓ | Service `usage:write` | Absolute (gauge) |
 

@@ -26,7 +26,7 @@ func mapUsageDomainError(err error) error {
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeUsageIdempotencyConflict:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeUsageQuantityInvalid, constant.CodeUsageIdempotencyKeyInvalid, constant.CodeUsageNotMetered, constant.CodeUsageWrongMode:
+	case constant.CodeUsageQuantityInvalid, constant.CodeUsageIdempotencyKeyInvalid, constant.CodeUsageNotMetered, constant.CodeUsagePlatformManaged, constant.CodeUsageWrongMode:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)

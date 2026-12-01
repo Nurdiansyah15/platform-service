@@ -93,6 +93,9 @@ func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal,
 			if err := uc.lockMember(ctx, companyID, userID); err != nil {
 				return err
 			}
+			if err := uc.deps.Seats.Reserve(ctx, companyID, r.SolutionID, userID); err != nil {
+				return err
+			}
 			_, created, err := uc.assign(ctx, actor, companyID, userID, r, req.ScopeValues, req.ScopeLabels)
 			if err != nil {
 				return err
@@ -176,6 +179,9 @@ func (uc *AuthzUseCase) ReplaceAssignments(ctx context.Context, actor *principal
 			}
 			if r.SolutionID != solutionID {
 				return domainerr.New(constant.CodeAssignmentRoleUnavailable)
+			}
+			if err := uc.deps.Seats.Reserve(ctx, companyID, solutionID, userID); err != nil {
+				return err
 			}
 			_, created, err := uc.assign(ctx, actor, companyID, userID, r, w.ScopeValues, w.ScopeLabels)
 			if err != nil {

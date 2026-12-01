@@ -14,7 +14,7 @@ const formRef = useTemplateRef('formRef')
 
 const state = reactive({
   code: '', name: '', description: '', value_type: 'boolean' as BenefitValueType, aggregation_strategy: 'any_true', unit: '',
-  metering: 'none', usage_reset: 'never', group_name: '', sort_order: 0,
+  metering: 'none', usage_reset: 'never', usage_source: 'reported', group_name: '', sort_order: 0,
 })
 const saving = ref(false)
 const isEdit = computed(() => !!props.benefit)
@@ -43,7 +43,7 @@ watch(open, (v) => {
   Object.assign(state, {
     code: b?.code ?? '', name: b?.name ?? '', description: b?.description ?? '', value_type: b?.value_type ?? 'boolean',
     aggregation_strategy: b?.aggregation_strategy ?? 'any_true', unit: b?.unit ?? '', metering: b?.metering ?? 'none',
-    usage_reset: b?.usage_reset ?? 'never', group_name: b?.group_name ?? '', sort_order: b?.sort_order ?? 0,
+    usage_reset: b?.usage_reset ?? 'never', usage_source: b?.usage_source ?? 'reported', group_name: b?.group_name ?? '', sort_order: b?.sort_order ?? 0,
   })
 })
 // Pilihan yang tidak lagi berlaku untuk jenis nilainya dikembalikan ke yang sah.
@@ -51,6 +51,12 @@ watch(() => state.value_type, () => {
   if (!aggregations.value.some(a => a.value === state.aggregation_strategy)) state.aggregation_strategy = aggregations.value[0]!.value
   if (!isNumber.value) state.metering = 'none'
 })
+const usageSources = [
+  { label: 'Laporan solution', value: 'reported' }, { label: 'Jumlah pengguna di platform', value: 'platform.members' },
+  { label: 'Jumlah cabang di platform', value: 'platform.branches' },
+]
+const canUsePlatform = computed(() => state.value_type === 'integer' && state.metering === 'gauge')
+watch(canUsePlatform, (ok) => { if (!ok) state.usage_source = 'reported' })
 watch(() => state.metering, (m) => { if (m !== 'counter') state.usage_reset = 'never' })
 
 function validate(s: typeof state): FormError[] {
@@ -71,7 +77,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   }
   try {
     if (props.benefit) await api.patch(`/api/v1/benefits/${props.benefit.id}`, body)
-    else await api.post(`/api/v1/solutions/${props.solutionId}/benefits`, { ...body, code: d.code, value_type: d.value_type, metering: d.metering })
+    else await api.post(`/api/v1/solutions/${props.solutionId}/benefits`, { ...body, code: d.code, value_type: d.value_type, metering: d.metering, usage_source: d.usage_source })
     toast.add({ title: props.benefit ? 'Benefit diperbarui' : 'Benefit dibuat', color: 'success' })
     open.value = false
     emit('saved')
@@ -111,6 +117,9 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
           </UFormField>
           <UFormField v-if="isNumber" label="Pengukuran" name="metering">
             <USelect v-model="state.metering" :items="meterings" :disabled="isEdit" class="w-full" />
+          </UFormField>
+          <UFormField v-if="canUsePlatform" label="Sumber pemakaian" name="usage_source">
+            <USelect v-model="state.usage_source" :items="usageSources" :disabled="isEdit" class="w-full" />
           </UFormField>
           <UFormField v-if="state.metering === 'counter'" label="Diulang dari nol" name="usage_reset">
             <USelect v-model="state.usage_reset" :items="resets" class="w-full" />

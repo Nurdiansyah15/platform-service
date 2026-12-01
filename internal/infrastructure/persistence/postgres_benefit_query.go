@@ -62,7 +62,7 @@ func (r *PostgresBenefitQuery) List(ctx context.Context, q port.BenefitListReadQ
 		var it dto.BenefitResponse
 		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Code, &it.Name, &it.Description, &it.ValueType,
 			&it.AggregationStrategy, &it.Unit, &it.Metering, &it.UsageReset, &it.CreatedAt, &it.UpdatedAt,
-			&it.Source, &it.Status, &it.GroupName, &it.SortOrder); err != nil {
+			&it.Source, &it.Status, &it.GroupName, &it.SortOrder, &it.UsageSource); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeBenefitQueryFailed, err)
 		}
 		items = append(items, it)

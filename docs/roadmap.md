@@ -455,9 +455,9 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] Proses otomatis `past_due` dan `expired` (2026-12-01)
 
 ### L5 — Entitlement & Usage (read)
-- [ ] `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`
-- [ ] `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`
-- [ ] Nilai entitlement di event `entitlement.changed`
+- [x] (2026-12-01, [plan S4](plan/subscription.md#s4--entitlement--usage)) `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`, override per company, batas pengguna
+- [x] (2026-12-01) `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`
+- [x] `access_mode` dan `revision` di event `entitlement.changed` (2026-12-01); nilai benefit tidak dikirim, solution membaca ulang
 
 ### L6 — RBAC
 - [x] `GET/PATCH/DELETE /roles/{roleId}` (hapus = soft delete + hapus assignment)

@@ -188,6 +188,23 @@ func (r *PostgresSubscriptionRepository) ClaimDue(ctx context.Context, now, past
 	return s, nil
 }
 
+func (r *PostgresSubscriptionRepository) ClaimGraceEnded(ctx context.Context, now time.Time, grace time.Duration) (*entity.Subscription, error) {
+	s, err := scanSubscription(execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		UPDATE subscriptions SET access_notified_until = current_period_end
+		WHERE id = (SELECT id FROM subscriptions
+			WHERE status = 'past_due' AND paused_at IS NULL AND current_period_end <= $1
+			  AND access_notified_until IS DISTINCT FROM current_period_end
+			ORDER BY current_period_end LIMIT 1 FOR UPDATE SKIP LOCKED)
+		RETURNING `+subscriptionReadColumns, now.Add(-grace).UTC()))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return s, nil
+}
+
 func (r *PostgresSubscriptionRepository) ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error) {
 	return r.ids(ctx, `SELECT id FROM subscriptions
 		WHERE status = 'trialing' AND paused_at IS NULL AND NOT cancel_at_period_end AND current_period_end > $1 AND current_period_end <= $2

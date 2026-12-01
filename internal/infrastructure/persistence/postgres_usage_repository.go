@@ -72,7 +72,7 @@ func NewPostgresCompanyUsageRepository(db *sql.DB) *PostgresCompanyUsageReposito
 	return &PostgresCompanyUsageRepository{db: db}
 }
 
-const companyUsageReturning = `RETURNING company_id, solution_id, benefit_id, period_start, period_end, used::text, last_occurred_at, updated_at`
+const companyUsageColumns = `company_id, solution_id, benefit_id, period_start, period_end, used::text, last_occurred_at, updated_at`
 
 func (r *PostgresCompanyUsageRepository) AddDelta(ctx context.Context, u *entity.UsageRecord, p entity.Period) (*entity.CompanyUsage, error) {
 	// Upsert atomik: aman untuk laporan paralel tanpa lock eksplisit.
@@ -83,38 +83,38 @@ func (r *PostgresCompanyUsageRepository) AddDelta(ctx context.Context, u *entity
 			used = company_usage.used + EXCLUDED.used,
 			last_occurred_at = GREATEST(company_usage.last_occurred_at, EXCLUDED.last_occurred_at),
 			updated_at = NOW()
-		`+companyUsageReturning,
+		RETURNING `+companyUsageColumns+`, (used - $6::numeric)::text`,
 		u.CompanyID, u.SolutionID, u.BenefitID, p.Start, p.End, u.Quantity.String(), u.OccurredAt))
 }
 
 func (r *PostgresCompanyUsageRepository) SetAbsolute(ctx context.Context, u *entity.UsageRecord, p entity.Period) (*entity.CompanyUsage, error) {
 	exec := execFromContext(ctx, r.db)
-	// Laporan gauge yang lebih lama dari yang sudah diterapkan diabaikan (urutan tidak dijamin).
-	tu, err := r.scan(exec.QueryRowContext(ctx, `
-		INSERT INTO company_usage (company_id, solution_id, benefit_id, period_start, period_end, used, last_occurred_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, NOW())
-		ON CONFLICT (company_id, benefit_id, period_start) DO UPDATE SET
-			used = EXCLUDED.used,
-			last_occurred_at = EXCLUDED.last_occurred_at,
-			updated_at = NOW()
-		WHERE company_usage.last_occurred_at IS NULL OR company_usage.last_occurred_at <= EXCLUDED.last_occurred_at
-		`+companyUsageReturning,
-		u.CompanyID, u.SolutionID, u.BenefitID, p.Start, p.End, u.Quantity.String(), u.OccurredAt))
-	if err == nil {
-		return tu, nil
+	// Baris dibuat bila belum ada lalu dikunci, agar nilai sebelumnya pasti (laporan paralel berurutan).
+	if _, err := exec.ExecContext(ctx, `
+		INSERT INTO company_usage (company_id, solution_id, benefit_id, period_start, period_end)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, u.CompanyID, u.SolutionID, u.BenefitID, p.Start, p.End); err != nil {
+		return nil, domainerr.Wrap(constant.CodeUsagePersistenceFailed, err)
 	}
-	if !errors.Is(errors.Unwrap(err), sql.ErrNoRows) {
+	prev, err := r.scan(exec.QueryRowContext(ctx, `SELECT `+companyUsageColumns+`, used::text FROM company_usage
+		WHERE company_id = $1 AND benefit_id = $2 AND period_start = $3 FOR UPDATE`, u.CompanyID, u.BenefitID, p.Start))
+	if err != nil {
 		return nil, err
 	}
-	// WHERE menolak update (laporan basi) → kembalikan nilai terkini.
-	return r.Get(ctx, u.CompanyID, u.BenefitID, p.Start)
+	// Laporan gauge yang lebih lama dari yang sudah diterapkan diabaikan (urutan tidak dijamin).
+	if prev.LastOccurredAt != nil && u.OccurredAt.Before(*prev.LastOccurredAt) {
+		return prev, nil
+	}
+	return r.scan(exec.QueryRowContext(ctx, `
+		UPDATE company_usage SET used = $4::numeric, last_occurred_at = $5, updated_at = NOW()
+		WHERE company_id = $1 AND benefit_id = $2 AND period_start = $3
+		RETURNING `+companyUsageColumns+`, $6::text`,
+		u.CompanyID, u.BenefitID, p.Start, u.Quantity.String(), u.OccurredAt, prev.Used))
 }
 
 // Get mengembalikan (nil, nil) bila belum ada pemakaian pada periode tersebut.
 func (r *PostgresCompanyUsageRepository) Get(ctx context.Context, companyID, benefitID string, periodStart time.Time) (*entity.CompanyUsage, error) {
 	tu, err := r.scan(execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT company_id, solution_id, benefit_id, period_start, period_end, used::text, last_occurred_at, updated_at
-		FROM company_usage WHERE company_id = $1 AND benefit_id = $2 AND period_start = $3`, companyID, benefitID, periodStart))
+		SELECT `+companyUsageColumns+`, used::text FROM company_usage WHERE company_id = $1 AND benefit_id = $2 AND period_start = $3`, companyID, benefitID, periodStart))
 	if err != nil && errors.Is(errors.Unwrap(err), sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -123,9 +123,64 @@ func (r *PostgresCompanyUsageRepository) Get(ctx context.Context, companyID, ben
 
 func (r *PostgresCompanyUsageRepository) scan(row *sql.Row) (*entity.CompanyUsage, error) {
 	var tu entity.CompanyUsage
-	err := row.Scan(&tu.CompanyID, &tu.SolutionID, &tu.BenefitID, &tu.Period.Start, &tu.Period.End, &tu.Used, &tu.LastOccurredAt, &tu.UpdatedAt)
+	err := row.Scan(&tu.CompanyID, &tu.SolutionID, &tu.BenefitID, &tu.Period.Start, &tu.Period.End, &tu.Used, &tu.LastOccurredAt, &tu.UpdatedAt, &tu.Previous)
 	if err != nil {
 		return nil, domainerr.Wrap(constant.CodeUsageQueryFailed, err)
 	}
 	return &tu, nil
+}
+
+// PostgresPlatformUsageRepository implements repository.PlatformUsageRepository.
+type PostgresPlatformUsageRepository struct {
+	db *sql.DB
+}
+
+func NewPostgresPlatformUsageRepository(db *sql.DB) *PostgresPlatformUsageRepository {
+	return &PostgresPlatformUsageRepository{db: db}
+}
+
+// seatHolders — user yang menempati kursi ($1 = company, $2 = solution).
+const seatHolders = `
+	FROM user_role_assignments a
+	JOIN roles r ON r.id = a.role_id AND r.solution_id = $2 AND r.deleted_at IS NULL
+	JOIN company_members m ON m.company_id = a.company_id AND m.user_id = a.user_id AND m.status <> 'inactive'
+	WHERE a.company_id = $1`
+
+func (r *PostgresPlatformUsageRepository) Members(ctx context.Context, companyID, solutionID string) (int64, error) {
+	var n int64
+	err := r.row(ctx, &n, `SELECT COUNT(DISTINCT a.user_id)`+seatHolders, companyID, solutionID)
+	return n, err
+}
+
+func (r *PostgresPlatformUsageRepository) Branches(ctx context.Context, companyID string) (int64, error) {
+	var n int64
+	err := r.row(ctx, &n, `SELECT COUNT(*) FROM branches WHERE company_id = $1 AND deleted_at IS NULL`, companyID)
+	return n, err
+}
+
+func (r *PostgresPlatformUsageRepository) IsCounted(ctx context.Context, companyID, solutionID, userID string) (bool, error) {
+	var ok bool
+	err := r.row(ctx, &ok, `SELECT EXISTS (SELECT 1`+seatHolders+` AND a.user_id = $3)`, companyID, solutionID, userID)
+	return ok, err
+}
+
+func (r *PostgresPlatformUsageRepository) LockSeats(ctx context.Context, companyID, solutionID string) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx,
+		`SELECT pg_advisory_xact_lock(hashtextextended('seats:' || $1::uuid::text || ':' || $2::uuid::text, 0))`, companyID, solutionID); err != nil {
+		return domainerr.Wrap(constant.CodeUsageQueryFailed, err)
+	}
+	return nil
+}
+
+func (r *PostgresPlatformUsageRepository) SeatsEnforced(ctx context.Context, solutionID string) (bool, error) {
+	var ok bool
+	err := r.row(ctx, &ok, `SELECT EXISTS (SELECT 1 FROM solutions WHERE id = $1 AND access_mode = 'subscription')`, solutionID)
+	return ok, err
+}
+
+func (r *PostgresPlatformUsageRepository) row(ctx context.Context, dst any, q string, args ...any) error {
+	if err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).Scan(dst); err != nil {
+		return domainerr.Wrap(constant.CodeUsageQueryFailed, err)
+	}
+	return nil
 }

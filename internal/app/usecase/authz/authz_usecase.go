@@ -27,6 +27,12 @@ import (
 	subrepo "platform-service/internal/domain/subscription/repository"
 )
 
+// SeatReserver memastikan masih ada kursi langganan untuk user (panggil di dalam transaksi, sebelum
+// kunci role diambil).
+type SeatReserver interface {
+	Reserve(ctx context.Context, companyID, solutionID, userID string) error
+}
+
 type AuthzDeps struct {
 	Console       authzservice.ConsoleSolution
 	Tx            port.Transactor
@@ -48,6 +54,8 @@ type AuthzDeps struct {
 	PermissionGroups permrepo.PermissionGroupRepository
 	// CompanyAdmin memberi role turunan saat company_admin diberikan.
 	CompanyAdmin *CompanyAdminGranter
+	// Seats menegakkan batas pengguna saat role diberikan.
+	Seats SeatReserver
 	// Admin menegakkan permission platform role.assign untuk token user.
 	Admin *authzservice.CompanyAdminPolicy
 }
@@ -85,6 +93,9 @@ func (uc *AuthzUseCase) AssignRole(ctx context.Context, actor *principal.Princip
 			return err
 		}
 		var created bool
+		if err := uc.deps.Seats.Reserve(ctx, companyID, r.SolutionID, userID); err != nil {
+			return err
+		}
 		if a, created, err = uc.assign(ctx, actor, companyID, userID, r, req.ScopeValues, req.ScopeLabels); err != nil {
 			return err
 		}

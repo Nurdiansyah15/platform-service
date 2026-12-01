@@ -48,9 +48,12 @@ type SubscriptionAddonPayload struct {
 
 // EntitlementChangedPayload memberi tahu solution agar memuat ulang entitlement company.
 type EntitlementChangedPayload struct {
-	CompanyID      string    `json:"company_id"`
-	SolutionID     string    `json:"solution_id"`
-	SubscriptionID string    `json:"subscription_id"`
-	Reason         string    `json:"reason"`
-	OccurredAt     time.Time `json:"occurred_at"`
+	CompanyID      string `json:"company_id"`
+	SolutionID     string `json:"solution_id"`
+	SubscriptionID string `json:"subscription_id"`
+	Reason         string `json:"reason"`
+	// AccessMode & Revision — hak setelah perubahan (Revision sama dengan respons entitlement).
+	AccessMode string    `json:"access_mode"`
+	Revision   string    `json:"revision"`
+	OccurredAt time.Time `json:"occurred_at"`
 }

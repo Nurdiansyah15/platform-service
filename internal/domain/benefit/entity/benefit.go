@@ -30,8 +30,10 @@ type Benefit struct {
 	Unit                *string
 	Metering            valueobject.Metering
 	UsageReset          valueobject.UsageReset
-	Source              valueobject.Source
-	Status              valueobject.Status
+	// UsageSource selain reported dihitung platform (hanya integer gauge).
+	UsageSource valueobject.UsageSource
+	Source      valueobject.Source
+	Status      valueobject.Status
 	// GroupName & SortOrder hanya untuk tampilan.
 	GroupName *string
 	SortOrder int
@@ -51,6 +53,7 @@ type NewBenefitParams struct {
 	UsageReset          string // kosong → never
 	GroupName           *string
 	SortOrder           int
+	UsageSource         string // kosong → reported
 }
 
 func NewBenefit(p NewBenefitParams, now time.Time) (*Benefit, error) {
@@ -70,8 +73,16 @@ func NewBenefit(p NewBenefitParams, now time.Time) (*Benefit, error) {
 	if metering != valueobject.MeteringNone && !valueType.IsNumeric() {
 		return nil, domainerr.New(constant.CodeBenefitMeteringInvalid)
 	}
+	usageSource, err := valueobject.NewUsageSource(p.UsageSource)
+	if err != nil {
+		return nil, err
+	}
+	if usageSource.IsPlatform() && (valueType != valueobject.ValueTypeInteger || metering != valueobject.MeteringGauge) {
+		return nil, domainerr.New(constant.CodeBenefitUsageSourceInvalid)
+	}
 	now = now.UTC()
 	b := &Benefit{
+		UsageSource: usageSource,
 		ID:          uuid.NewString(),
 		SolutionID:  p.SolutionID,
 		Code:        code,
@@ -142,7 +153,7 @@ type EditBenefitParams struct {
 	Status              *string
 }
 
-// Edit mengubah benefit manual. Code, value_type, dan metering tidak dapat diubah karena dirujuk
+// Edit mengubah benefit manual. Code, value_type, metering, dan usage_source tidak dapat diubah karena dirujuk
 // snapshot dan catatan usage. Bila gagal, b tidak boleh dipakai lagi oleh pemanggil.
 func (b *Benefit) Edit(e EditBenefitParams, now time.Time) error {
 	if b.Source != valueobject.SourceManual {
@@ -184,10 +195,10 @@ func (b *Benefit) Edit(e EditBenefitParams, now time.Time) error {
 	return nil
 }
 
-// Apply menyesuaikan benefit hasil sync dengan definisi katalog d. Beda value_type / metering →
+// Apply menyesuaikan benefit hasil sync dengan definisi katalog d. Beda value_type, metering, atau usage_source →
 // CodeBenefitImmutable.
 func (b *Benefit) Apply(d *Benefit, now time.Time) (changed, reactivated bool, err error) {
-	if b.ValueType != d.ValueType || b.Metering != d.Metering {
+	if b.ValueType != d.ValueType || b.Metering != d.Metering || b.UsageSource != d.UsageSource {
 		return false, false, domainerr.New(constant.CodeBenefitImmutable)
 	}
 	if b.Status == valueobject.StatusDeprecated {

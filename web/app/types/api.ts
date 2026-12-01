@@ -731,6 +731,7 @@ export interface BenefitResponse {
   unit: string | null
   metering: string
   usage_reset: string
+  usage_source: string
   source: 'sync' | 'manual'
   status: 'active' | 'deprecated'
   group_name: string | null

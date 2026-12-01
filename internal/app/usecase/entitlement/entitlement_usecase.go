@@ -7,8 +7,10 @@ import (
 
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/principal"
-	benefitentity "platform-service/internal/domain/benefit/entity"
+	benefitconstant "platform-service/internal/domain/benefit/constant"
 	benefitrepo "platform-service/internal/domain/benefit/repository"
+	"platform-service/internal/domain/entitlement/constant"
+	ententity "platform-service/internal/domain/entitlement/entity"
 	entservice "platform-service/internal/domain/entitlement/service"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
@@ -17,7 +19,7 @@ import (
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	subrepo "platform-service/internal/domain/subscription/repository"
-	usagerepo "platform-service/internal/domain/usage/repository"
+	subservice "platform-service/internal/domain/subscription/service"
 	usageservice "platform-service/internal/domain/usage/service"
 )
 
@@ -27,8 +29,8 @@ type EntitlementDeps struct {
 	Companies     orgrepo.CompanyRepository
 	Members       orgrepo.CompanyMemberRepository
 	Subscriptions subrepo.SubscriptionRepository
-	Resolver      *entservice.Resolver
-	CompanyUsage  usagerepo.CompanyUsageRepository
+	Evaluator     *Evaluator
+	Usage         *usageservice.CurrentUsage
 }
 
 type EntitlementUseCase struct {
@@ -49,11 +51,7 @@ func (uc *EntitlementUseCase) List(ctx context.Context, actor *principal.Princip
 	if err := uc.authorize(ctx, actor, companyID, solutionID); err != nil {
 		return nil, err
 	}
-	benefits, err := uc.deps.Benefits.ListBySolution(ctx, solutionID)
-	if err != nil {
-		return nil, mapEntitlementDomainError(err)
-	}
-	return uc.evaluate(ctx, companyID, solutionID, benefits)
+	return uc.evaluate(ctx, companyID, solutionID, "")
 }
 
 // Get menghitung entitlement satu benefit.
@@ -63,11 +61,10 @@ func (uc *EntitlementUseCase) Get(ctx context.Context, actor *principal.Principa
 	if err := uc.authorize(ctx, actor, companyID, solutionID); err != nil {
 		return nil, err
 	}
-	b, err := uc.deps.Benefits.FindByCode(ctx, solutionID, benefitCode)
-	if err != nil {
+	if _, err := uc.deps.Benefits.FindByCode(ctx, solutionID, benefitCode); err != nil {
 		return nil, mapEntitlementDomainError(err)
 	}
-	resp, err := uc.evaluate(ctx, companyID, solutionID, []*benefitentity.Benefit{b})
+	resp, err := uc.evaluate(ctx, companyID, solutionID, benefitCode)
 	if err != nil {
 		return nil, err
 	}
@@ -96,45 +93,166 @@ func (uc *EntitlementUseCase) authorize(ctx context.Context, actor *principal.Pr
 	return nil
 }
 
-func (uc *EntitlementUseCase) evaluate(ctx context.Context, companyID, solutionID string, benefits []*benefitentity.Benefit) (*dto.EntitlementsResponse, error) {
+// evaluate menyusun respons; code terisi = hanya benefit itu.
+func (uc *EntitlementUseCase) evaluate(ctx context.Context, companyID, solutionID, code string) (*dto.EntitlementsResponse, error) {
 	now := uc.now()
-	src, err := uc.deps.Resolver.Resolve(ctx, companyID, solutionID, now)
+	e, err := uc.deps.Evaluator.evaluate(ctx, companyID, solutionID, now)
 	if err != nil {
 		return nil, mapEntitlementDomainError(err)
 	}
-	resp := &dto.EntitlementsResponse{CompanyID: companyID, SolutionID: solutionID, AccessMode: string(src.Access.Mode), Entitlements: make([]dto.EntitlementResponse, 0, len(benefits))}
-	var billingStart, billingEnd *time.Time
+	src := e.source
+	resp := &dto.EntitlementsResponse{
+		CompanyID: companyID, SolutionID: solutionID, AccessMode: string(src.Access.Mode), GraceEndsAt: src.Access.GraceEndsAt,
+		NextChangeAt: src.NextChangeAt(), Revision: e.revision, Entitlements: make([]dto.EntitlementResponse, 0, len(e.items)),
+	}
 	if s := src.Subscription; s != nil {
 		resp.Subscription = &dto.EntitlementSubscription{ID: s.ID, Status: s.Status.String(), PlanID: s.PlanID, CurrentPeriodEnd: s.CurrentPeriodEnd}
-		billingStart, billingEnd = s.CurrentPeriodStart, s.CurrentPeriodEnd
+		if s.IsTrialing() {
+			resp.TrialEndsAt = s.TrialEndsAt
+		}
 	}
-
-	for _, b := range benefits {
-		ent := entservice.Calculate(b, src.ByBenefit[b.ID])
+	start, end := src.Period()
+	for _, ent := range e.items {
+		b := ent.Benefit
+		if code != "" && b.Code.Value() != code {
+			continue
+		}
 		item := toEntitlementResponse(ent)
-
+		_, item.Overridden = src.Overrides[b.ID]
 		if b.IsMetered() && ent.Granted {
-			period := usageservice.ResolvePeriod(b.UsageReset, now, billingStart, billingEnd)
-			tu, err := uc.deps.CompanyUsage.Get(ctx, companyID, b.ID, period.Start)
+			used, period, err := uc.deps.Usage.Used(ctx, b, companyID, start, end, now)
 			if err != nil {
 				return nil, mapEntitlementDomainError(err)
 			}
-			used := new(big.Rat)
-			if tu != nil {
-				used.SetString(tu.Used)
-			}
 			usedStr := entservice.FormatRat(used)
 			item.Used = &usedStr
-			start := period.Start
-			item.PeriodStart, item.PeriodEnd = &start, period.End
+			item.PeriodStart, item.PeriodEnd = &period.Start, period.End
 			if ent.Limit != nil {
 				rem, reached := entservice.Remaining(ent.Limit, used)
 				remStr := entservice.FormatRat(rem)
-				item.Remaining = &remStr
-				item.LimitReached = reached
+				item.Remaining, item.LimitReached = &remStr, reached
 			}
 		}
 		resp.Entitlements = append(resp.Entitlements, item)
 	}
 	return resp, nil
+}
+
+// Check memeriksa apakah pemakaian boleh ditambah. Hanya membaca: kuota tidak dipesan, sehingga dua
+// pemeriksaan bersamaan dapat sama-sama lolos.
+//
+// Required — auth: user (platform admin / member dengan cid) atau service | scope: entitlements:read
+func (uc *EntitlementUseCase) Check(ctx context.Context, actor *principal.Principal, companyID, solutionID string, req dto.CheckEntitlementsRequest) (*dto.CheckEntitlementsResponse, error) {
+	if err := uc.authorize(ctx, actor, companyID, solutionID); err != nil {
+		return nil, err
+	}
+	now := uc.now()
+	e, err := uc.deps.Evaluator.evaluate(ctx, companyID, solutionID, now)
+	if err != nil {
+		return nil, mapEntitlementDomainError(err)
+	}
+	resp := &dto.CheckEntitlementsResponse{AccessMode: string(e.source.Access.Mode), Revision: e.revision, Results: make([]dto.CheckEntitlementResult, 0, len(req.Items))}
+	start, end := e.source.Period()
+	for _, it := range req.Items {
+		ent, ok := e.find(it.Benefit)
+		if !ok {
+			return nil, mapEntitlementDomainError(domainerr.New(constant.CodeCheckBenefitUnknown))
+		}
+		adding, err := checkQuantity(it.Adding, big.NewRat(1, 1))
+		if err != nil {
+			return nil, mapEntitlementDomainError(err)
+		}
+		current, err := checkQuantity(it.Current, nil)
+		if err != nil {
+			return nil, mapEntitlementDomainError(err)
+		}
+		b := ent.Benefit
+		// Angka milik platform tidak dapat diganti pemanggil.
+		if b.IsMetered() && (current == nil || b.UsageSource.IsPlatform()) {
+			if current, _, err = uc.deps.Usage.Used(ctx, b, companyID, start, end, now); err != nil {
+				return nil, mapEntitlementDomainError(err)
+			}
+		}
+		resp.Results = append(resp.Results, checkResult(e.source.Access.Mode, ent, current, adding))
+	}
+	return resp, nil
+}
+
+// checkResult memutuskan satu item; alasan pertama yang cocok dipakai.
+func checkResult(mode subservice.AccessMode, ent ententity.Entitlement, current, adding *big.Rat) dto.CheckEntitlementResult {
+	out := dto.CheckEntitlementResult{Benefit: ent.Benefit.Code.Value(), Unlimited: ent.Unlimited}
+	numeric := ent.Benefit.ValueType.IsNumeric()
+	exceeded := false
+	if numeric {
+		if current == nil {
+			current = new(big.Rat)
+		}
+		wouldBe := new(big.Rat).Add(current, adding)
+		s := entservice.FormatRat(wouldBe)
+		out.WouldBe = &s
+		if ent.Limit != nil {
+			l := entservice.FormatRat(ent.Limit)
+			out.Limit = &l
+			exceeded = wouldBe.Cmp(ent.Limit) > 0
+		}
+	}
+	included := ent.Granted && string(ent.Value) != "false"
+	var reason string
+	switch {
+	case mode == subservice.AccessNone:
+		reason = dto.CheckReasonNoSubscription
+	case mode == subservice.AccessReadOnly:
+		reason = dto.CheckReasonReadOnly
+	case !included:
+		reason = dto.CheckReasonNotIncluded
+	case exceeded:
+		reason = dto.CheckReasonLimitExceeded
+	}
+	if reason == "" {
+		out.Allowed = true
+	} else {
+		out.Reason = &reason
+	}
+	return out
+}
+
+// Usage menampilkan pemakaian terkini semua benefit yang di-meter, termasuk yang tidak diberikan plan.
+// code terisi = hanya benefit itu.
+//
+// Required — auth: user (platform admin / member dengan cid) atau service | scope: entitlements:read
+func (uc *EntitlementUseCase) Usage(ctx context.Context, actor *principal.Principal, companyID, solutionID, code string) ([]dto.UsageItemResponse, error) {
+	if err := uc.authorize(ctx, actor, companyID, solutionID); err != nil {
+		return nil, err
+	}
+	now := uc.now()
+	e, err := uc.deps.Evaluator.evaluate(ctx, companyID, solutionID, now)
+	if err != nil {
+		return nil, mapEntitlementDomainError(err)
+	}
+	start, end := e.source.Period()
+	out := []dto.UsageItemResponse{}
+	for _, ent := range e.items {
+		b := ent.Benefit
+		if !b.IsMetered() || (code != "" && b.Code.Value() != code) {
+			continue
+		}
+		used, period, err := uc.deps.Usage.Used(ctx, b, companyID, start, end, now)
+		if err != nil {
+			return nil, mapEntitlementDomainError(err)
+		}
+		it := dto.UsageItemResponse{
+			BenefitCode: b.Code.Value(), Name: b.Name, Unit: b.Unit, Metering: string(b.Metering), UsageSource: string(b.UsageSource),
+			Granted: ent.Granted, Unlimited: ent.Unlimited, Used: entservice.FormatRat(used), PeriodStart: period.Start, PeriodEnd: period.End,
+		}
+		if ent.Limit != nil {
+			rem, reached := entservice.Remaining(ent.Limit, used)
+			limit, remaining := entservice.FormatRat(ent.Limit), entservice.FormatRat(rem)
+			it.Limit, it.Remaining, it.LimitReached = &limit, &remaining, reached
+		}
+		out = append(out, it)
+	}
+	if code != "" && len(out) == 0 {
+		return nil, mapEntitlementDomainError(domainerr.New(benefitconstant.CodeBenefitNotFound))
+	}
+	return out, nil
 }

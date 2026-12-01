@@ -87,11 +87,13 @@ type Period struct {
 
 // CompanyUsage adalah pemakaian terkini satu benefit dalam satu periode.
 type CompanyUsage struct {
-	CompanyID      string
-	SolutionID     string
-	BenefitID      string
-	Period         Period
-	Used           string
+	CompanyID  string
+	SolutionID string
+	BenefitID  string
+	Period     Period
+	Used       string
+	// Previous — pemakaian sebelum laporan diterapkan (hanya AddDelta & SetAbsolute).
+	Previous       string
 	LastOccurredAt *time.Time
 	UpdatedAt      time.Time
 }

@@ -22,6 +22,9 @@ type SubscriptionRepository interface {
 	// ClaimDue mengunci satu subscription yang jatuh tempo (lihat Subscription.Due; past_due setelah
 	// pastDueUntil) dan tidak sedang dikunci pihak lain, di luar skip. Tidak ada → nil, nil.
 	ClaimDue(ctx context.Context, now, pastDueUntil time.Time, skip []string) (*entity.Subscription, error)
+	// ClaimGraceEnded mengunci satu subscription past_due yang masa tenggangnya habis dan menandainya sudah
+	// diberitahukan. Tidak ada → nil, nil.
+	ClaimGraceEnded(ctx context.Context, now time.Time, grace time.Duration) (*entity.Subscription, error)
 	// ListTrialsEnding — ID subscription trialing yang berakhir di (now, until] dan tidak dijeda / akan batal.
 	ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error)
 	// ListLiveIDsByPlan — ID subscription live yang memakai plan.

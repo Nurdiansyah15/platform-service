@@ -439,6 +439,14 @@ definitions:
         - billing_period
         - monthly
         type: string
+      usage_source:
+        description: UsageSource — reported (default), platform.members, atau platform.branches
+          (hanya integer gauge).
+        enum:
+        - reported
+        - platform.members
+        - platform.branches
+        type: string
       value_type:
         enum:
         - boolean
@@ -484,6 +492,8 @@ definitions:
       updated_at:
         type: string
       usage_reset:
+        type: string
+      usage_source:
         type: string
       value_type:
         type: string
@@ -602,6 +612,64 @@ definitions:
         type: string
     required:
     - plan_id
+    type: object
+  dto.CheckEntitlementItem:
+    properties:
+      adding:
+        description: Adding — jumlah yang akan ditambah (default 1). Diabaikan untuk
+          benefit bukan angka.
+        example: "1"
+        type: string
+      benefit:
+        example: max_users
+        maxLength: 100
+        type: string
+      current:
+        description: Current — jumlah saat ini menurut solution. Kosong = pemakaian
+          terakhir. Diabaikan untuk sumber platform.
+        example: "42"
+        type: string
+    required:
+    - benefit
+    type: object
+  dto.CheckEntitlementResult:
+    properties:
+      allowed:
+        type: boolean
+      benefit:
+        type: string
+      limit:
+        type: string
+      reason:
+        description: Reason — no_subscription, read_only, not_included, atau limit_exceeded;
+          null bila diizinkan.
+        type: string
+      unlimited:
+        type: boolean
+      would_be:
+        type: string
+    type: object
+  dto.CheckEntitlementsRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.CheckEntitlementItem'
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - items
+    type: object
+  dto.CheckEntitlementsResponse:
+    properties:
+      access_mode:
+        type: string
+      results:
+        items:
+          $ref: '#/definitions/dto.CheckEntitlementResult'
+        type: array
+      revision:
+        type: string
     type: object
   dto.CompanyMemberResponse:
     properties:
@@ -778,6 +846,14 @@ definitions:
         - never
         - billing_period
         - monthly
+        type: string
+      usage_source:
+        description: UsageSource — reported (default), platform.members, atau platform.branches
+          (hanya integer gauge).
+        enum:
+        - reported
+        - platform.members
+        - platform.branches
         type: string
       value_type:
         enum:
@@ -1221,6 +1297,9 @@ definitions:
         type: string
       name:
         type: string
+      overridden:
+        description: Overridden — nilainya dari penyesuaian khusus company.
+        type: boolean
       period_end:
         type: string
       period_start:
@@ -1263,12 +1342,24 @@ definitions:
         items:
           $ref: '#/definitions/dto.EntitlementResponse'
         type: array
+      grace_ends_at:
+        description: GraceEndsAt — akhir masa tenggang; null bila tidak berlaku.
+        type: string
+      next_change_at:
+        description: NextChangeAt — saat hak berubah berikutnya karena waktu; null
+          bila tidak ada.
+        type: string
+      revision:
+        description: Revision berubah setiap kali hak berubah. Pemakaian tidak memengaruhinya.
+        type: string
       solution_id:
         type: string
       subscription:
         allOf:
         - $ref: '#/definitions/dto.EntitlementSubscription'
         description: Subscription — null bila company tidak berlangganan.
+      trial_ends_at:
+        type: string
     type: object
   dto.EventItem:
     properties:
@@ -1538,6 +1629,30 @@ definitions:
         type: array
       token_exchange_endpoint:
         type: string
+    type: object
+  dto.OverrideResponse:
+    properties:
+      active:
+        description: Active — false bila sudah berakhir.
+        type: boolean
+      benefit_code:
+        type: string
+      benefit_id:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      expires_at:
+        type: string
+      name:
+        type: string
+      reason:
+        type: string
+      updated_at:
+        type: string
+      value:
+        type: object
     type: object
   dto.PasswordPolicyResponse:
     properties:
@@ -2156,6 +2271,20 @@ definitions:
       value:
         type: object
     required:
+    - value
+    type: object
+  dto.SetOverrideRequest:
+    properties:
+      expires_at:
+        description: ExpiresAt — kosong = tanpa batas waktu.
+        type: string
+      reason:
+        maxLength: 500
+        type: string
+      value:
+        type: object
+    required:
+    - reason
     - value
     type: object
   dto.SolutionClientResponse:
@@ -2957,6 +3086,35 @@ definitions:
         type: string
     required:
     - event_types
+    type: object
+  dto.UsageItemResponse:
+    properties:
+      benefit_code:
+        type: string
+      granted:
+        type: boolean
+      limit:
+        type: string
+      limit_reached:
+        type: boolean
+      metering:
+        type: string
+      name:
+        type: string
+      period_end:
+        type: string
+      period_start:
+        type: string
+      remaining:
+        type: string
+      unit:
+        type: string
+      unlimited:
+        type: boolean
+      usage_source:
+        type: string
+      used:
+        type: string
     type: object
   dto.UsageReportResponse:
     properties:
@@ -5935,7 +6093,8 @@ paths:
     get:
       description: 'Dihitung dari snapshot subscription (sum: plan + add-on × quantity;
         max/min; any_true; override: add-on terbaru). -1 = unlimited. Benefit di-meter
-        memuat limit, used, remaining.'
+        memuat limit, used, remaining. Override company menggantikan hasil akhirnya.
+        ETag mencakup seluruh isi; kirim If-None-Match untuk 304.'
       parameters:
       - description: Company ID
         in: path
@@ -6029,6 +6188,218 @@ paths:
       security:
       - BearerAuth: []
       summary: Effective entitlement of one benefit
+      tags:
+      - Entitlements
+  /api/v1/companies/{companyId}/solutions/{solutionId}/entitlements/check:
+    post:
+      consumes:
+      - application/json
+      description: Memeriksa apakah pemakaian boleh ditambah. Hanya membaca, tidak
+        memesan kuota. adding default 1; tanpa current memakai pemakaian terakhir.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CheckEntitlementsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.CheckEntitlementsResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Check quota
+      tags:
+      - Entitlements
+  /api/v1/companies/{companyId}/solutions/{solutionId}/overrides:
+    get:
+      description: Termasuk yang sudah berakhir.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.OverrideResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List entitlement overrides
+      tags:
+      - Entitlements
+  /api/v1/companies/{companyId}/solutions/{solutionId}/overrides/{benefitCode}:
+    delete:
+      description: Hak kembali mengikuti plan dan add-on.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Benefit code
+        in: path
+        name: benefitCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Remove entitlement override
+      tags:
+      - Entitlements
+    put:
+      consumes:
+      - application/json
+      description: Menggantikan hasil akhir satu benefit untuk company, setelah agregasi
+        plan dan add-on. Satu per benefit.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Benefit code
+        in: path
+        name: benefitCode
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetOverrideRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.OverrideResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Set entitlement override
       tags:
       - Entitlements
   /api/v1/companies/{companyId}/solutions/{solutionId}/roles:
@@ -6153,6 +6524,54 @@ paths:
       tags:
       - Roles
   /api/v1/companies/{companyId}/solutions/{solutionId}/usage:
+    get:
+      description: Semua benefit yang di-meter, termasuk yang tidak diberikan plan.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.UsageItemResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Current usage
+      tags:
+      - Usage
     post:
       consumes:
       - application/json
@@ -6222,6 +6641,57 @@ paths:
       tags:
       - Usage
   /api/v1/companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}:
+    get:
+      description: 404 bila benefit tidak ada atau tidak di-meter.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Benefit code
+        in: path
+        name: benefitCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.UsageItemResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Current usage of one benefit
+      tags:
+      - Usage
     put:
       consumes:
       - application/json

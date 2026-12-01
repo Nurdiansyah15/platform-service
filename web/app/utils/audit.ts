@@ -62,6 +62,8 @@ const ACTIONS: Record<string, string> = {
   'addon.benefits_changed': 'Benefit add-on diubah',
   'benefit.created': 'Benefit dibuat',
   'benefit.updated': 'Benefit diubah',
+  'entitlement_override.set': 'Penyesuaian benefit dipasang',
+  'entitlement_override.removed': 'Penyesuaian benefit dilepas',
   'benefit.catalog_synced': 'Katalog benefit diselaraskan',
   'webhook_endpoint.delivery_retried': 'Pengiriman webhook diulang',
 }
@@ -99,4 +101,5 @@ export const AUDIT_ADMIN_GROUPS = [
   { label: 'Plan', value: 'plan.' },
   { label: 'Add-on', value: 'addon.' },
   { label: 'Benefit', value: 'benefit.' },
+  { label: 'Penyesuaian benefit', value: 'entitlement_override.' },
 ]

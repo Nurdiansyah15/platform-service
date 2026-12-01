@@ -130,6 +130,11 @@ func runLifecycle(ctx context.Context, l *subscription.Lifecycle, log *slog.Logg
 		} else if n > 0 {
 			log.Info("akhir periode langganan", slog.Int("processed", n))
 		}
+		if n, err := l.NotifyTimed(ctx, now); err != nil && ctx.Err() == nil {
+			log.Error("pemberitahuan hak gagal", slog.Any("error", err))
+		} else if n > 0 {
+			log.Info("pemberitahuan hak", slog.Int("events", n))
+		}
 		if n, err := l.RemindTrials(ctx, now); err != nil && ctx.Err() == nil {
 			log.Error("pemberitahuan trial gagal", slog.Any("error", err))
 		} else if n > 0 {

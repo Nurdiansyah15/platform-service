@@ -22,6 +22,8 @@ const (
 type Access struct {
 	Mode         AccessMode
 	NextChangeAt *time.Time
+	// GraceEndsAt — akhir masa tenggang (past_due dan kontrak bertanggal).
+	GraceEndsAt *time.Time
 }
 
 // AccessRules — batas waktu langganan past_due, dihitung sejak akhir periode.
@@ -70,9 +72,9 @@ func (r AccessRules) evaluate(s *entity.Subscription, now time.Time) Access {
 		graceEnds, readOnlyEnds := end.Add(r.Grace), end.Add(r.ReadOnly)
 		switch {
 		case now.Before(graceEnds):
-			return Access{Mode: AccessFull, NextChangeAt: &graceEnds}
+			return Access{Mode: AccessFull, NextChangeAt: &graceEnds, GraceEndsAt: &graceEnds}
 		case now.Before(readOnlyEnds):
-			return Access{Mode: AccessReadOnly, NextChangeAt: &readOnlyEnds}
+			return Access{Mode: AccessReadOnly, NextChangeAt: &readOnlyEnds, GraceEndsAt: &graceEnds}
 		default:
 			return Access{Mode: AccessNone}
 		}

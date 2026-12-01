@@ -4440,7 +4440,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dihitung dari snapshot subscription (sum: plan + add-on × quantity; max/min; any_true; override: add-on terbaru). -1 = unlimited. Benefit di-meter memuat limit, used, remaining.",
+                "description": "Dihitung dari snapshot subscription (sum: plan + add-on × quantity; max/min; any_true; override: add-on terbaru). -1 = unlimited. Benefit di-meter memuat limit, used, remaining. Override company menggantikan hasil akhirnya. ETag mencakup seluruh isi; kirim If-None-Match untuk 304.",
                 "produces": [
                     "application/json"
                 ],
@@ -4477,6 +4477,95 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.EntitlementsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/solutions/{solutionId}/entitlements/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Memeriksa apakah pemakaian boleh ditambah. Hanya membaca, tidak memesan kuota. adding default 1; tanpa current memakai pemakaian terakhir.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Entitlements"
+                ],
+                "summary": "Check quota",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CheckEntitlementsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.CheckEntitlementsResponse"
                                         }
                                     }
                                 }
@@ -4564,6 +4653,252 @@
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/solutions/{solutionId}/overrides": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Termasuk yang sudah berakhir.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Entitlements"
+                ],
+                "summary": "List entitlement overrides",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.OverrideResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/solutions/{solutionId}/overrides/{benefitCode}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Menggantikan hasil akhir satu benefit untuk company, setelah agregasi plan dan add-on. Satu per benefit.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Entitlements"
+                ],
+                "summary": "Set entitlement override",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit code",
+                        "name": "benefitCode",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SetOverrideRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.OverrideResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Hak kembali mengikuti plan dan add-on.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Entitlements"
+                ],
+                "summary": "Remove entitlement override",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit code",
+                        "name": "benefitCode",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
                         }
                     },
                     "401": {
@@ -4788,6 +5123,84 @@
             }
         },
         "/api/v1/companies/{companyId}/solutions/{solutionId}/usage": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Semua benefit yang di-meter, termasuk yang tidak diberikan plan.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Usage"
+                ],
+                "summary": "Current usage",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.UsageItemResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -4901,6 +5314,88 @@
             }
         },
         "/api/v1/companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "404 bila benefit tidak ada atau tidak di-meter.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Usage"
+                ],
+                "summary": "Current usage of one benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit code",
+                        "name": "benefitCode",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.UsageItemResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
             "put": {
                 "security": [
                     {
@@ -12867,6 +13362,15 @@
                         "monthly"
                     ]
                 },
+                "usage_source": {
+                    "description": "UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).",
+                    "type": "string",
+                    "enum": [
+                        "reported",
+                        "platform.members",
+                        "platform.branches"
+                    ]
+                },
                 "value_type": {
                     "type": "string",
                     "enum": [
@@ -12925,6 +13429,9 @@
                     "type": "string"
                 },
                 "usage_reset": {
+                    "type": "string"
+                },
+                "usage_source": {
                     "type": "string"
                 },
                 "value_type": {
@@ -13090,6 +13597,86 @@
                     "type": "boolean"
                 },
                 "plan_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CheckEntitlementItem": {
+            "type": "object",
+            "required": [
+                "benefit"
+            ],
+            "properties": {
+                "adding": {
+                    "description": "Adding — jumlah yang akan ditambah (default 1). Diabaikan untuk benefit bukan angka.",
+                    "type": "string",
+                    "example": "1"
+                },
+                "benefit": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "max_users"
+                },
+                "current": {
+                    "description": "Current — jumlah saat ini menurut solution. Kosong = pemakaian terakhir. Diabaikan untuk sumber platform.",
+                    "type": "string",
+                    "example": "42"
+                }
+            }
+        },
+        "dto.CheckEntitlementResult": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "type": "boolean"
+                },
+                "benefit": {
+                    "type": "string"
+                },
+                "limit": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason — no_subscription, read_only, not_included, atau limit_exceeded; null bila diizinkan.",
+                    "type": "string"
+                },
+                "unlimited": {
+                    "type": "boolean"
+                },
+                "would_be": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.CheckEntitlementsRequest": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/dto.CheckEntitlementItem"
+                    }
+                }
+            }
+        },
+        "dto.CheckEntitlementsResponse": {
+            "type": "object",
+            "properties": {
+                "access_mode": {
+                    "type": "string"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.CheckEntitlementResult"
+                    }
+                },
+                "revision": {
                     "type": "string"
                 }
             }
@@ -13345,6 +13932,15 @@
                         "never",
                         "billing_period",
                         "monthly"
+                    ]
+                },
+                "usage_source": {
+                    "description": "UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).",
+                    "type": "string",
+                    "enum": [
+                        "reported",
+                        "platform.members",
+                        "platform.branches"
                     ]
                 },
                 "value_type": {
@@ -13925,6 +14521,10 @@
                 "name": {
                     "type": "string"
                 },
+                "overridden": {
+                    "description": "Overridden — nilainya dari penyesuaian khusus company.",
+                    "type": "boolean"
+                },
                 "period_end": {
                     "type": "string"
                 },
@@ -13985,6 +14585,18 @@
                         "$ref": "#/definitions/dto.EntitlementResponse"
                     }
                 },
+                "grace_ends_at": {
+                    "description": "GraceEndsAt — akhir masa tenggang; null bila tidak berlaku.",
+                    "type": "string"
+                },
+                "next_change_at": {
+                    "description": "NextChangeAt — saat hak berubah berikutnya karena waktu; null bila tidak ada.",
+                    "type": "string"
+                },
+                "revision": {
+                    "description": "Revision berubah setiap kali hak berubah. Pemakaian tidak memengaruhinya.",
+                    "type": "string"
+                },
                 "solution_id": {
                     "type": "string"
                 },
@@ -13995,6 +14607,9 @@
                             "$ref": "#/definitions/dto.EntitlementSubscription"
                         }
                     ]
+                },
+                "trial_ends_at": {
+                    "type": "string"
                 }
             }
         },
@@ -14393,6 +15008,42 @@
                 },
                 "token_exchange_endpoint": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.OverrideResponse": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "description": "Active — false bila sudah berakhir.",
+                    "type": "boolean"
+                },
+                "benefit_code": {
+                    "type": "string"
+                },
+                "benefit_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "object"
                 }
             }
         },
@@ -15267,6 +15918,26 @@
                 "value"
             ],
             "properties": {
+                "value": {
+                    "type": "object"
+                }
+            }
+        },
+        "dto.SetOverrideRequest": {
+            "type": "object",
+            "required": [
+                "reason",
+                "value"
+            ],
+            "properties": {
+                "expires_at": {
+                    "description": "ExpiresAt — kosong = tanpa batas waktu.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                },
                 "value": {
                     "type": "object"
                 }
@@ -16382,6 +17053,50 @@
                 "url": {
                     "type": "string",
                     "maxLength": 2048
+                }
+            }
+        },
+        "dto.UsageItemResponse": {
+            "type": "object",
+            "properties": {
+                "benefit_code": {
+                    "type": "string"
+                },
+                "granted": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "string"
+                },
+                "limit_reached": {
+                    "type": "boolean"
+                },
+                "metering": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "period_end": {
+                    "type": "string"
+                },
+                "period_start": {
+                    "type": "string"
+                },
+                "remaining": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "unlimited": {
+                    "type": "boolean"
+                },
+                "usage_source": {
+                    "type": "string"
+                },
+                "used": {
+                    "type": "string"
                 }
             }
         },
