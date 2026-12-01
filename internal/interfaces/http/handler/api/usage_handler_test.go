@@ -251,3 +251,34 @@ func TestUsage_Absolute_Replay(t *testing.T) {
 	require.Equal(t, 200, w.Code, w.Body.String())
 	assert.True(t, decodeUsage(t, w.Body).Replayed)
 }
+
+// Tanpa subscription (GATE-SUBSCRIPTION nonaktif), benefit billing_period memakai bulan kalender.
+func TestUsage_BillingPeriod_WithoutSubscription(t *testing.T) {
+	f := newUsageFixture(t)
+	company := mustCreateCompany(t, adminHeader())
+	path := usagePath(company, f.solutionID)
+	body := f.delta("transactions", 2, uuid.NewString(), map[string]any{"occurred_at": "2026-10-15T08:00:00Z"})
+	w := testSrv.POST(path, body, f.auth)
+	require.Equal(t, 201, w.Code, w.Body.String())
+	got := decodeUsage(t, w.Body)
+	assert.Equal(t, "2.0000", got.Used)
+	assert.True(t, got.PeriodStart.Equal(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)), got.PeriodStart)
+	require.NotNil(t, got.PeriodEnd)
+	assert.True(t, got.PeriodEnd.Equal(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)), got.PeriodEnd)
+
+	w = testSrv.POST(path, body, f.auth)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.True(t, decodeUsage(t, w.Body).Replayed)
+}
+
+// past_due tetap memakai periode langganannya.
+func TestUsage_BillingPeriod_PastDue(t *testing.T) {
+	f := newUsageFixture(t)
+	_, err := testSrv.DB.ExecContext(context.Background(), `UPDATE subscriptions SET status = 'past_due' WHERE id = $1`, f.subscriptionID)
+	require.NoError(t, err)
+	var start time.Time
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT current_period_start FROM subscriptions WHERE id = $1`, f.subscriptionID).Scan(&start))
+	w := testSrv.POST(usagePath(f.companyID, f.solutionID), f.delta("transactions", 1, uuid.NewString(), nil), f.auth)
+	require.Equal(t, 201, w.Code, w.Body.String())
+	assert.True(t, decodeUsage(t, w.Body).PeriodStart.Equal(start))
+}

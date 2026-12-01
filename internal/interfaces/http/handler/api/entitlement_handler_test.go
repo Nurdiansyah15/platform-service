@@ -28,6 +28,7 @@ type entitlementData struct {
 }
 
 type entitlementsData struct {
+	AccessMode   string `json:"access_mode"`
 	Subscription *struct {
 		ID     string `json:"id"`
 		Status string `json:"status"`
@@ -195,4 +196,47 @@ func TestEntitlement_Metered_UsedRemainingAndLimitReachedEvent(t *testing.T) {
 	assert.True(t, byCode["api_calls"].LimitReached)
 	// Benefit tidak di-meter tidak memuat used / remaining.
 	assert.Nil(t, byCode["max_employees"].Used)
+}
+
+// ── Akses ────────────────────────────────────────────────────────────────────
+
+func TestEntitlement_AccessMode(t *testing.T) {
+	f := newSubFixture(t)
+	exec := func(q string, args ...any) {
+		_, err := testSrv.DB.ExecContext(context.Background(), q, args...)
+		require.NoError(t, err)
+	}
+	check := func(name, mode string, granted, subscribed bool) {
+		got, by := getEntitlements(t, f.companyID, f.solutionID, adminHeader())
+		assert.Equal(t, mode, got.AccessMode, name)
+		assert.Equal(t, granted, by["max_employees"].Granted, name)
+		assert.Equal(t, subscribed, got.Subscription != nil, name)
+	}
+	check("tidak berlangganan", "none", false, false)
+	id := mustSubscribe(t, f.companyID, f.basicPlan)
+	set := func(status, ended string) {
+		exec(`UPDATE subscriptions SET status = $2, current_period_end = NOW() - $3::interval WHERE id = $1`, id, status, ended)
+	}
+	check("active", "full", true, true)
+	set("active", "60 days")
+	check("active lewat periode", "full", true, true)
+	set("trialing", "-1 day")
+	check("trialing", "full", true, true)
+	set("past_due", "6 days 23 hours")
+	check("dalam tenggang", "full", true, true)
+	set("past_due", "7 days 1 hour")
+	check("lewat tenggang", "read_only", true, true)
+	set("past_due", "29 days 23 hours")
+	check("akhir baca saja", "read_only", true, true)
+	set("past_due", "30 days 1 hour")
+	check("habis", "none", false, true)
+
+	set("active", "-1 day")
+	exec(`UPDATE companies SET status = 'suspended' WHERE id = $1`, f.companyID)
+	check("company suspended", "read_only", true, true)
+	exec(`UPDATE companies SET status = 'closed' WHERE id = $1`, f.companyID)
+	check("company closed", "none", false, true)
+	exec(`UPDATE companies SET status = 'active' WHERE id = $1`, f.companyID)
+	require.Equal(t, 200, testSrv.POST(subscriptionPath(id, "cancel"), nil, adminHeader()).Code)
+	check("canceled", "none", false, false)
 }

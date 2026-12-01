@@ -25,13 +25,14 @@ func (m DeploymentMode) Valid() bool {
 }
 
 type Config struct {
-	App       AppConfig
-	Database  DatabaseConfig
-	Auth      AuthConfig
-	CORS      CORSConfig
-	Webhook   WebhookConfig
-	RateLimit RateLimitConfig
-	Mail      MailConfig
+	App          AppConfig
+	Database     DatabaseConfig
+	Auth         AuthConfig
+	CORS         CORSConfig
+	Subscription SubscriptionConfig
+	Webhook      WebhookConfig
+	RateLimit    RateLimitConfig
+	Mail         MailConfig
 }
 
 // WebhookConfig mengatur enkripsi secret & worker pengiriman webhook.
@@ -147,6 +148,12 @@ type RateLimitConfig struct {
 	RecoveryPerIP, RecoveryPerIdentifier int
 }
 
+// SubscriptionConfig — batas akses langganan past_due, dihitung sejak akhir periode.
+type SubscriptionConfig struct {
+	// Grace — akses tetap penuh. ReadOnly — sesudahnya baca saja sampai batas ini, lalu tanpa akses.
+	Grace, ReadOnly time.Duration
+}
+
 type CORSConfig struct {
 	AllowOrigins []string
 }
@@ -251,6 +258,12 @@ func Load() (*Config, error) {
 	if cfg.Auth.InvitationTTL, err = parseDuration("INVITATION_TTL", "168h"); err != nil {
 		return nil, err
 	}
+	if cfg.Subscription.Grace, err = parseDuration("SUBSCRIPTION_GRACE", "168h"); err != nil {
+		return nil, err
+	}
+	if cfg.Subscription.ReadOnly, err = parseDuration("SUBSCRIPTION_READ_ONLY", "720h"); err != nil {
+		return nil, err
+	}
 	if cfg.App.AuditRetention, err = parseDuration("AUDIT_RETENTION", "8760h"); err != nil {
 		return nil, err
 	}
@@ -320,6 +333,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Auth.ResetTokenTTL < time.Minute || c.Auth.ResetLinkTTL < time.Minute || c.Auth.InvitationTTL < time.Minute {
 		return fmt.Errorf("config: RESET_TOKEN_TTL, RESET_LINK_TTL, dan INVITATION_TTL minimal 1m")
+	}
+	if c.Subscription.Grace < 0 || c.Subscription.ReadOnly < c.Subscription.Grace {
+		return fmt.Errorf("config: SUBSCRIPTION_GRACE tidak boleh negatif dan SUBSCRIPTION_READ_ONLY minimal sama dengannya")
 	}
 	if c.App.AuditRetention != 0 && c.App.AuditRetention < 720*time.Hour {
 		return fmt.Errorf("config: AUDIT_RETENTION minimal 720h, atau 0 untuk menyimpan selamanya")

@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -172,4 +173,21 @@ func TestLoad_Registration(t *testing.T) {
 	}
 	_, err := open(map[string]string{"REGISTRATION_ENABLED": "true", "MAIL_ENABLED": "false"})
 	assert.Error(t, err)
+}
+
+func TestLoad_Subscription(t *testing.T) {
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.Equal(t, 168*time.Hour, cfg.Subscription.Grace)
+	assert.Equal(t, 720*time.Hour, cfg.Subscription.ReadOnly)
+
+	for _, tc := range []struct {
+		grace, readOnly string
+		ok              bool
+	}{{"0s", "0s", true}, {"24h", "24h", true}, {"24h", "23h", false}, {"-1h", "24h", false}, {"x", "24h", false}, {"24h", "x", false}} {
+		t.Setenv("SUBSCRIPTION_GRACE", tc.grace)
+		t.Setenv("SUBSCRIPTION_READ_ONLY", tc.readOnly)
+		_, err := config.Load()
+		assert.Equal(t, tc.ok, err == nil, tc)
+	}
 }

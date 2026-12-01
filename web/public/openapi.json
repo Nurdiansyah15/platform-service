@@ -12230,6 +12230,10 @@
         "dto.EntitlementsResponse": {
             "type": "object",
             "properties": {
+                "access_mode": {
+                    "description": "AccessMode — full; read_only (benefit tetap dilaporkan, solution menolak operasi tulis);\nnone (semua benefit granted=false).",
+                    "type": "string"
+                },
                 "company_id": {
                     "type": "string"
                 },
@@ -12243,7 +12247,7 @@
                     "type": "string"
                 },
                 "subscription": {
-                    "description": "Subscription — null bila company tidak berlangganan (semua benefit granted=false).",
+                    "description": "Subscription — null bila company tidak berlangganan.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/dto.EntitlementSubscription"

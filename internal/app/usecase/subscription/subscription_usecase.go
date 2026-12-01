@@ -59,12 +59,8 @@ func NewSubscriptionUseCase(deps SubscriptionDeps) *SubscriptionUseCase {
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
 func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req dto.CreateSubscriptionRequest) (*dto.SubscriptionResponse, error) {
-	company, err := uc.deps.Companies.FindByID(ctx, companyID)
-	if err != nil {
+	if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
 		return nil, mapSubscriptionDomainError(err)
-	}
-	if !company.IsActive() {
-		return nil, mapSubscriptionDomainError(domainerr.New(constant.CodeSubscriptionCompanyInactive))
 	}
 	terms, err := uc.planTerms(ctx, req.PlanID)
 	if err != nil {
@@ -82,6 +78,13 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 	}
 
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		// Dikunci agar company tidak disuspend / ditutup di antara pemeriksaan dan penyimpanan.
+		if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
+			return err
+		}
+		if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
+			return err
+		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
 			return err
 		}
@@ -131,21 +134,16 @@ func (uc *SubscriptionUseCase) List(ctx context.Context, actor *principal.Princi
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
 func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID string, req dto.ChangePlanRequest) (*dto.SubscriptionResponse, error) {
-	s, err := uc.deps.Subscriptions.FindByID(ctx, subscriptionID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-	terms, err := uc.planTerms(ctx, req.PlanID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-	previousPlan := s.PlanID
 	now := uc.now()
-	if err := s.ChangePlan(terms, now); err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		terms, err := uc.planTerms(ctx, req.PlanID)
+		if err != nil {
+			return err
+		}
+		previousPlan := s.PlanID
+		if err := s.ChangePlan(terms, now); err != nil {
+			return err
+		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
 			return err
 		}
@@ -159,24 +157,19 @@ func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID st
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	return uc.get(ctx, s.ID)
+	return uc.get(ctx, subscriptionID)
 }
 
 // Cancel membatalkan subscription live. Snapshot dipertahankan sebagai histori.
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
 func (uc *SubscriptionUseCase) Cancel(ctx context.Context, subscriptionID string) (*dto.SubscriptionResponse, error) {
-	s, err := uc.deps.Subscriptions.FindByID(ctx, subscriptionID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-	previousStatus := s.Status.String()
 	now := uc.now()
-	if err := s.Cancel(now); err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		previousStatus := s.Status.String()
+		if err := s.Cancel(now); err != nil {
+			return err
+		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
 			return err
 		}
@@ -187,7 +180,7 @@ func (uc *SubscriptionUseCase) Cancel(ctx context.Context, subscriptionID string
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	return uc.get(ctx, s.ID)
+	return uc.get(ctx, subscriptionID)
 }
 
 // ListAddons menampilkan add-on subscription. Subscription yang tidak boleh diakses dilaporkan 404.
@@ -214,14 +207,6 @@ func (uc *SubscriptionUseCase) ListAddons(ctx context.Context, actor *principal.
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
 func (uc *SubscriptionUseCase) AddAddon(ctx context.Context, subscriptionID string, req dto.AddSubscriptionAddonRequest) (*dto.SubscriptionAddonResponse, error) {
-	s, err := uc.deps.Subscriptions.FindByID(ctx, subscriptionID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-	terms, err := uc.addonTerms(ctx, req.AddonID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
 	quantity := 1
 	if req.Quantity != nil {
 		quantity = *req.Quantity
@@ -229,7 +214,11 @@ func (uc *SubscriptionUseCase) AddAddon(ctx context.Context, subscriptionID stri
 	now := uc.now()
 
 	var sa *entity.SubscriptionAddon
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		terms, err := uc.addonTerms(ctx, req.AddonID)
+		if err != nil {
+			return err
+		}
 		existing, err := uc.deps.SubscriptionAddons.Find(ctx, s.ID, terms.AddonID)
 		switch {
 		case err == nil:
@@ -271,6 +260,30 @@ func (uc *SubscriptionUseCase) AddAddon(ctx context.Context, subscriptionID stri
 	}
 	resp := toSubscriptionAddonResponse(*item)
 	return &resp, nil
+}
+
+// withSubscription menjalankan fn dalam transaksi dengan subscription terkunci. Semua perubahan
+// subscription wajib lewat sini: memuat di luar transaksi lalu menyimpan akan menimpa perubahan yang
+// bersamaan (mis. menghidupkan lagi subscription yang baru dibatalkan).
+func (uc *SubscriptionUseCase) withSubscription(ctx context.Context, id string, fn func(ctx context.Context, s *entity.Subscription) error) error {
+	return uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		s, err := uc.deps.Subscriptions.FindByIDForUpdate(ctx, id)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, s)
+	})
+}
+
+func (uc *SubscriptionUseCase) ensureCompanyActive(ctx context.Context, companyID string) error {
+	company, err := uc.deps.Companies.FindByID(ctx, companyID)
+	if err != nil {
+		return err
+	}
+	if !company.IsActive() {
+		return domainerr.New(constant.CodeSubscriptionCompanyInactive)
+	}
+	return nil
 }
 
 // accessibleSubscription memuat subscription lalu memeriksa akses ke company pemiliknya.

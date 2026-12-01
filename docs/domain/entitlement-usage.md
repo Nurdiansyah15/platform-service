@@ -4,7 +4,7 @@ Tabel: `usage_records`, `company_usage`, serta snapshot dari [subscription](cata
 
 ## Perhitungan entitlement
 
-Sumbernya adalah snapshot subscription *usable*: snapshot plan ditambah snapshot add-on yang masih `active`. Perhitungan dilakukan `entitlement/service.Calculate` dengan `big.Rat`, tanpa float.
+Sumbernya adalah snapshot subscription *live* yang masih memberi [akses](#akses): snapshot plan ditambah snapshot add-on yang masih `active`. Perhitungan dilakukan `entitlement/service.Calculate` dengan `big.Rat`, tanpa float.
 
 | Strategi | Hasil | Nilai `-1` (unlimited) |
 |---|---|---|
@@ -15,9 +15,24 @@ Sumbernya adalah snapshot subscription *usable*: snapshot plan ditambah snapshot
 | `override` | Add-on aktif yang terakhir dipasang; tanpa add-on memakai plan | Berlaku apa adanya |
 
 - Benefit unlimited dilaporkan sebagai `unlimited: true` dan `limit: null`.
-- Tanpa subscription usable, seluruh benefit dikembalikan dengan `granted: false` dan `subscription: null`.
+- Tanpa akses, seluruh benefit dikembalikan dengan `granted: false`. `subscription` bernilai `null` bila company tidak punya subscription live.
 - Benefit yang di-meter memuat `limit`, `used`, `remaining`, `limit_reached`, serta periodenya. `remaining = max(limit − used, 0)`.
 - Platform tidak memblokir aksi di solution. Solution yang menegakkan batas.
+
+## Akses
+
+`access_mode` di respons entitlement dihitung `subscription/service.AccessRules` dari subscription, status company, dan waktu saat dibaca, sehingga tidak bergantung pada proses latar.
+
+| Keadaan | `access_mode` |
+|---|---|
+| Tidak berlangganan, `canceled`, `expired`, atau company `closed` | `none` |
+| `trialing`, `active` | `full` |
+| `past_due`, kurang dari `SUBSCRIPTION_GRACE` sejak akhir periode | `full` |
+| `past_due`, kurang dari `SUBSCRIPTION_READ_ONLY` sejak akhir periode | `read_only` |
+| `past_due` sesudahnya | `none` |
+| Company `suspended` | Paling tinggi `read_only` |
+
+Benefit tetap dilaporkan pada `read_only`; solution menolak operasi tulis. Subscription `active` yang periodenya sudah lewat tetap `full`: penutupan dan perpanjangan periode [belum ada](../plan/subscription.md#s3--siklus-hidup-subscription).
 
 ## Pelaporan usage
 
@@ -37,7 +52,7 @@ Koreksi dengan delta negatif tidak didukung.
 |---|---|
 | `never` | Tetap, mulai 1970-01-01 tanpa akhir |
 | `monthly` | Bulan kalender UTC |
-| `billing_period` | Periode subscription usable; tanpa tanggal periode memakai bulan kalender UTC; tanpa subscription usable laporan saat ini gagal 500 ([bug](../roadmap.md#bug-diketahui)) |
+| `billing_period` | Periode subscription live; tanpa subscription atau tanggal periode memakai bulan kalender UTC |
 
 ### Idempotensi
 

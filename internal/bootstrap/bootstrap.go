@@ -43,6 +43,7 @@ import (
 	entservice "platform-service/internal/domain/entitlement/service"
 	orgservice "platform-service/internal/domain/organization/service"
 	solutionservice "platform-service/internal/domain/solution/service"
+	subservice "platform-service/internal/domain/subscription/service"
 	userservice "platform-service/internal/domain/user/service"
 	"platform-service/internal/infrastructure/crypto"
 	i18n "platform-service/internal/infrastructure/i18n"
@@ -342,7 +343,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		PermissionGroups: permissionGroupRepo,
 		RolePermissions:  rolePermissionRepo,
 	})
-	entitlementResolver := entservice.NewResolver(subscriptionRepo, snapshotReader)
+	entitlementResolver := entservice.NewResolver(subscriptionRepo, snapshotReader, companyRepo,
+		subservice.AccessRules{Grace: cfg.Subscription.Grace, ReadOnly: cfg.Subscription.ReadOnly})
 	entitlementUC := entitlement.NewEntitlementUseCase(entitlement.EntitlementDeps{
 		Benefits:      benefitRepo,
 		Solutions:     solutionRepo,

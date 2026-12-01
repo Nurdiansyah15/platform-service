@@ -196,8 +196,9 @@ func TestConfig(mode config.DeploymentMode) *config.Config {
 		},
 		Mail: config.MailConfig{Enabled: true, SecretKey: TestWebhookSecretKey, From: "Platform <no-reply@platform.test>", SMTPTLS: "starttls", Timeout: time.Second},
 		// Rate limit mati secara default; aktifkan lewat WithRateLimit.
-		RateLimit: config.RateLimitConfig{Window: time.Minute},
-		CORS:      config.CORSConfig{AllowOrigins: []string{"*"}},
+		RateLimit:    config.RateLimitConfig{Window: time.Minute},
+		Subscription: config.SubscriptionConfig{Grace: 168 * time.Hour, ReadOnly: 720 * time.Hour},
+		CORS:         config.CORSConfig{AllowOrigins: []string{"*"}},
 		Webhook: config.WebhookConfig{
 			SecretKey:        TestWebhookSecretKey,
 			AllowInsecureURL: true,

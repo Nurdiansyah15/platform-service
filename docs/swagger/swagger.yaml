@@ -1067,6 +1067,11 @@ definitions:
     type: object
   dto.EntitlementsResponse:
     properties:
+      access_mode:
+        description: |-
+          AccessMode — full; read_only (benefit tetap dilaporkan, solution menolak operasi tulis);
+          none (semua benefit granted=false).
+        type: string
       company_id:
         type: string
       entitlements:
@@ -1078,8 +1083,7 @@ definitions:
       subscription:
         allOf:
         - $ref: '#/definitions/dto.EntitlementSubscription'
-        description: Subscription — null bila company tidak berlangganan (semua benefit
-          granted=false).
+        description: Subscription — null bila company tidak berlangganan.
     type: object
   dto.EventItem:
     properties:

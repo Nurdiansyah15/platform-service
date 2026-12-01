@@ -39,6 +39,7 @@ Nilai benefit angka wajib ≥ 0, kecuali `-1` yang berarti **unlimited**. Nilai 
 
 - Maksimal satu subscription *live* per company per solution, dijaga partial unique index.
 - Subscription dikelola platform admin. Belum ada integrasi pembayaran maupun proses otomatis untuk `past_due` dan `expired`.
+- Setiap perubahan subscription memuat dan mengunci barisnya di dalam transaksi (`SubscriptionUseCase.withSubscription`). Pembuatan mengunci baris company.
 - Akhir periode adalah tanggal mulai ditambah satu bulan atau satu tahun, dijepit ke akhir bulan (31 Januari menjadi 28 Februari).
 - Add-on yang dibatalkan lalu dipasang lagi mengaktifkan ulang baris lamanya.
 

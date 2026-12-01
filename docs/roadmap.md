@@ -48,9 +48,9 @@ Keputusan desain di luar spec:
 
 ## Bug diketahui
 
-- [ ] Laporan usage untuk benefit `usage_reset = billing_period` menghasilkan 500 bila company tidak memiliki subscription usable. Penyebabnya `DOMAIN_SUBSCRIPTION_NOT_FOUND` tidak dipetakan di usecase usage; baru dapat terjadi sejak GATE-SUBSCRIPTION dinonaktifkan.
-- [ ] `cancel` dan `change-plan` bersamaan: keduanya 200, tetapi subscription aktif lagi ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
-- [ ] Subscription yang periodenya sudah lewat tetap `active` dan memberi hak penuh ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
+- [x] (2026-12-01) Laporan usage untuk benefit `usage_reset = billing_period` menghasilkan 500 bila company tidak memiliki subscription usable. Penyebabnya `DOMAIN_SUBSCRIPTION_NOT_FOUND` tidak dipetakan di usecase usage; baru dapat terjadi sejak GATE-SUBSCRIPTION dinonaktifkan.
+- [x] (2026-12-01) `cancel` dan `change-plan` bersamaan: keduanya 200, tetapi subscription aktif lagi ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
+- [ ] Subscription yang periodenya sudah lewat tetap `active` dan memberi hak penuh ([plan S3](plan/subscription.md#s3--siklus-hidup-subscription)).
 
 ---
 

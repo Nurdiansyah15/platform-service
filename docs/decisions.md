@@ -50,6 +50,8 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 11 | `company_usage.last_occurred_at` ditambahkan | Laporan gauge basi tidak menimpa nilai baru |
 | 12 | `-1` berarti unlimited | Tidak perlu tipe nilai tambahan |
 | 12 | `override`: add-on terakhir dipasang menang | Hasil deterministik |
+| S1 | Akses langganan dihitung saat dibaca, bukan dari status saja (2026-12-01) | Proses latar yang terlambat tidak memberi akses berlebih |
+| S1 | `past_due` mendapat masa tenggang lalu baca saja (2026-12-01) | Sebelumnya hak langsung kosong, sehingga solution tidak dapat menyediakan mode baca |
 | — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
 
 ## Otorisasi

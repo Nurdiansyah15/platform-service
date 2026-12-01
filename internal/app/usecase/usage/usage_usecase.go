@@ -18,6 +18,7 @@ import (
 	orgrepo "platform-service/internal/domain/organization/repository"
 	orgservice "platform-service/internal/domain/organization/service"
 	clientrepo "platform-service/internal/domain/solutionclient/repository"
+	subconstant "platform-service/internal/domain/subscription/constant"
 	subrepo "platform-service/internal/domain/subscription/repository"
 	"platform-service/internal/domain/usage/constant"
 	"platform-service/internal/domain/usage/entity"
@@ -109,7 +110,7 @@ func (uc *UsageUseCase) report(ctx context.Context, actor *principal.Principal, 
 		return nil, mapUsageDomainError(err)
 	}
 	// Limit efektif benefit ini (untuk event usage.limit_reached).
-	src, err := uc.deps.Resolver.Resolve(ctx, companyID, solutionID)
+	src, err := uc.deps.Resolver.Resolve(ctx, companyID, solutionID, now)
 	if err != nil {
 		return nil, mapUsageDomainError(err)
 	}
@@ -205,11 +206,14 @@ func (uc *UsageUseCase) emitLimitReached(ctx context.Context, b *benefitentity.B
 func (uc *UsageUseCase) period(ctx context.Context, b *benefitentity.Benefit, companyID string, occurredAt time.Time) (entity.Period, error) {
 	var start, end *time.Time
 	if b.UsageReset == benefitvo.UsageResetBillingPeriod {
-		s, err := uc.deps.Subscriptions.FindUsable(ctx, companyID, b.SolutionID)
-		if err != nil {
+		s, err := uc.deps.Subscriptions.FindLive(ctx, companyID, b.SolutionID)
+		switch {
+		case err == nil:
+			start, end = s.CurrentPeriodStart, s.CurrentPeriodEnd
+		case !isDomainCode(err, subconstant.CodeSubscriptionNotFound):
 			return entity.Period{}, err
 		}
-		start, end = s.CurrentPeriodStart, s.CurrentPeriodEnd
+		// Tidak berlangganan (GATE-SUBSCRIPTION nonaktif): bulan kalender.
 	}
 	return usageservice.ResolvePeriod(b.UsageReset, occurredAt, start, end), nil
 }

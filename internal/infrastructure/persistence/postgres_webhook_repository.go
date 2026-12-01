@@ -106,7 +106,7 @@ const eventRoutedToSolution = `(
 )`
 
 // liveStatuses — subscription yang masih berjalan menerima event company.
-var liveStatuses = []string{string(subvo.StatusTrialing), string(subvo.StatusActive), string(subvo.StatusPastDue)}
+var liveStatuses = subvo.LiveStatuses
 
 func (r *PostgresWebhookDeliveryRepository) FanOut(ctx context.Context, now time.Time, limit int) (int, error) {
 	res, err := execFromContext(ctx, r.db).ExecContext(ctx, `

@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01, belum dikerjakan** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -39,7 +39,7 @@ Kolom bukti: **uji** = dijalankan pada salinan kode dengan database sekali pakai
 |---|---|---|---|
 | 1 | Menyalakan gate dengan membuka komentar **mengunci semua user biasa dari console**: daftar company kosong, `switch-company` 403, dan hak console kosong, karena console juga dianggap wajib dilanggan | uji | S6 |
 | 2 | `cancel` bersamaan dengan `change-plan`: keduanya 200, tetapi subscription **hidup lagi**. Terjadi 59 dari 60 percobaan. Baris dimuat di luar transaksi lalu ditimpa tanpa kunci | uji | S1 |
-| 3 | Subscription yang periodenya sudah lewat 60 hari tetap `active` dan memberi hak penuh. Tidak ada proses yang menutup periode | uji | S1, S3 |
+| 3 | Subscription yang periodenya sudah lewat 60 hari tetap `active` dan memberi hak penuh. Tidak ada proses yang menutup periode | uji | S3 |
 | 4 | `past_due` langsung mengosongkan seluruh entitlement. Tidak ada masa tenggang maupun mode baca saja | uji | S1 |
 | 5 | Pemasangan add-on memeriksa status tanpa kunci, sehingga dapat terpasang pada subscription yang baru dibatalkan | kode | S1 |
 | 6 | Laporan usage `billing_period` menghasilkan 500 tanpa subscription usable | kode, [tercatat](../roadmap.md#bug-diketahui) | S1 |
@@ -112,11 +112,17 @@ Aturan teratas yang cocok dipakai.
 
 ### S1 — Perbaikan dasar
 
-- [ ] **Kunci baris.** `FindByIDForUpdate` di dalam transaksi untuk ganti plan, batal, dan add-on. Urutan kunci: company → subscription → add-on. Menutup cacat 2 dan 5.
-- [ ] **`subscription/service.Access`**: menghitung `access_mode`, `grace_ends_at`, dan `next_change_at` dari subscription, status company, dan waktu. Fungsi murni, table-driven test.
-- [ ] `Resolver` memakai subscription live, bukan usable, sehingga benefit tetap terlihat pada `past_due`.
-- [ ] Laporan usage tanpa subscription → 409 `DOMAIN_USAGE_NO_SUBSCRIPTION`, bukan 500. Untuk `open`, periode jatuh ke bulan kalender.
-- [ ] Nilai entitlement tidak berubah bagi solution yang berjalan sekarang, kecuali penambahan field `access_mode`.
+Selesai 2026-12-01.
+
+- [x] **Kunci baris.** `FindByIDForUpdate` di dalam transaksi untuk ganti plan, batal, dan add-on. Urutan kunci: company → subscription → add-on. Menutup cacat 2 dan 5.
+- [x] **`subscription/service.AccessRules`**: menghitung `access_mode` dan `next_change_at` dari subscription, status company, dan waktu. Fungsi murni, table-driven test.
+- [x] `Resolver` memakai subscription live, bukan usable, sehingga benefit tetap terlihat pada `past_due`.
+- [x] Laporan usage tanpa subscription tidak lagi 500: periode jatuh ke bulan kalender. Penolakan untuk solution ber-gate menyusul di S6, karena sampai saat itu semua solution `open`.
+- [x] Nilai entitlement tidak berubah bagi solution yang berjalan sekarang, kecuali penambahan field `access_mode`.
+
+- [x] Pembuatan subscription mengunci company, sehingga company yang disuspend atau ditutup bersamaan tidak lolos.
+
+Subscription `active` yang periodenya lewat tetap `full` sampai S3 menyediakan perpanjangan (cacat 3 baru tertutup di sana). Bila dibatasi sekarang, langganan yang berjalan akan terkunci.
 
 Tanpa migrasi.
 

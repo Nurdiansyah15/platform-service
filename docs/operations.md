@@ -56,6 +56,7 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `PASSWORD_MIN_LENGTH`, `PASSWORD_HISTORY_COUNT` | `12`, `5` | Untuk password baru |
 | `CONSOLE_URL` | `http://localhost:3000` | Alamat console; tujuan link di email. Wajib https di production |
 | `DEFAULT_PHONE_CALLING_CODE` | `62` | Kode negara untuk nomor tanpa kode negara. **Jangan diubah** setelah ada data |
+| `SUBSCRIPTION_GRACE`, `SUBSCRIPTION_READ_ONLY` | `168h`, `720h` | Langganan `past_due`, sejak akhir periode: akses penuh, lalu baca saja, lalu tanpa akses |
 | `AUDIT_RETENTION` | `8760h` | Masa simpan jejak audit; minimal `720h`, `0` = selamanya. Dijalankan worker |
 | `INVITATION_TTL` | `168h` | Umur undangan member dan tautan aktivasi |
 | `RESET_TOKEN_TTL`, `RESET_LINK_TTL` | `30m`, `24h` | Umur token lewat email dan link dari admin |

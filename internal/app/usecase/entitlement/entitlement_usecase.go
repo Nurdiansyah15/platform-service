@@ -97,18 +97,18 @@ func (uc *EntitlementUseCase) authorize(ctx context.Context, actor *principal.Pr
 }
 
 func (uc *EntitlementUseCase) evaluate(ctx context.Context, companyID, solutionID string, benefits []*benefitentity.Benefit) (*dto.EntitlementsResponse, error) {
-	src, err := uc.deps.Resolver.Resolve(ctx, companyID, solutionID)
+	now := uc.now()
+	src, err := uc.deps.Resolver.Resolve(ctx, companyID, solutionID, now)
 	if err != nil {
 		return nil, mapEntitlementDomainError(err)
 	}
-	resp := &dto.EntitlementsResponse{CompanyID: companyID, SolutionID: solutionID, Entitlements: make([]dto.EntitlementResponse, 0, len(benefits))}
+	resp := &dto.EntitlementsResponse{CompanyID: companyID, SolutionID: solutionID, AccessMode: string(src.Access.Mode), Entitlements: make([]dto.EntitlementResponse, 0, len(benefits))}
 	var billingStart, billingEnd *time.Time
 	if s := src.Subscription; s != nil {
 		resp.Subscription = &dto.EntitlementSubscription{ID: s.ID, Status: s.Status.String(), PlanID: s.PlanID, CurrentPeriodEnd: s.CurrentPeriodEnd}
 		billingStart, billingEnd = s.CurrentPeriodStart, s.CurrentPeriodEnd
 	}
 
-	now := uc.now()
 	for _, b := range benefits {
 		ent := entservice.Calculate(b, src.ByBenefit[b.ID])
 		item := toEntitlementResponse(ent)

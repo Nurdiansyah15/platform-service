@@ -12,8 +12,10 @@ type SubscriptionRepository interface {
 	FindByID(ctx context.Context, id string) (*entity.Subscription, error)
 	// HasUsable — company punya subscription trialing / active untuk solution.
 	HasUsable(ctx context.Context, companyID, solutionID string) (bool, error)
-	// FindUsable mengembalikan subscription trialing / active company untuk solution.
-	FindUsable(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error)
+	// FindByIDForUpdate seperti FindByID dengan kunci baris sampai transaksi selesai.
+	FindByIDForUpdate(ctx context.Context, id string) (*entity.Subscription, error)
+	// FindLive mengembalikan subscription trialing / active / past_due company untuk solution.
+	FindLive(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error)
 }
 
 type SubscriptionAddonRepository interface {

@@ -15,7 +15,10 @@ type EntitlementBenefitParam struct {
 type EntitlementsResponse struct {
 	CompanyID  string `json:"company_id"`
 	SolutionID string `json:"solution_id"`
-	// Subscription — null bila company tidak berlangganan (semua benefit granted=false).
+	// AccessMode — full; read_only (benefit tetap dilaporkan, solution menolak operasi tulis);
+	// none (semua benefit granted=false).
+	AccessMode string `json:"access_mode"`
+	// Subscription — null bila company tidak berlangganan.
 	Subscription *EntitlementSubscription `json:"subscription"`
 	Entitlements []EntitlementResponse    `json:"entitlements"`
 }

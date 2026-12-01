@@ -59,9 +59,13 @@ func (r *PostgresSubscriptionRepository) FindByID(ctx context.Context, id string
 	return r.findOne(ctx, `WHERE id = $1`, id)
 }
 
-func (r *PostgresSubscriptionRepository) FindUsable(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error) {
+func (r *PostgresSubscriptionRepository) FindByIDForUpdate(ctx context.Context, id string) (*entity.Subscription, error) {
+	return r.findOne(ctx, `WHERE id = $1 FOR UPDATE`, id)
+}
+
+func (r *PostgresSubscriptionRepository) FindLive(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error) {
 	return r.findOne(ctx, `WHERE company_id = $1 AND solution_id = $2 AND status = ANY($3::text[])`,
-		companyID, solutionID, valueobject.UsableStatuses)
+		companyID, solutionID, valueobject.LiveStatuses)
 }
 
 func (r *PostgresSubscriptionRepository) findOne(ctx context.Context, where string, args ...any) (*entity.Subscription, error) {
