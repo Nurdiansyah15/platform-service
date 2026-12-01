@@ -19,11 +19,17 @@ import (
 	"platform-service/internal/domain/organization/event"
 	orgrepo "platform-service/internal/domain/organization/repository"
 	"platform-service/internal/domain/organization/service"
+	"platform-service/internal/domain/organization/valueobject"
 	userrepo "platform-service/internal/domain/user/repository"
 	userservice "platform-service/internal/domain/user/service"
 )
 
 // OrganizationDeps dipakai bersama CompanyUseCase, CompanyMemberUseCase, dan BranchUseCase.
+// SubscriptionLifecycle menjeda, melanjutkan, atau membatalkan subscription mengikuti status company.
+type SubscriptionLifecycle interface {
+	CompanyStatusChanged(ctx context.Context, companyID string, status valueobject.CompanyStatus, now time.Time) error
+}
+
 type OrganizationDeps struct {
 	Audit port.AuditLog
 	// Accounts menerbitkan aktivasi & email undangan. InvitationTTL — umur undangan.
@@ -42,6 +48,8 @@ type OrganizationDeps struct {
 	RoleAssignments authzrepo.RoleAssignmentRepository
 	// Sessions dipakai melepas sesi dari company saat member / company tidak lagi active.
 	Sessions sessionrepo.AuthSessionRepository
+	// Lifecycle menyesuaikan subscription saat status company berubah.
+	Lifecycle SubscriptionLifecycle
 	// Subscriptions dipakai AccessPolicy untuk akses token service.
 	Subscriptions service.SubscriptionChecker
 	// Admin menegakkan permission platform (company.manage, member.manage, branch.manage)
@@ -178,25 +186,37 @@ func (uc *CompanyUseCase) Update(ctx context.Context, actor *principal.Principal
 	}
 
 	now := uc.now()
-	if err := c.Update(req.Name, req.Slug, now); err != nil {
-		return nil, mapCompanyDomainError(err)
-	}
-	if req.Status != nil {
-		if _, err := c.ChangeStatus(*req.Status, now); err != nil {
-			return nil, mapCompanyDomainError(err)
-		}
-	}
-
-	if err := c.SetTimezone(req.Timezone, now); err != nil {
-		return nil, mapCompanyDomainError(err)
-	}
-
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		// Dikunci lalu dimuat ulang: subscription mengikuti status, jadi perubahan bersamaan tidak boleh
+		// saling menimpa.
+		if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
+			return err
+		}
+		if c, err = uc.deps.Companies.FindByID(ctx, companyID); err != nil {
+			return err
+		}
+		if err := c.Update(req.Name, req.Slug, now); err != nil {
+			return err
+		}
+		statusChanged := false
+		if req.Status != nil {
+			if statusChanged, err = c.ChangeStatus(*req.Status, now); err != nil {
+				return err
+			}
+		}
+		if err := c.SetTimezone(req.Timezone, now); err != nil {
+			return err
+		}
 		if err := uc.deps.Companies.Save(ctx, c); err != nil {
 			return err
 		}
 		if !c.IsActive() {
 			if err := uc.deps.Sessions.DetachCompany(ctx, c.ID, nil); err != nil {
+				return err
+			}
+		}
+		if statusChanged {
+			if err := uc.deps.Lifecycle.CompanyStatusChanged(ctx, c.ID, c.Status, now); err != nil {
 				return err
 			}
 		}

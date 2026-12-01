@@ -153,7 +153,7 @@ func TestSubscription_Create_AlreadyLive(t *testing.T) {
 func TestSubscription_Create_Success_SnapshotAndEvents(t *testing.T) {
 	f := newSubFixture(t)
 	w := testSrv.POST(subscriptionsPath(f.companyID), map[string]any{
-		"plan_id": f.proPlan, "status": "trialing", "current_period_start": "2026-01-31T00:00:00Z",
+		"plan_id": f.proPlan, "status": "trialing", "current_period_start": "2026-11-30T00:00:00Z", "trial_ends_at": "2027-01-31T00:00:00Z",
 	}, adminHeader())
 	require.Equal(t, 201, w.Code, w.Body.String())
 

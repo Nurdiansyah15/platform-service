@@ -215,7 +215,7 @@ func TestEntitlement_AccessMode(t *testing.T) {
 	check("tidak berlangganan", "none", false, false)
 	id := mustSubscribe(t, f.companyID, f.basicPlan)
 	set := func(status, ended string) {
-		exec(`UPDATE subscriptions SET status = $2, current_period_end = NOW() - $3::interval WHERE id = $1`, id, status, ended)
+		exec(`UPDATE subscriptions SET status = $2, current_period_end = NOW() - $3::interval, trial_ends_at = NOW() - $3::interval, convert_after_trial = TRUE WHERE id = $1`, id, status, ended)
 	}
 	check("active", "full", true, true)
 	set("active", "60 days")

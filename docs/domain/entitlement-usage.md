@@ -26,13 +26,17 @@ Sumbernya adalah snapshot subscription *live* yang masih memberi [akses](#akses)
 | Keadaan | `access_mode` |
 |---|---|
 | Tidak berlangganan, `canceled`, `expired`, atau company `closed` | `none` |
-| `trialing`, `active` | `full` |
+| `active` dengan perpanjangan otomatis, atau dengan plan terjadwal | `full` |
+| `cancel_at_period_end`, sampai akhir periode / setelahnya | `full` / `none` |
+| `trialing`, sampai akhir trial | `full` |
+| `trialing` lewat waktu: plan sudah dipilih / belum | `full` / `read_only` sampai worker memprosesnya |
+| `active` tanpa `auto_renew` lewat periode | Sama dengan `past_due` |
 | `past_due`, kurang dari `SUBSCRIPTION_GRACE` sejak akhir periode | `full` |
 | `past_due`, kurang dari `SUBSCRIPTION_READ_ONLY` sejak akhir periode | `read_only` |
 | `past_due` sesudahnya | `none` |
 | Company `suspended` | Paling tinggi `read_only` |
 
-Benefit tetap dilaporkan pada `read_only`; solution menolak operasi tulis. Subscription `active` yang periodenya sudah lewat tetap `full`: penutupan dan perpanjangan periode [belum ada](../plan/subscription.md#s3--siklus-hidup-subscription).
+Benefit tetap dilaporkan pada `read_only`; solution menolak operasi tulis. Aturan akhir periode ada di [katalog & subscription](catalog-subscription.md#akhir-periode).
 
 ## Pelaporan usage
 

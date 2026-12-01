@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
+	"time"
 
 	domainerr "platform-service/internal/domain/errors"
 	pricingvo "platform-service/internal/domain/pricing/valueobject"
@@ -13,7 +15,17 @@ import (
 	"platform-service/internal/domain/subscription/valueobject"
 )
 
-const subscriptionLiveIndex = "uq_subscriptions_live_company_solution"
+const (
+	subscriptionLiveIndex = "uq_subscriptions_live_company_solution"
+
+	subscriptionColumns = `id, company_id, solution_id, plan_id, plan_cycle_id, status, billing_cycle,
+	current_period_start, current_period_end, anchor_day, trial_ends_at, convert_after_trial, auto_renew,
+	pending_plan_id, pending_cycle_id, cancel_at_period_end, canceled_at, paused_at, custom_price, note,
+	price_at_purchase, currency, created_at, updated_at`
+)
+
+// subscriptionReadColumns — harga di-cast ke TEXT agar presisi NUMERIC terjaga.
+var subscriptionReadColumns = strings.NewReplacer("custom_price", "custom_price::text", "price_at_purchase", "price_at_purchase::text").Replace(subscriptionColumns)
 
 // PostgresSubscriptionRepository implements repository.SubscriptionRepository.
 type PostgresSubscriptionRepository struct {
@@ -26,22 +38,40 @@ func NewPostgresSubscriptionRepository(db *sql.DB) *PostgresSubscriptionReposito
 
 func (r *PostgresSubscriptionRepository) Save(ctx context.Context, s *entity.Subscription) error {
 	const q = `
-		INSERT INTO subscriptions (id, company_id, solution_id, plan_id, status, billing_cycle,
-			current_period_start, current_period_end, price_at_purchase, currency, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric, $10, $11, $12)
+		INSERT INTO subscriptions (` + subscriptionColumns + `)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::numeric, $20, $21::numeric, $22, $23, $24)
 		ON CONFLICT (id) DO UPDATE SET
 			plan_id = EXCLUDED.plan_id,
+			plan_cycle_id = EXCLUDED.plan_cycle_id,
 			status = EXCLUDED.status,
 			billing_cycle = EXCLUDED.billing_cycle,
 			current_period_start = EXCLUDED.current_period_start,
 			current_period_end = EXCLUDED.current_period_end,
+			anchor_day = EXCLUDED.anchor_day,
+			trial_ends_at = EXCLUDED.trial_ends_at,
+			convert_after_trial = EXCLUDED.convert_after_trial,
+			auto_renew = EXCLUDED.auto_renew,
+			pending_plan_id = EXCLUDED.pending_plan_id,
+			pending_cycle_id = EXCLUDED.pending_cycle_id,
+			cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+			canceled_at = EXCLUDED.canceled_at,
+			paused_at = EXCLUDED.paused_at,
+			custom_price = EXCLUDED.custom_price,
+			note = EXCLUDED.note,
 			price_at_purchase = EXCLUDED.price_at_purchase,
 			currency = EXCLUDED.currency
 		RETURNING created_at, updated_at`
 
+	var customPrice *string
+	if s.CustomPrice != nil {
+		v := s.CustomPrice.String()
+		customPrice = &v
+	}
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
-		s.ID, s.CompanyID, s.SolutionID, s.PlanID, s.Status.String(), s.BillingCycle,
-		s.CurrentPeriodStart, s.CurrentPeriodEnd, s.PriceAtPurchase.String(), s.Currency.String(), s.CreatedAt, s.UpdatedAt,
+		s.ID, s.CompanyID, s.SolutionID, s.PlanID, s.CycleID, s.Status.String(), s.BillingCycle,
+		s.CurrentPeriodStart, s.CurrentPeriodEnd, s.AnchorDay, s.TrialEndsAt, s.ConvertAfterTrial, s.AutoRenew,
+		s.PendingPlanID, s.PendingCycleID, s.CancelAtPeriodEnd, s.CanceledAt, s.PausedAt, customPrice, s.Note,
+		s.PriceAtPurchase.String(), s.Currency.String(), s.CreatedAt, s.UpdatedAt,
 	).Scan(&s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) && constraintName(err) == subscriptionLiveIndex {
@@ -69,37 +99,107 @@ func (r *PostgresSubscriptionRepository) FindLive(ctx context.Context, companyID
 }
 
 func (r *PostgresSubscriptionRepository) findOne(ctx context.Context, where string, args ...any) (*entity.Subscription, error) {
-	var (
-		s                       entity.Subscription
-		status, price, currency string
-	)
-	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, company_id, solution_id, plan_id, status, billing_cycle, current_period_start, current_period_end,
-			price_at_purchase::text, currency, created_at, updated_at
-		FROM subscriptions `+where, args...,
-	).Scan(&s.ID, &s.CompanyID, &s.SolutionID, &s.PlanID, &status, &s.BillingCycle, &s.CurrentPeriodStart, &s.CurrentPeriodEnd,
-		&price, &currency, &s.CreatedAt, &s.UpdatedAt)
+	s, err := scanSubscription(execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT `+subscriptionReadColumns+` FROM subscriptions `+where, args...))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeSubscriptionNotFound)
 		}
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
+	return s, nil
+}
+
+func scanSubscription(row interface{ Scan(dest ...any) error }) (*entity.Subscription, error) {
+	var (
+		s                       entity.Subscription
+		status, price, currency string
+		customPrice             *string
+	)
+	err := row.Scan(&s.ID, &s.CompanyID, &s.SolutionID, &s.PlanID, &s.CycleID, &status, &s.BillingCycle,
+		&s.CurrentPeriodStart, &s.CurrentPeriodEnd, &s.AnchorDay, &s.TrialEndsAt, &s.ConvertAfterTrial, &s.AutoRenew,
+		&s.PendingPlanID, &s.PendingCycleID, &s.CancelAtPeriodEnd, &s.CanceledAt, &s.PausedAt, &customPrice, &s.Note,
+		&price, &currency, &s.CreatedAt, &s.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	// Aritmetika bulan dan tanggal jangkar selalu dalam UTC.
+	for _, t := range []*time.Time{s.CurrentPeriodStart, s.CurrentPeriodEnd, s.TrialEndsAt, s.CanceledAt, s.PausedAt} {
+		if t != nil {
+			*t = t.UTC()
+		}
+	}
 	if s.Status, err = valueobject.NewSubscriptionStatus(status); err != nil {
-		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		return nil, err
+	}
+	if customPrice != nil {
+		p, err := pricingvo.NewPrice(*customPrice)
+		if err != nil {
+			return nil, err
+		}
+		s.CustomPrice = &p
 	}
 	if s.PriceAtPurchase, err = pricingvo.NewPrice(price); err != nil {
-		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		return nil, err
 	}
 	if s.Currency, err = pricingvo.NewCurrency(currency); err != nil {
-		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		return nil, err
 	}
 	return &s, nil
 }
 
+func (r *PostgresSubscriptionRepository) ListLiveByCompanyForUpdate(ctx context.Context, companyID string) ([]*entity.Subscription, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `SELECT `+subscriptionReadColumns+`
+		FROM subscriptions WHERE company_id = $1 AND status = ANY($2::text[]) ORDER BY id FOR UPDATE`, companyID, valueobject.LiveStatuses)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []*entity.Subscription
+	for rows.Next() {
+		s, err := scanSubscription(rows)
+		if err != nil {
+			return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return out, nil
+}
+
+func (r *PostgresSubscriptionRepository) ClaimDue(ctx context.Context, now, pastDueUntil time.Time, skip []string) (*entity.Subscription, error) {
+	if skip == nil {
+		skip = []string{}
+	}
+	s, err := scanSubscription(execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT `+subscriptionReadColumns+`
+		FROM subscriptions
+		WHERE status IN ('trialing', 'active', 'past_due') AND paused_at IS NULL
+		  AND ((status <> 'past_due' AND current_period_end <= $1) OR (status = 'past_due' AND current_period_end <= $2))
+		  AND NOT (id = ANY($3::uuid[]))
+		ORDER BY current_period_end LIMIT 1
+		FOR UPDATE SKIP LOCKED`, now.UTC(), pastDueUntil.UTC(), skip))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return s, nil
+}
+
+func (r *PostgresSubscriptionRepository) ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error) {
+	return r.ids(ctx, `SELECT id FROM subscriptions
+		WHERE status = 'trialing' AND paused_at IS NULL AND NOT cancel_at_period_end AND current_period_end > $1 AND current_period_end <= $2
+		ORDER BY current_period_end`, now.UTC(), until.UTC())
+}
+
 func (r *PostgresSubscriptionRepository) ListLiveIDsByPlan(ctx context.Context, planID string) ([]string, error) {
-	rows, err := execFromContext(ctx, r.db).QueryContext(ctx,
-		`SELECT id FROM subscriptions WHERE plan_id = $1 AND status = ANY($2::text[]) ORDER BY id`, planID, valueobject.LiveStatuses)
+	return r.ids(ctx, `SELECT id FROM subscriptions WHERE plan_id = $1 AND status = ANY($2::text[]) ORDER BY id`, planID, valueobject.LiveStatuses)
+}
+
+func (r *PostgresSubscriptionRepository) ids(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
@@ -168,30 +268,102 @@ func (r *PostgresSubscriptionAddonRepository) Save(ctx context.Context, a *entit
 	return nil
 }
 
+const subscriptionAddonColumns = `id, subscription_id, addon_id, solution_id, quantity, unit_price_at_purchase::text, currency, status,
+	created_at, updated_at`
+
 func (r *PostgresSubscriptionAddonRepository) Find(ctx context.Context, subscriptionID, addonID string) (*entity.SubscriptionAddon, error) {
-	var (
-		a                       entity.SubscriptionAddon
-		price, currency, status string
-	)
-	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, subscription_id, addon_id, solution_id, quantity, unit_price_at_purchase::text, currency, status,
-			created_at, updated_at
-		FROM subscription_addons WHERE subscription_id = $1 AND addon_id = $2`, subscriptionID, addonID,
-	).Scan(&a.ID, &a.SubscriptionID, &a.AddonID, &a.SolutionID, &a.Quantity, &price, &currency, &status, &a.CreatedAt, &a.UpdatedAt)
+	return r.findOne(ctx, `subscription_id = $1 AND addon_id = $2`, subscriptionID, addonID)
+}
+
+func (r *PostgresSubscriptionAddonRepository) FindByID(ctx context.Context, subscriptionID, id string) (*entity.SubscriptionAddon, error) {
+	return r.findOne(ctx, `subscription_id = $1 AND id = $2`, subscriptionID, id)
+}
+
+func (r *PostgresSubscriptionAddonRepository) findOne(ctx context.Context, where string, args ...any) (*entity.SubscriptionAddon, error) {
+	a, err := scanSubscriptionAddon(execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT `+subscriptionAddonColumns+` FROM subscription_addons WHERE `+where, args...))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeSubscriptionAddonNotFound)
 		}
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
-	if a.UnitPriceAtPurchase, err = pricingvo.NewPrice(price); err != nil {
+	return a, nil
+}
+
+func (r *PostgresSubscriptionAddonRepository) ListActive(ctx context.Context, subscriptionID string) ([]*entity.SubscriptionAddon, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx,
+		`SELECT `+subscriptionAddonColumns+` FROM subscription_addons WHERE subscription_id = $1 AND status = 'active' ORDER BY id`, subscriptionID)
+	if err != nil {
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
-	if a.Currency, err = pricingvo.NewCurrency(currency); err != nil {
+	defer rows.Close()
+	var out []*entity.SubscriptionAddon
+	for rows.Next() {
+		a, err := scanSubscriptionAddon(rows)
+		if err != nil {
+			return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return out, nil
+}
+
+func scanSubscriptionAddon(row interface{ Scan(dest ...any) error }) (*entity.SubscriptionAddon, error) {
+	var (
+		a                       entity.SubscriptionAddon
+		price, currency, status string
+	)
+	err := row.Scan(&a.ID, &a.SubscriptionID, &a.AddonID, &a.SolutionID, &a.Quantity, &price, &currency, &status, &a.CreatedAt, &a.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	if a.UnitPriceAtPurchase, err = pricingvo.NewPrice(price); err != nil {
+		return nil, err
+	}
+	if a.Currency, err = pricingvo.NewCurrency(currency); err != nil {
+		return nil, err
 	}
 	a.Status = entity.SubscriptionAddonStatus(status)
 	return &a, nil
+}
+
+// PostgresTrialRepository implements repository.TrialRepository.
+type PostgresTrialRepository struct {
+	db *sql.DB
+}
+
+func NewPostgresTrialRepository(db *sql.DB) *PostgresTrialRepository {
+	return &PostgresTrialRepository{db: db}
+}
+
+func (r *PostgresTrialRepository) Record(ctx context.Context, companyID, solutionID, subscriptionID string) error {
+	_, err := execFromContext(ctx, r.db).ExecContext(ctx,
+		`INSERT INTO subscription_trials (company_id, solution_id, subscription_id) VALUES ($1, $2, $3)`, companyID, solutionID, subscriptionID)
+	if isUniqueViolation(err) {
+		return domainerr.New(constant.CodeSubscriptionTrialUsed)
+	}
+	if err != nil {
+		return domainerr.Wrap(constant.CodeSubscriptionPersistenceFailed, err)
+	}
+	return nil
+}
+
+func (r *PostgresTrialRepository) MarkReminded(ctx context.Context, subscriptionID string, trialEndsAt time.Time, days int) (bool, error) {
+	res, err := execFromContext(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO subscription_trial_reminders (subscription_id, trial_ends_at, days) VALUES ($1, $2, $3)
+		ON CONFLICT DO NOTHING`, subscriptionID, trialEndsAt.UTC(), days)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeSubscriptionPersistenceFailed, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeSubscriptionPersistenceFailed, err)
+	}
+	return n > 0, nil
 }
 
 // PostgresSnapshotRepository implements repository.SnapshotRepository.

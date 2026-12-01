@@ -16,9 +16,11 @@ type PlanRepository interface {
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Plan, error)
 	// FindByIDForShare menahan perubahan plan selama subscription dibuat / berganti ke plan ini.
 	FindByIDForShare(ctx context.Context, id string) (*entity.Plan, error)
+	// FindDefaultForShare mengembalikan plan default solution; (nil, nil) bila tidak ada.
+	FindDefaultForShare(ctx context.Context, solutionID string) (*entity.Plan, error)
 	// ClearDefault melepas tanda default dari plan lain di solution.
 	ClearDefault(ctx context.Context, solutionID, exceptPlanID string) error
-	// HasLiveSubscription — plan masih dipakai subscription trialing / active / past_due.
+	// HasLiveSubscription — plan masih dipakai (atau dijadwalkan untuk) subscription trialing / active / past_due.
 	HasLiveSubscription(ctx context.Context, planID string) (bool, error)
 }
 

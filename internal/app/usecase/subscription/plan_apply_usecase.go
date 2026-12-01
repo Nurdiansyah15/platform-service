@@ -83,6 +83,8 @@ type planImpact struct {
 	rows      []entity.BenefitSnapshot
 	changed   bool
 	reduced   []dto.ApplyPlanBenefitResponse
+	// reductions sama dengan reduced, beserta nilai terhitungnya.
+	reductions []reduction
 }
 
 func (uc *SubscriptionUseCase) planImpact(ctx context.Context, s *entity.Subscription, benefits []*benefitentity.Benefit, now time.Time) (*planImpact, error) {
@@ -115,6 +117,7 @@ func (uc *SubscriptionUseCase) planImpact(ctx context.Context, s *entity.Subscri
 	for _, b := range benefits {
 		was, is := entservice.Calculate(b, before[b.ID]), entservice.Calculate(b, after[b.ID])
 		if entservice.IsReduced(was, is) {
+			out.reductions = append(out.reductions, reduction{before: was, after: is})
 			out.reduced = append(out.reduced, dto.ApplyPlanBenefitResponse{Code: b.Code.Value(), From: was.Value, To: is.Value})
 		}
 	}

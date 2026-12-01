@@ -25,6 +25,8 @@ const (
 	MailTemplateRegister      = "REGISTER"
 	// MailTemplateAccountExists — pendaftaran memakai email yang sudah punya akun (tanpa token).
 	MailTemplateAccountExists = "ACCOUNT_EXISTS"
+	// MailTemplateTrialEnding — pemberitahuan trial akan berakhir (tanpa token).
+	MailTemplateTrialEnding = "TRIAL_ENDING"
 	// MailTemplateEmailChanged — pemberitahuan ke alamat lama (tanpa token).
 	MailTemplateEmailChanged = "EMAIL_CHANGED"
 )
@@ -43,6 +45,8 @@ type MailJob struct {
 	App      string `json:"app,omitempty"`
 	Link     string `json:"link,omitempty"`
 	Minutes  int    `json:"minutes,omitempty"`
+	// Days — angka di isi email (MailTemplateTrialEnding).
+	Days int `json:"days,omitempty"`
 }
 
 // MailQueue menaruh pekerjaan ke antrean; ikut transaksi di context.

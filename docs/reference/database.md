@@ -503,12 +503,24 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
 | `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
 | `plan_id` | `UUID` | NOT NULL |
+| `plan_cycle_id` | `UUID` | NOT NULL |
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `billing_cycle` | `VARCHAR(30)` | NOT NULL |
 | `current_period_start` | `TIMESTAMPTZ` | NULL |
 | `current_period_end` | `TIMESTAMPTZ` | NULL |
 | `price_at_purchase` | `NUMERIC(18,2)` | NOT NULL |
 | `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
+| `anchor_day` | `SMALLINT` | NOT NULL |
+| `trial_ends_at` | `TIMESTAMPTZ` | NULL |
+| `convert_after_trial` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `auto_renew` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
+| `pending_plan_id` | `UUID` | NULL |
+| `pending_cycle_id` | `UUID` | NULL |
+| `cancel_at_period_end` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `canceled_at` | `TIMESTAMPTZ` | NULL; saat `canceled` atau `expired` |
+| `paused_at` | `TIMESTAMPTZ` | NULL; company suspended |
+| `custom_price` | `NUMERIC(18,2)` | NULL |
+| `note` | `TEXT` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -520,6 +532,38 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - index `idx_subscriptions_company_id`: `(company_id)`
 - index `idx_subscriptions_solution_id`: `(solution_id)`
 - index `idx_subscriptions_plan_id`: `(plan_id)`
+- `fk_subscriptions_plan_cycle`: `FOREIGN KEY (plan_cycle_id, plan_id) REFERENCES plan_cycles (id, plan_id)`
+- `fk_subscriptions_pending_plan`: `FOREIGN KEY (pending_plan_id, solution_id) REFERENCES plans (id, solution_id)`
+- `fk_subscriptions_pending_cycle`: `FOREIGN KEY (pending_cycle_id, pending_plan_id) REFERENCES plan_cycles (id, plan_id)`
+- `ck_subscriptions_anchor_day`: `CHECK (anchor_day BETWEEN 1 AND 31)`
+- `ck_subscriptions_pending`: `CHECK ((pending_plan_id IS NULL) = (pending_cycle_id IS NULL))`
+- `ck_subscriptions_trial`: `CHECK (status <> 'trialing' OR trial_ends_at IS NOT NULL)`
+- `ck_subscriptions_custom_price`: `CHECK (custom_price >= 0)`
+- index `idx_subscriptions_pending_plan_id`: `(pending_plan_id) WHERE pending_plan_id IS NOT NULL`
+- index `idx_subscriptions_due`: `(current_period_end) WHERE status IN ('trialing', 'active', 'past_due') AND paused_at IS NULL`
+
+### `subscription_trials`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `subscription_id` | `UUID` | NOT NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_subscription_trials`: `PRIMARY KEY (company_id, solution_id)`
+- `fk_subscription_trials_subscription`: `FOREIGN KEY (subscription_id, solution_id) REFERENCES subscriptions (id, solution_id)`
+
+### `subscription_trial_reminders`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `subscription_id` | `UUID` | NOT NULL REFERENCES subscriptions (id) |
+| `trial_ends_at` | `TIMESTAMPTZ` | NOT NULL |
+| `days` | `SMALLINT` | NOT NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_subscription_trial_reminders`: `PRIMARY KEY (subscription_id, trial_ends_at, days)`
 
 ### `subscription_addons`
 

@@ -23,6 +23,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"platform-service/internal/app/port"
+	"platform-service/internal/app/usecase/subscription"
 	"platform-service/internal/app/usecase/webhook"
 	"platform-service/internal/bootstrap"
 	"platform-service/internal/config"
@@ -222,6 +223,15 @@ func (s *TestServer) NewDispatcher() *webhook.Dispatcher {
 		log.Fatalf("testhelper: %v", err)
 	}
 	return d
+}
+
+// NewLifecycle membangun proses akhir periode langganan di atas DB test.
+func (s *TestServer) NewLifecycle() *subscription.Lifecycle {
+	l, err := bootstrap.NewSubscriptionLifecycle(s.Config, s.DB, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		log.Fatalf("testhelper: %v", err)
+	}
+	return l
 }
 
 // LocalesDir mengembalikan path absolut <repo>/locales. `go test` menjalankan

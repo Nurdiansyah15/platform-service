@@ -163,10 +163,15 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 |---|---|:-:|---|---|
 | GET | `/companies/{companyId}/subscriptions` | ✓ | Member, atau service `entitlements:read` |  |
 | POST | `/companies/{companyId}/subscriptions` | ✓ | Platform admin · LM | Membuat snapshot |
-| POST | `/subscriptions/{subscriptionId}/change-plan` | ✓ | Platform admin · LM | Mengganti snapshot plan |
+| GET | `/subscriptions/{subscriptionId}` |  | Member, atau service `entitlements:read` |  |
+| PATCH | `/subscriptions/{subscriptionId}` |  | Platform admin · LM | Perpanjangan otomatis, tanggal, harga khusus, catatan |
+| POST | `/subscriptions/{subscriptionId}/change-plan` | ✓ | Platform admin · LM | `effective`, `force` |
+| POST | `/subscriptions/{subscriptionId}/scheduled-change/cancel` |  | Platform admin · LM |  |
+| POST | `/subscriptions/{subscriptionId}/reactivate` |  | Platform admin · LM |  |
 | POST | `/subscriptions/{subscriptionId}/cancel` | ✓ | Platform admin · LM |  |
 | GET | `/subscriptions/{subscriptionId}/addons` | ✓ | Member, atau service `entitlements:read` |  |
 | POST | `/subscriptions/{subscriptionId}/addons` | ✓ | Platform admin · LM | Membuat snapshot add-on |
+| PATCH, DELETE | `/subscriptions/{subscriptionId}/addons/{subscriptionAddonId}` |  | Platform admin · LM | Ubah jumlah, lepas |
 
 ## Entitlement & usage
 

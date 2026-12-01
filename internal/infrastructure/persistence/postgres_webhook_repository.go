@@ -90,14 +90,16 @@ func NewPostgresWebhookDeliveryRepository(db *sql.DB) *PostgresWebhookDeliveryRe
 
 // eventRoutedToSolution — aturan routing spec §2.9 (e = events; %[1]s = solution id, %[2]s = status live):
 //   - event milik solution tersebut;
-//   - event company (solution_id NULL) dari company yang berlangganan (live) solution tersebut;
+//   - event company (solution_id NULL) dari company yang berlangganan (live) solution tersebut, atau
+//     yang langganannya baru berhenti bersamaan dengan event itu (mis. company.updated → closed);
 //   - event user (company & solution NULL, payload.user_id) bila user anggota aktif company
 //     yang berlangganan solution tersebut.
 const eventRoutedToSolution = `(
 	e.solution_id = %[1]s
 	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL AND EXISTS (
 		SELECT 1 FROM subscriptions s
-		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
+		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s
+		  AND (s.status = ANY(%[2]s::text[]) OR s.canceled_at >= e.occurred_at - INTERVAL '1 minute')))
 	OR (e.solution_id IS NULL AND e.company_id IS NULL AND EXISTS (
 		SELECT 1 FROM company_members tm
 		JOIN subscriptions s ON s.company_id = tm.company_id

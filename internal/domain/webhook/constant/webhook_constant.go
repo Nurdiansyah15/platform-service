@@ -21,7 +21,7 @@ var EventTypes = []string{
 	"company.created", "company.updated", "company.deleted",
 	"company_member.added", "company_member.updated", "company_member.removed",
 	"branch.created", "branch.updated", "branch.deleted",
-	"subscription.created", "subscription.plan_changed", "subscription.status_changed",
+	"subscription.created", "subscription.updated", "subscription.renewed", "subscription.plan_changed", "subscription.status_changed",
 	"subscription_addon.added", "subscription_addon.updated", "subscription_addon.removed",
 	"entitlement.changed",
 	"role.created", "role.updated", "role.deleted", "role.permissions_changed", "role_assignment.created", "role_assignment.deleted",
@@ -31,8 +31,7 @@ var EventTypes = []string{
 
 // NotEmittedEventTypes — terdaftar di katalog, tetapi belum pernah ditulis platform.
 var NotEmittedEventTypes = map[string]bool{
-	"company.deleted":            true,
-	"subscription_addon.updated": true, "subscription_addon.removed": true,
+	"company.deleted":   true,
 	"license.installed": true, "license.state_changed": true, "license.expiring": true,
 }
 

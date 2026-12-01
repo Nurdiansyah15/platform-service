@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -12,12 +13,18 @@ import (
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
 	planconstant "platform-service/internal/domain/plan/constant"
+	pricingconstant "platform-service/internal/domain/pricing/constant"
+	pricingvo "platform-service/internal/domain/pricing/valueobject"
 	"platform-service/internal/domain/subscription/constant"
 	"platform-service/internal/domain/subscription/entity"
 	"platform-service/internal/domain/subscription/event"
 )
 
 func mapSubscriptionDomainError(err error) error {
+	var ae *apperror.AppError
+	if errors.As(err, &ae) {
+		return ae
+	}
 	var de *domainerr.DomainError
 	if !errors.As(err, &de) {
 		return apperror.Internal(string(apperror.CodeInternal), err)
@@ -29,9 +36,10 @@ func mapSubscriptionDomainError(err error) error {
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionAddonAlreadyActive:
+	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionTrialUsed,
+		constant.CodeSubscriptionScheduleInvalid, constant.CodeSubscriptionNoScheduledChange, constant.CodeSubscriptionNotReactivatable, constant.CodeSubscriptionAddonAlreadyActive:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
+	case constant.CodeSubscriptionPeriodInvalid, constant.CodeSubscriptionTrialUnavailable, pricingconstant.CodePriceInvalid, constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
 		constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionAddonUnavailable, constant.CodeSubscriptionAddonQuantity:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -59,14 +67,16 @@ func subscriptionEvent(eventType string, s *entity.Subscription, previousPlan, p
 		SolutionID: &s.SolutionID,
 		Payload: event.SubscriptionPayload{
 			ID: s.ID, CompanyID: s.CompanyID, SolutionID: s.SolutionID, PlanID: s.PlanID, Status: s.Status.String(),
-			PreviousPlanID: previousPlan, PreviousStatus: previousStatus, UpdatedAt: s.UpdatedAt,
+			PreviousPlanID: previousPlan, PreviousStatus: previousStatus, BillingCycle: s.BillingCycle,
+			CurrentPeriodEnd: s.CurrentPeriodEnd, TrialEndsAt: s.TrialEndsAt, PendingPlanID: s.PendingPlanID,
+			CancelAtPeriodEnd: s.CancelAtPeriodEnd, AutoRenew: s.AutoRenew, UpdatedAt: s.UpdatedAt,
 		},
 	}
 }
 
-func subscriptionAddonEvent(s *entity.Subscription, a *entity.SubscriptionAddon) port.OutboxEvent {
+func subscriptionAddonEvent(eventType string, s *entity.Subscription, a *entity.SubscriptionAddon) port.OutboxEvent {
 	return port.OutboxEvent{
-		EventType:  event.TypeSubscriptionAddonAdded,
+		EventType:  eventType,
 		CompanyID:  &s.CompanyID,
 		SolutionID: &s.SolutionID,
 		Payload: event.SubscriptionAddonPayload{
@@ -87,13 +97,43 @@ func entitlementChanged(s *entity.Subscription, reason string, now time.Time) po
 	}
 }
 
-func toSubscriptionResponse(it port.SubscriptionReadItem) dto.SubscriptionResponse {
-	return dto.SubscriptionResponse{
+func isPlatformAdmin(p *principal.Principal) bool { return p.IsUser() && p.IsPlatformAdmin }
+
+// priceParam — kosong / null → nil.
+func priceParam(raw json.RawMessage) (*pricingvo.Price, error) {
+	v, err := pricingvo.ParsePriceJSON(raw)
+	if err != nil || v == "" {
+		return nil, err
+	}
+	p, err := pricingvo.NewPrice(v)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func isJSONNull(raw json.RawMessage) bool { return string(raw) == "null" }
+
+// toSubscriptionResponse — internal = pemanggil platform admin (melihat catatan internal).
+func toSubscriptionResponse(it port.SubscriptionReadItem, internal bool) dto.SubscriptionResponse {
+	out := dto.SubscriptionResponse{
 		ID: it.ID, CompanyID: it.CompanyID, SolutionID: it.SolutionID, SolutionCode: it.SolutionCode,
 		PlanID: it.PlanID, PlanCode: it.PlanCode, PlanName: it.PlanName, Status: it.Status, BillingCycle: it.BillingCycle,
 		CurrentPeriodStart: it.CurrentPeriodStart, CurrentPeriodEnd: it.CurrentPeriodEnd,
 		PriceAtPurchase: it.PriceAtPurchase, Currency: it.Currency, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,
+		TrialEndsAt: it.TrialEndsAt, ConvertAfterTrial: it.ConvertAfterTrial, AutoRenew: it.AutoRenew, CancelAtPeriodEnd: it.CancelAtPeriodEnd,
+		CanceledAt: it.CanceledAt, PausedAt: it.PausedAt, CustomPrice: it.CustomPrice,
 	}
+	if it.PendingPlanID != nil {
+		out.ScheduledChange = &dto.ScheduledChangeResponse{PlanID: *it.PendingPlanID, PlanCode: *it.PendingPlanCode, PlanName: *it.PendingPlanName, BillingCycle: *it.PendingCycle}
+		if it.CurrentPeriodEnd != nil {
+			out.ScheduledChange.EffectiveAt = *it.CurrentPeriodEnd
+		}
+	}
+	if internal {
+		out.Note = it.Note
+	}
+	return out
 }
 
 func toSubscriptionAddonResponse(it port.SubscriptionAddonReadItem) dto.SubscriptionAddonResponse {

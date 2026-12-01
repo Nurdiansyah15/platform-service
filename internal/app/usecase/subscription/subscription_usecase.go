@@ -15,6 +15,7 @@ import (
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgrepo "platform-service/internal/domain/organization/repository"
 	orgservice "platform-service/internal/domain/organization/service"
+	planentity "platform-service/internal/domain/plan/entity"
 	planrepo "platform-service/internal/domain/plan/repository"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 	"platform-service/internal/domain/subscription/constant"
@@ -22,6 +23,8 @@ import (
 	"platform-service/internal/domain/subscription/event"
 	subrepo "platform-service/internal/domain/subscription/repository"
 	subservice "platform-service/internal/domain/subscription/service"
+	"platform-service/internal/domain/subscription/valueobject"
+	usagerepo "platform-service/internal/domain/usage/repository"
 )
 
 type SubscriptionDeps struct {
@@ -39,10 +42,13 @@ type SubscriptionDeps struct {
 	Query              port.SubscriptionQueryReadModel
 	// CompanyAdmin dipakai saat GATE-SUBSCRIPTION aktif (lihat Create).
 	CompanyAdmin *authz.CompanyAdminGranter
+	Lifecycle    *Lifecycle
 	// Benefits, EffectiveSnapshots, dan Audit dipakai ApplyPlan.
 	Benefits           benefitrepo.BenefitRepository
 	EffectiveSnapshots entrepo.SnapshotReader
 	Audit              port.AuditLog
+	Trials             subrepo.TrialRepository
+	CompanyUsage       usagerepo.CompanyUsageRepository
 }
 
 type SubscriptionUseCase struct {
@@ -69,12 +75,12 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 		return nil, mapSubscriptionDomainError(err)
 	}
 	now := uc.now()
-	periodStart := now
-	if req.CurrentPeriodStart != nil {
-		periodStart = *req.CurrentPeriodStart
+	customPrice, err := priceParam(req.CustomPrice)
+	if err != nil {
+		return nil, mapSubscriptionDomainError(err)
 	}
 	var s *entity.Subscription
-	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		// Dikunci agar company tidak disuspend / ditutup di antara pemeriksaan dan penyimpanan.
 		if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
 			return err
@@ -82,15 +88,24 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 		if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
 			return err
 		}
-		terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
+		plan, terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
 		if err != nil {
 			return err
 		}
-		if s, err = entity.NewSubscription(companyID, terms, req.Status, periodStart, now); err != nil {
+		if s, err = entity.NewSubscription(entity.NewSubscriptionParams{
+			CompanyID: companyID, Plan: terms, Status: req.Status, PeriodStart: req.CurrentPeriodStart, PeriodEnd: req.CurrentPeriodEnd,
+			TrialEndsAt: req.TrialEndsAt, TrialDays: plan.TrialDays, ConvertAfterTrial: req.ConvertAfterTrial,
+			AutoRenew: req.AutoRenew, CustomPrice: customPrice, Note: req.Note,
+		}, now); err != nil {
 			return err
 		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
 			return err
+		}
+		if s.TrialEndsAt != nil {
+			if err := uc.deps.Trials.Record(ctx, s.CompanyID, s.SolutionID, s.ID); err != nil {
+				return err
+			}
 		}
 		if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
 			return err
@@ -129,25 +144,65 @@ func (uc *SubscriptionUseCase) List(ctx context.Context, actor *principal.Princi
 	}
 	out := make([]dto.SubscriptionResponse, 0, len(items))
 	for _, it := range items {
-		out = append(out, toSubscriptionResponse(it))
+		out = append(out, toSubscriptionResponse(it, isPlatformAdmin(actor)))
 	}
 	return out, meta, nil
 }
 
-// ChangePlan mengganti plan subscription live dan mengganti snapshot benefit plan.
+// Get menampilkan satu subscription. Yang tidak boleh diakses dilaporkan 404.
+//
+// Required — auth: user (platform admin / member dengan cid) atau service | scope: entitlements:read
+func (uc *SubscriptionUseCase) Get(ctx context.Context, actor *principal.Principal, subscriptionID string) (*dto.SubscriptionResponse, error) {
+	s, err := uc.accessibleSubscription(ctx, actor, subscriptionID)
+	if err != nil {
+		return nil, err
+	}
+	item, err := uc.deps.Query.GetSubscription(ctx, s.ID)
+	if err != nil {
+		return nil, mapSubscriptionDomainError(err)
+	}
+	resp := toSubscriptionResponse(*item, isPlatformAdmin(actor))
+	return &resp, nil
+}
+
+// ChangePlan mengganti plan dan/atau siklus: sekarang, atau di akhir periode. Tanpa effective, perubahan
+// yang mengurangi hak dijadwalkan dan selain itu langsung berlaku. Saat trial selalu langsung. Ditolak
+// bila pemakaian tidak muat, kecuali force.
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
 func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID string, req dto.ChangePlanRequest) (*dto.SubscriptionResponse, error) {
 	now := uc.now()
 	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
-		if req.Cycle == "" && req.PlanID == s.PlanID && s.Status.IsLive() {
+		if req.Cycle == "" && req.PlanID == s.PlanID && s.Status.IsLive() && !s.IsTrialing() {
 			return domainerr.New(constant.CodeSubscriptionSamePlan)
 		}
-		terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
+		_, terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
 		if err != nil {
 			return err
 		}
-		previousPlan := s.PlanID
+		if err := s.EnsurePlanChangeable(terms); err != nil {
+			return err
+		}
+		reductions, err := uc.planReductions(ctx, s, terms.PlanID, now)
+		if err != nil {
+			return err
+		}
+		schedule := req.Effective == dto.EffectivePeriodEnd
+		if req.Effective == "" {
+			schedule = len(reductions) > 0 && s.Status == valueobject.StatusActive
+		}
+		if !req.Force {
+			if err := uc.ensureUsageFits(ctx, s, reductions, schedule, now); err != nil {
+				return err
+			}
+		}
+		if schedule {
+			if err := s.SchedulePlan(terms, now); err != nil {
+				return err
+			}
+			return uc.saveUpdated(ctx, s)
+		}
+		previousPlan, previousStatus := s.PlanID, s.Status
 		if err := s.ChangePlan(terms, now); err != nil {
 			return err
 		}
@@ -157,37 +212,192 @@ func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID st
 		if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
 			return err
 		}
-		return uc.deps.Outbox.Append(ctx,
-			subscriptionEvent(event.TypeSubscriptionPlanChanged, s, previousPlan, ""),
-			entitlementChanged(s, "plan_changed", now))
+		return uc.deps.Outbox.Append(ctx, changeEvents(s, previousPlan, previousStatus, false, "plan_changed", now)...)
 	})
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-	return uc.get(ctx, subscriptionID)
+	return uc.result(ctx, subscriptionID, err)
 }
 
-// Cancel membatalkan subscription live. Snapshot dipertahankan sebagai histori.
+// CancelScheduledChange membatalkan perubahan plan terjadwal.
 //
 // Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
-func (uc *SubscriptionUseCase) Cancel(ctx context.Context, subscriptionID string) (*dto.SubscriptionResponse, error) {
+func (uc *SubscriptionUseCase) CancelScheduledChange(ctx context.Context, subscriptionID string) (*dto.SubscriptionResponse, error) {
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		if err := s.CancelScheduledChange(uc.now()); err != nil {
+			return err
+		}
+		return uc.saveUpdated(ctx, s)
+	})
+	return uc.result(ctx, subscriptionID, err)
+}
+
+// Cancel membatalkan subscription live, seketika atau di akhir periode. Snapshot dipertahankan sebagai histori.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *SubscriptionUseCase) Cancel(ctx context.Context, subscriptionID string, req dto.CancelSubscriptionRequest) (*dto.SubscriptionResponse, error) {
 	now := uc.now()
 	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
-		previousStatus := s.Status.String()
+		if req.AtPeriodEnd {
+			if err := s.CancelAtEnd(now); err != nil {
+				return err
+			}
+			return uc.saveUpdated(ctx, s)
+		}
+		previousStatus := s.Status
 		if err := s.Cancel(now); err != nil {
 			return err
 		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
 			return err
 		}
-		return uc.deps.Outbox.Append(ctx,
-			subscriptionEvent(event.TypeSubscriptionStatusChanged, s, "", previousStatus),
-			entitlementChanged(s, "subscription_canceled", now))
+		return uc.deps.Outbox.Append(ctx, changeEvents(s, s.PlanID, previousStatus, false, "subscription_canceled", now)...)
+	})
+	return uc.result(ctx, subscriptionID, err)
+}
+
+// Reactivate mencabut pembatalan terjadwal, atau melanjutkan subscription past_due. Yang sudah berakhir
+// tidak dihidupkan lagi; buat subscription baru.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *SubscriptionUseCase) Reactivate(ctx context.Context, subscriptionID string) (*dto.SubscriptionResponse, error) {
+	now := uc.now()
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		c, err := uc.currentCycle(ctx, s)
+		if err != nil {
+			return err
+		}
+		previousStatus := s.Status
+		renewed, err := s.Reactivate(c.Months, now)
+		if err != nil {
+			return err
+		}
+		if !renewed {
+			return uc.saveUpdated(ctx, s)
+		}
+		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
+			return err
+		}
+		if err := uc.deps.Lifecycle.refreshSnapshots(ctx, s, now); err != nil {
+			return err
+		}
+		return uc.deps.Outbox.Append(ctx, changeEvents(s, s.PlanID, previousStatus, true, "subscription_reactivated", now)...)
+	})
+	return uc.result(ctx, subscriptionID, err)
+}
+
+// Update mengubah ketentuan subscription live: perpanjangan otomatis, akhir periode / trial, harga khusus,
+// dan catatan internal.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *SubscriptionUseCase) Update(ctx context.Context, subscriptionID string, req dto.UpdateSubscriptionRequest) (*dto.SubscriptionResponse, error) {
+	price, err := priceParam(req.CustomPrice)
+	if err != nil {
+		return nil, mapSubscriptionDomainError(err)
+	}
+	now := uc.now()
+	err = uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		c, err := uc.currentCycle(ctx, s)
+		if err != nil {
+			return err
+		}
+		previousStatus := s.Status
+		if err := s.Edit(entity.EditParams{
+			AutoRenew: req.AutoRenew, PeriodEnd: req.CurrentPeriodEnd, TrialEndsAt: req.TrialEndsAt, CustomPrice: price,
+			ClearCustomPrice: isJSONNull(req.CustomPrice), PlanPrice: c.Price, Note: req.Note,
+		}, now); err != nil {
+			return err
+		}
+		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
+			return err
+		}
+		return uc.deps.Outbox.Append(ctx, changeEvents(s, s.PlanID, previousStatus, false, "subscription_updated", now)...)
+	})
+	return uc.result(ctx, subscriptionID, err)
+}
+
+// UpdateAddon mengubah jumlah add-on dan menyalin ulang benefitnya.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *SubscriptionUseCase) UpdateAddon(ctx context.Context, subscriptionID, subscriptionAddonID string, req dto.UpdateSubscriptionAddonRequest) (*dto.SubscriptionAddonResponse, error) {
+	now := uc.now()
+	return uc.changeAddon(ctx, subscriptionID, subscriptionAddonID, event.TypeSubscriptionAddonUpdated, "addon_updated", func(ctx context.Context, a *entity.SubscriptionAddon) error {
+		if err := a.SetQuantity(req.Quantity, now); err != nil {
+			return err
+		}
+		rows, err := uc.snapshots.ForAddon(ctx, a, now)
+		if err != nil {
+			return err
+		}
+		return uc.deps.Snapshots.ReplaceAddonSnapshots(ctx, a.ID, rows)
+	})
+}
+
+// RemoveAddon melepas add-on beserta snapshot benefitnya.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *SubscriptionUseCase) RemoveAddon(ctx context.Context, subscriptionID, subscriptionAddonID string) (*dto.SubscriptionAddonResponse, error) {
+	now := uc.now()
+	return uc.changeAddon(ctx, subscriptionID, subscriptionAddonID, event.TypeSubscriptionAddonRemoved, "addon_removed", func(ctx context.Context, a *entity.SubscriptionAddon) error {
+		if err := a.Remove(now); err != nil {
+			return err
+		}
+		return uc.deps.Snapshots.ReplaceAddonSnapshots(ctx, a.ID, nil)
+	})
+}
+
+func (uc *SubscriptionUseCase) changeAddon(ctx context.Context, subscriptionID, subscriptionAddonID, eventType, reason string, fn func(ctx context.Context, a *entity.SubscriptionAddon) error) (*dto.SubscriptionAddonResponse, error) {
+	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
+		if !s.Status.IsLive() {
+			return domainerr.New(constant.CodeSubscriptionNotLive)
+		}
+		a, err := uc.deps.SubscriptionAddons.FindByID(ctx, s.ID, subscriptionAddonID)
+		if err != nil {
+			return err
+		}
+		if err := fn(ctx, a); err != nil {
+			return err
+		}
+		if err := uc.deps.SubscriptionAddons.Save(ctx, a); err != nil {
+			return err
+		}
+		return uc.deps.Outbox.Append(ctx, subscriptionAddonEvent(eventType, s, a), entitlementChanged(s, reason, uc.now()))
 	})
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	return uc.get(ctx, subscriptionID)
+	item, err := uc.deps.Query.GetSubscriptionAddon(ctx, subscriptionAddonID)
+	if err != nil {
+		return nil, mapSubscriptionDomainError(err)
+	}
+	resp := toSubscriptionAddonResponse(*item)
+	return &resp, nil
+}
+
+// saveUpdated menyimpan perubahan jadwal / ketentuan yang tidak mengubah status dan plan.
+func (uc *SubscriptionUseCase) saveUpdated(ctx context.Context, s *entity.Subscription) error {
+	if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
+		return err
+	}
+	return uc.deps.Outbox.Append(ctx, changeEvents(s, s.PlanID, s.Status, false, "schedule_changed", uc.now())...)
+}
+
+func (uc *SubscriptionUseCase) result(ctx context.Context, id string, err error) (*dto.SubscriptionResponse, error) {
+	if err != nil {
+		return nil, mapSubscriptionDomainError(err)
+	}
+	return uc.get(ctx, id)
+}
+
+// currentCycle memuat siklus subscription saat ini (boleh sudah nonaktif).
+func (uc *SubscriptionUseCase) currentCycle(ctx context.Context, s *entity.Subscription) (planentity.Cycle, error) {
+	if !s.Status.IsLive() {
+		return planentity.Cycle{}, domainerr.New(constant.CodeSubscriptionNotLive)
+	}
+	p, err := uc.deps.Plans.FindByID(ctx, s.PlanID)
+	if err != nil {
+		return planentity.Cycle{}, err
+	}
+	c, _ := p.CycleByID(s.CycleID)
+	return c, nil
 }
 
 // ListAddons menampilkan add-on subscription. Subscription yang tidak boleh diakses dilaporkan 404.
@@ -254,7 +464,7 @@ func (uc *SubscriptionUseCase) AddAddon(ctx context.Context, subscriptionID stri
 			return err
 		}
 		return uc.deps.Outbox.Append(ctx,
-			subscriptionAddonEvent(s, sa),
+			subscriptionAddonEvent(event.TypeSubscriptionAddonAdded, s, sa),
 			entitlementChanged(s, "addon_added", now))
 	})
 	if err != nil {
@@ -323,21 +533,21 @@ func (uc *SubscriptionUseCase) replacePlanSnapshots(ctx context.Context, s *enti
 
 // planTerms — plan harus ada, aktif, dan solution-nya aktif. cycle kosong → siklus aktif terpendek.
 // Plan ditahan (FOR SHARE) sampai transaksi selesai agar tidak diarsipkan bersamaan.
-func (uc *SubscriptionUseCase) planTerms(ctx context.Context, planID, cycle string) (entity.PlanTerms, error) {
+func (uc *SubscriptionUseCase) planTerms(ctx context.Context, planID, cycle string) (*planentity.Plan, entity.PlanTerms, error) {
 	unavailable := domainerr.New(constant.CodeSubscriptionPlanUnavailable)
 	p, err := uc.deps.Plans.FindByIDForShare(ctx, planID)
 	if err != nil || !p.IsActive {
-		return entity.PlanTerms{}, unavailable
+		return nil, entity.PlanTerms{}, unavailable
 	}
 	sol, err := uc.deps.Solutions.FindByID(ctx, p.SolutionID)
 	if err != nil || !sol.IsActive() {
-		return entity.PlanTerms{}, unavailable
+		return nil, entity.PlanTerms{}, unavailable
 	}
 	c, ok := p.ActiveCycle(cycle)
 	if !ok {
-		return entity.PlanTerms{}, domainerr.New(constant.CodeSubscriptionCycleUnavailable)
+		return nil, entity.PlanTerms{}, domainerr.New(constant.CodeSubscriptionCycleUnavailable)
 	}
-	return entity.PlanTerms{PlanID: p.ID, SolutionID: p.SolutionID, CycleCode: c.Code, Months: c.Months, Price: c.Price, Currency: p.Currency}, nil
+	return p, termsOf(p, c), nil
 }
 
 // addonTerms — add-on harus ada dan aktif (kecocokan solution dicek entity).
@@ -354,6 +564,6 @@ func (uc *SubscriptionUseCase) get(ctx context.Context, id string) (*dto.Subscri
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	resp := toSubscriptionResponse(*item)
+	resp := toSubscriptionResponse(*item, true)
 	return &resp, nil
 }

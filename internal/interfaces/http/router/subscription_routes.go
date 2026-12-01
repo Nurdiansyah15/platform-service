@@ -12,6 +12,7 @@ const scopeEntitlementsRead = "entitlements:read"
 func RegisterSubscriptionRoutes(r Routes, h *api.SubscriptionHandler) {
 	read := r.Authenticated.Group("", middleware.RequireUserOrService(scopeEntitlementsRead))
 	read.GET("/companies/:companyId/subscriptions", h.List)
+	read.GET("/subscriptions/:subscriptionId", h.Get)
 	read.GET("/subscriptions/:subscriptionId/addons", h.ListAddons)
 
 	admin := r.Authenticated.Group("", middleware.RequirePlatformAdmin(), r.Deployment.LicenseManaged())
@@ -19,5 +20,10 @@ func RegisterSubscriptionRoutes(r Routes, h *api.SubscriptionHandler) {
 	admin.POST("/companies/:companyId/subscriptions", h.Create)
 	admin.POST("/subscriptions/:subscriptionId/change-plan", h.ChangePlan)
 	admin.POST("/subscriptions/:subscriptionId/cancel", h.Cancel)
+	admin.PATCH("/subscriptions/:subscriptionId", h.Update)
+	admin.POST("/subscriptions/:subscriptionId/reactivate", h.Reactivate)
+	admin.POST("/subscriptions/:subscriptionId/scheduled-change/cancel", h.CancelScheduledChange)
+	admin.PATCH("/subscriptions/:subscriptionId/addons/:subscriptionAddonId", h.UpdateAddon)
+	admin.DELETE("/subscriptions/:subscriptionId/addons/:subscriptionAddonId", h.RemoveAddon)
 	admin.POST("/subscriptions/:subscriptionId/addons", h.AddAddon)
 }

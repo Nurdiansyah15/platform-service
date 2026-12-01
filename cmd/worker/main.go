@@ -15,6 +15,7 @@ import (
 
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/usecase/mail"
+	"platform-service/internal/app/usecase/subscription"
 	"platform-service/internal/bootstrap"
 	"platform-service/internal/config"
 	"platform-service/internal/infrastructure/database"
@@ -48,6 +49,16 @@ func main() {
 	// Terpisah dari siklus webhook agar keduanya tidak saling menahan.
 	go runCleaner(ctx, "data auth", bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
 	go runCleaner(ctx, "jejak audit", bootstrap.NewAuditLogCleaner(cfg, db), appLogger)
+
+	// On-prem: langganan mengikuti license, tidak diperpanjang platform.
+	if cfg.App.DeploymentMode == config.DeploymentCloud {
+		lifecycle, err := bootstrap.NewSubscriptionLifecycle(cfg, db, appLogger)
+		if err != nil {
+			appLogger.Error("gagal bootstrap siklus langganan", slog.Any("error", err))
+			os.Exit(1)
+		}
+		go runLifecycle(ctx, lifecycle, appLogger)
+	}
 
 	if cfg.Mail.Enabled {
 		mailer, err := bootstrap.NewMailDispatcher(cfg, db, appLogger, nil)
@@ -97,6 +108,32 @@ func runCleaner(ctx context.Context, name string, cleaner port.AuthDataCleaner, 
 			log.Error("pembersihan gagal", slog.String("target", name), slog.Any("error", err))
 		} else if n > 0 {
 			log.Info("pembersihan", slog.String("target", name), slog.Int64("rows", n))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// lifecycleInterval — jeda pemeriksaan akhir periode dan trial.
+const lifecycleInterval = time.Minute
+
+func runLifecycle(ctx context.Context, l *subscription.Lifecycle, log *slog.Logger) {
+	ticker := time.NewTicker(lifecycleInterval)
+	defer ticker.Stop()
+	for {
+		now := time.Now()
+		if n, err := l.RunDue(ctx, now); err != nil && ctx.Err() == nil {
+			log.Error("akhir periode langganan gagal", slog.Int("processed", n), slog.Any("error", err))
+		} else if n > 0 {
+			log.Info("akhir periode langganan", slog.Int("processed", n))
+		}
+		if n, err := l.RemindTrials(ctx, now); err != nil && ctx.Err() == nil {
+			log.Error("pemberitahuan trial gagal", slog.Any("error", err))
+		} else if n > 0 {
+			log.Info("pemberitahuan trial", slog.Int("emails", n))
 		}
 		select {
 		case <-ctx.Done():

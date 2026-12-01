@@ -18,8 +18,8 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 | Company | `company.created`, `.updated` | `company.deleted` |
 | Member | `company_member.added`, `.updated`, `.removed` | — |
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
-| Subscription | `subscription.created`, `.plan_changed`, `.status_changed` | — |
-| Add-on | `subscription_addon.added` | `subscription_addon.updated`, `.removed` |
+| Subscription | `subscription.created`, `.updated`, `.renewed`, `.plan_changed`, `.status_changed` | — |
+| Add-on | `subscription_addon.added`, `.updated`, `.removed` | — |
 | Entitlement | `entitlement.changed` (tanpa nilai entitlement) | — |
 | Role | `role.created`, `.updated`, `.deleted`, `.permissions_changed` | — |
 | Assignment | `role_assignment.created`, `.deleted` | — |
@@ -33,7 +33,7 @@ Perubahan katalog permission tidak menghasilkan event.
 | Event | Dikirim ke solution |
 |---|---|
 | `solution_id` terisi | Solution itu |
-| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`) |
+| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`), atau yang langganannya berhenti bersamaan dengan event itu |
 | Event user (keduanya NULL) | Yang dilanggan company tempat user menjadi member aktif |
 
 - Event user wajib memuat `user_id` di payload.

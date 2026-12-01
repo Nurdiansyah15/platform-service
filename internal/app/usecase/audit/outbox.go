@@ -78,7 +78,9 @@ func entryOf(ev port.OutboxEvent) port.AuditEntry {
 		e.Metadata = map[string]any{"reason": p.Reason, "count": len(p.SessionIDs)}
 	case subevent.SubscriptionPayload:
 		e.TargetType, e.TargetID = constant.TargetSubscription, p.ID
-		e.Metadata = map[string]any{"plan_id": p.PlanID, "status": p.Status}
+		e.Metadata = map[string]any{"plan_id": p.PlanID, "status": p.Status, "billing_cycle": p.BillingCycle,
+			"current_period_end": p.CurrentPeriodEnd, "trial_ends_at": p.TrialEndsAt, "pending_plan_id": p.PendingPlanID,
+			"cancel_at_period_end": p.CancelAtPeriodEnd, "auto_renew": p.AutoRenew}
 	case subevent.SubscriptionAddonPayload:
 		e.TargetType, e.TargetID = constant.TargetSubscription, p.SubscriptionID
 		e.Metadata = map[string]any{"addon_id": p.AddonID, "quantity": p.Quantity, "status": p.Status}

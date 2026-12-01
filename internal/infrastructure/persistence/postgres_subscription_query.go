@@ -26,16 +26,21 @@ var subscriptionSortable = map[string]string{"created_at": "s.created_at", "stat
 
 const subscriptionSelect = `
 	SELECT s.id, s.company_id, s.solution_id, sol.code, s.plan_id, p.code, p.name, s.status, s.billing_cycle,
-		s.current_period_start, s.current_period_end, s.price_at_purchase::text, s.currency, s.created_at, s.updated_at
+		s.current_period_start, s.current_period_end, s.price_at_purchase::text, s.currency, s.created_at, s.updated_at,
+		s.trial_ends_at, s.convert_after_trial, s.auto_renew, s.cancel_at_period_end, s.canceled_at, s.paused_at,
+		s.custom_price::text, s.note, s.pending_plan_id, pp.code, pp.name, pc.code
 	FROM subscriptions s
 	JOIN solutions sol ON sol.id = s.solution_id
-	JOIN plans p ON p.id = s.plan_id`
+	JOIN plans p ON p.id = s.plan_id
+	LEFT JOIN plans pp ON pp.id = s.pending_plan_id
+	LEFT JOIN plan_cycles pc ON pc.id = s.pending_cycle_id`
 
 func scanSubscriptionItem(row interface{ Scan(dest ...any) error }) (port.SubscriptionReadItem, error) {
 	var it port.SubscriptionReadItem
 	err := row.Scan(&it.ID, &it.CompanyID, &it.SolutionID, &it.SolutionCode, &it.PlanID, &it.PlanCode, &it.PlanName,
 		&it.Status, &it.BillingCycle, &it.CurrentPeriodStart, &it.CurrentPeriodEnd, &it.PriceAtPurchase, &it.Currency,
-		&it.CreatedAt, &it.UpdatedAt)
+		&it.CreatedAt, &it.UpdatedAt, &it.TrialEndsAt, &it.ConvertAfterTrial, &it.AutoRenew, &it.CancelAtPeriodEnd,
+		&it.CanceledAt, &it.PausedAt, &it.CustomPrice, &it.Note, &it.PendingPlanID, &it.PendingPlanCode, &it.PendingPlanName, &it.PendingCycle)
 	return it, err
 }
 

@@ -39,6 +39,9 @@ func (r *Renderer) Render(job port.MailJob) (port.MailMessage, error) {
 		Link:     job.Link,
 		Button:   t(job.Template + "_BUTTON"),
 	}
+	if job.Days > 0 {
+		v.Body = fmt.Sprintf(t(job.Template+"_BODY"), app, job.Days)
+	}
 	if name == "" {
 		v.Greeting = t("GREETING_ANONYMOUS")
 	}

@@ -50,7 +50,7 @@ Keputusan desain di luar spec:
 
 - [x] (2026-12-01) Laporan usage untuk benefit `usage_reset = billing_period` menghasilkan 500 bila company tidak memiliki subscription usable. Penyebabnya `DOMAIN_SUBSCRIPTION_NOT_FOUND` tidak dipetakan di usecase usage; baru dapat terjadi sejak GATE-SUBSCRIPTION dinonaktifkan.
 - [x] (2026-12-01) `cancel` dan `change-plan` bersamaan: keduanya 200, tetapi subscription aktif lagi ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
-- [ ] Subscription yang periodenya sudah lewat tetap `active` dan memberi hak penuh ([plan S3](plan/subscription.md#s3--siklus-hidup-subscription)).
+- [x] (2026-12-01) Subscription yang periodenya sudah lewat tetap `active` dan memberi hak penuh ([plan S3](plan/subscription.md#s3--siklus-hidup-subscription)).
 
 ---
 
@@ -450,9 +450,9 @@ Pola sama: usecase + handler + handler test wajib.
 - [ ] `GET /benefits/{benefitId}/plans`, `GET /benefits/{benefitId}/addons`
 
 ### L4 — Subscription
-- [ ] `GET/PATCH /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/reactivate`
-- [ ] `PATCH/DELETE /subscriptions/{subscriptionId}/addons/{subscriptionAddonId}`
-- [ ] Proses otomatis `past_due` dan `expired`
+- [x] `GET/PATCH /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/reactivate`, trial, perpanjangan, ganti plan terjadwal, jeda (2026-12-01, [plan S3](plan/subscription.md#s3--siklus-hidup-subscription))
+- [x] (2026-12-01) `PATCH/DELETE /subscriptions/{subscriptionId}/addons/{subscriptionAddonId}`
+- [x] Proses otomatis `past_due` dan `expired` (2026-12-01)
 
 ### L5 — Entitlement & Usage (read)
 - [ ] `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`

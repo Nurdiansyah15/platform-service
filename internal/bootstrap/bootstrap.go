@@ -195,6 +195,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Logger:    opts.Logger,
 		IssuerURL: cfg.App.IssuerURL, ConsoleURL: cfg.Auth.ConsoleURL,
 	})
+	lifecycle := newLifecycle(cfg, opts.DB, outbox, mailQueue)
 	recoveryUC := newRecoveryUseCase(cfg, recoveryParts{
 		Audit: auditLog, Outbox: outbox,
 		DB: opts.DB, Passwords: passwords, Mail: mailQueue, Revoker: revoker, Guard: loginGuard, Limiter: rateLimiter,
@@ -258,7 +259,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		// Member dikeluarkan → role assignment-nya ikut dihapus.
 		RoleAssignments: assignmentRepo,
 		// Member / company tidak lagi active → sesinya dilepas dari company.
-		Sessions: sessionRepo,
+		Sessions:  sessionRepo,
+		Lifecycle: lifecycle,
 		// AccessPolicy: token service hanya untuk company yang subscribe solution-nya
 		// (GATE-SUBSCRIPTION nonaktif sementara).
 		Subscriptions: subscriptionRepo,
@@ -289,6 +291,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Query:         addonQuery,
 	})
 	subscriptionUC := subscription.NewSubscriptionUseCase(subscription.SubscriptionDeps{
+		Lifecycle:          lifecycle,
+		Trials:             persistence.NewPostgresTrialRepository(opts.DB),
+		CompanyUsage:       persistence.NewPostgresCompanyUsageRepository(opts.DB),
 		Audit:              auditLog,
 		Benefits:           benefitRepo,
 		EffectiveSnapshots: snapshotReader,
@@ -349,7 +354,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		RolePermissions:  rolePermissionRepo,
 	})
 	entitlementResolver := entservice.NewResolver(subscriptionRepo, snapshotReader, companyRepo,
-		subservice.AccessRules{Grace: cfg.Subscription.Grace, ReadOnly: cfg.Subscription.ReadOnly})
+		accessRules(cfg))
 	entitlementUC := entitlement.NewEntitlementUseCase(entitlement.EntitlementDeps{
 		Benefits:      benefitRepo,
 		Solutions:     solutionRepo,
@@ -547,6 +552,42 @@ func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mail
 		// Satu batch (20 email) dikirim berurutan.
 		Lease: cfg.Mail.Timeout*20 + time.Minute,
 	}), nil
+}
+
+func accessRules(cfg *config.Config) subservice.AccessRules {
+	return subservice.AccessRules{Grace: cfg.Subscription.Grace, ReadOnly: cfg.Subscription.ReadOnly}
+}
+
+func newLifecycle(cfg *config.Config, db *sql.DB, outbox port.EventOutbox, mail port.MailQueue) *subscription.Lifecycle {
+	solutions := persistence.NewPostgresSolutionRepository(db)
+	return subscription.NewLifecycle(subscription.LifecycleDeps{
+		Tx:                 persistence.NewPostgresTransactor(db),
+		Outbox:             outbox,
+		Subscriptions:      persistence.NewPostgresSubscriptionRepository(db),
+		SubscriptionAddons: persistence.NewPostgresSubscriptionAddonRepository(db),
+		Snapshots:          persistence.NewPostgresSnapshotRepository(db),
+		BenefitValues:      persistence.NewPostgresBenefitValueSource(db),
+		Trials:             persistence.NewPostgresTrialRepository(db),
+		Plans:              persistence.NewPostgresPlanRepository(db),
+		Rules:              accessRules(cfg),
+		Mail:               mail,
+		Grants:             persistence.NewPostgresGrantReader(db),
+		Users:              persistence.NewPostgresUserRepository(db),
+		Solutions:          solutions,
+		Console:            solutionservice.NewConsoleLocator(solutions, cfg.Auth.ConsoleSolutionCode),
+		ConsoleURL:         cfg.Auth.ConsoleURL,
+		Locale:             "id", // bahasa console; worker tidak punya bahasa request
+	})
+}
+
+// NewSubscriptionLifecycle merangkai proses akhir periode dan pemberitahuan trial untuk cmd/worker (dan test).
+func NewSubscriptionLifecycle(cfg *config.Config, db *sql.DB, logger *slog.Logger) (*subscription.Lifecycle, error) {
+	mail, err := newMailOutbox(cfg, db)
+	if err != nil {
+		return nil, err
+	}
+	outbox := audit.NewOutbox(persistence.NewPostgresEventOutbox(), persistence.NewPostgresAuditLog(db, logger))
+	return newLifecycle(cfg, db, outbox, mail), nil
 }
 
 // NewAuthDataCleaner merangkai pembersih data keamanan untuk cmd/worker (dan test).

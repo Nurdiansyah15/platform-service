@@ -89,7 +89,7 @@ func (h *SubscriptionHandler) List(c *gin.Context) {
 // ChangePlan godoc
 //
 //	@Summary		Change subscription plan
-//	@Description	Mengganti snapshot benefit plan. Periode baru dimulai saat ini.
+//	@Description	Tanpa effective: langsung berlaku bila tidak ada hak yang berkurang, selain itu di akhir periode. Perubahan langsung memulai periode baru, kecuali saat trial (tanggal akhirnya tetap). 409 dengan daftar benefit bila pemakaian tidak muat; force melewatinya.
 //	@Tags			Subscriptions
 //	@Security		BearerAuth
 //	@Accept			json
@@ -134,7 +134,15 @@ func (h *SubscriptionHandler) Cancel(c *gin.Context) {
 		httperror.Handle(c, err)
 		return
 	}
-	resp, err := h.useCase.Cancel(c.Request.Context(), param.SubscriptionID)
+	var req dto.CancelSubscriptionRequest
+	// Body opsional: tanpa body = seketika.
+	if c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			httperror.Handle(c, err)
+			return
+		}
+	}
+	resp, err := h.useCase.Cancel(c.Request.Context(), param.SubscriptionID, req)
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -229,4 +237,171 @@ func (h *SubscriptionHandler) ApplyPlan(c *gin.Context) {
 		return
 	}
 	respond.OK(c, "plan applied", resp)
+}
+
+// Get godoc
+//
+//	@Summary		Get subscription
+//	@Description	note hanya terisi untuk platform admin.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId} [get]
+func (h *SubscriptionHandler) Get(c *gin.Context) {
+	var param dto.SubscriptionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Get(c.Request.Context(), actor, param.SubscriptionID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "subscription", resp)
+}
+
+// Update godoc
+//
+//	@Summary		Update subscription terms
+//	@Description	Perpanjangan otomatis, akhir periode atau trial, harga khusus, dan catatan internal. Akhir periode baru mengaktifkan lagi past_due.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Param			body	body	dto.UpdateSubscriptionRequest	true	"Body"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId} [patch]
+func (h *SubscriptionHandler) Update(c *gin.Context) {
+	var param dto.SubscriptionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.UpdateSubscriptionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.Update(c.Request.Context(), param.SubscriptionID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "subscription updated", resp)
+}
+
+// Reactivate godoc
+//
+//	@Summary		Reactivate subscription
+//	@Description	Mencabut pembatalan terjadwal, atau melanjutkan past_due dengan periode yang disambung. Subscription yang sudah berakhir ditolak 409.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId}/reactivate [post]
+func (h *SubscriptionHandler) Reactivate(c *gin.Context) {
+	var param dto.SubscriptionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.Reactivate(c.Request.Context(), param.SubscriptionID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "subscription reactivated", resp)
+}
+
+// CancelScheduledChange godoc
+//
+//	@Summary		Cancel scheduled plan change
+//	@Description	409 bila tidak ada perubahan terjadwal.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId}/scheduled-change/cancel [post]
+func (h *SubscriptionHandler) CancelScheduledChange(c *gin.Context) {
+	var param dto.SubscriptionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.CancelScheduledChange(c.Request.Context(), param.SubscriptionID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "scheduled change canceled", resp)
+}
+
+// UpdateAddon godoc
+//
+//	@Summary		Update subscription add-on
+//	@Description	Mengubah jumlah dan menyalin ulang benefit add-on. Harga satuan saat pembelian tetap.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Param			subscriptionAddonId	path	string	true	"Subscription add-on ID"
+//	@Param			body	body	dto.UpdateSubscriptionAddonRequest	true	"Body"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionAddonResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId}/addons/{subscriptionAddonId} [patch]
+func (h *SubscriptionHandler) UpdateAddon(c *gin.Context) {
+	var param dto.SubscriptionAddonIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.UpdateSubscriptionAddonRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.UpdateAddon(c.Request.Context(), param.SubscriptionID, param.SubscriptionAddonID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "add-on updated", resp)
+}
+
+// RemoveAddon godoc
+//
+//	@Summary		Remove subscription add-on
+//	@Description	Melepas add-on beserta benefitnya. Dapat dipasang lagi.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			subscriptionId	path	string	true	"Subscription ID"
+//	@Param			subscriptionAddonId	path	string	true	"Subscription add-on ID"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SubscriptionAddonResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions/{subscriptionId}/addons/{subscriptionAddonId} [delete]
+func (h *SubscriptionHandler) RemoveAddon(c *gin.Context) {
+	var param dto.SubscriptionAddonIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.RemoveAddon(c.Request.Context(), param.SubscriptionID, param.SubscriptionAddonID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "add-on removed", resp)
 }

@@ -1,0 +1,23 @@
+DROP INDEX idx_subscriptions_due;
+DROP INDEX idx_subscriptions_pending_plan_id;
+
+ALTER TABLE subscriptions
+    DROP CONSTRAINT ck_subscriptions_custom_price,
+    DROP CONSTRAINT ck_subscriptions_trial,
+    DROP CONSTRAINT ck_subscriptions_pending,
+    DROP CONSTRAINT ck_subscriptions_anchor_day,
+    DROP CONSTRAINT fk_subscriptions_pending_cycle,
+    DROP CONSTRAINT fk_subscriptions_pending_plan,
+    DROP CONSTRAINT fk_subscriptions_plan_cycle,
+    DROP COLUMN note,
+    DROP COLUMN custom_price,
+    DROP COLUMN paused_at,
+    DROP COLUMN canceled_at,
+    DROP COLUMN cancel_at_period_end,
+    DROP COLUMN pending_cycle_id,
+    DROP COLUMN pending_plan_id,
+    DROP COLUMN auto_renew,
+    DROP COLUMN convert_after_trial,
+    DROP COLUMN trial_ends_at,
+    DROP COLUMN anchor_day,
+    DROP COLUMN plan_cycle_id;

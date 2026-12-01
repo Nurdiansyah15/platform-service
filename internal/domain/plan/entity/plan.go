@@ -192,6 +192,16 @@ func (p *Plan) ActiveCycle(code string) (Cycle, bool) {
 	return Cycle{}, false
 }
 
+// CycleByID mencari siklus termasuk yang nonaktif (masih dirujuk subscription berjalan).
+func (p *Plan) CycleByID(id string) (Cycle, bool) {
+	for _, c := range p.Cycles {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return Cycle{}, false
+}
+
 func (p *Plan) validate() error {
 	if p.Name == "" || utf8.RuneCountInString(p.Name) > constant.NameMaxLength {
 		return domainerr.New(constant.CodePlanNameInvalid)

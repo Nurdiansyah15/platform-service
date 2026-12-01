@@ -147,6 +147,19 @@ func (r *PostgresPlanRepository) cycles(ctx context.Context, planID string) ([]e
 	return out, rows.Err()
 }
 
+func (r *PostgresPlanRepository) FindDefaultForShare(ctx context.Context, solutionID string) (*entity.Plan, error) {
+	var id string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT id FROM plans WHERE solution_id = $1 AND is_default FOR SHARE`, solutionID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodePlanQueryFailed, err)
+	}
+	return r.find(ctx, id, "")
+}
+
 func (r *PostgresPlanRepository) ClearDefault(ctx context.Context, solutionID, exceptPlanID string) error {
 	if _, err := execFromContext(ctx, r.db).ExecContext(ctx,
 		`UPDATE plans SET is_default = FALSE WHERE solution_id = $1 AND id <> $2 AND is_default`, solutionID, exceptPlanID); err != nil {
@@ -158,7 +171,7 @@ func (r *PostgresPlanRepository) ClearDefault(ctx context.Context, solutionID, e
 func (r *PostgresPlanRepository) HasLiveSubscription(ctx context.Context, planID string) (bool, error) {
 	var ok bool
 	if err := execFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM subscriptions WHERE plan_id = $1 AND status = ANY($2::text[]))`,
+		`SELECT EXISTS (SELECT 1 FROM subscriptions WHERE $1 IN (plan_id, pending_plan_id) AND status = ANY($2::text[]))`,
 		planID, subvo.LiveStatuses).Scan(&ok); err != nil {
 		return false, domainerr.Wrap(constant.CodePlanQueryFailed, err)
 	}

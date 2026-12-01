@@ -30,6 +30,18 @@ type SubscriptionReadItem struct {
 	Currency           string
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	TrialEndsAt        *time.Time
+	ConvertAfterTrial  bool
+	AutoRenew          bool
+	CancelAtPeriodEnd  bool
+	CanceledAt         *time.Time
+	PausedAt           *time.Time
+	CustomPrice        *string
+	Note               *string
+	PendingPlanID      *string
+	PendingPlanCode    *string
+	PendingPlanName    *string
+	PendingCycle       *string
 }
 
 type SubscriptionAddonReadItem struct {

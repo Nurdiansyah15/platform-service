@@ -588,6 +588,16 @@ definitions:
         example: yearly
         maxLength: 30
         type: string
+      effective:
+        description: 'Effective — now atau period_end. Kosong: now bila tidak ada
+          hak yang berkurang, selain itu period_end. Saat trial selalu now.'
+        enum:
+        - now
+        - period_end
+        type: string
+      force:
+        description: Force melewati pemeriksaan pemakaian.
+        type: boolean
       plan_id:
         type: string
     required:
@@ -1070,14 +1080,33 @@ definitions:
     type: object
   dto.CreateSubscriptionRequest:
     properties:
+      auto_renew:
+        description: AutoRenew — default true. false = kontrak bertanggal.
+        type: boolean
+      convert_after_trial:
+        description: 'ConvertAfterTrial — trial berakhir menjadi active di plan ini.
+          Tanpa ini: plan default, lalu expired.'
+        type: boolean
+      current_period_end:
+        description: CurrentPeriodEnd — akhir periode yang sedang berjalan (impor).
+          Tidak berlaku untuk trialing.
+        type: string
       current_period_start:
         description: CurrentPeriodStart — default sekarang. current_period_end dihitung
           dari siklus plan.
+        type: string
+      custom_price:
+        description: CustomPrice — menggantikan harga siklus selama plan ini dipakai.
+        example: "125000.00"
         type: string
       cycle:
         description: Cycle — kode siklus plan. Kosong = siklus aktif terpendek.
         example: monthly
         maxLength: 30
+        type: string
+      note:
+        description: Note — catatan internal, hanya terlihat platform admin.
+        maxLength: 2000
         type: string
       plan_id:
         type: string
@@ -1086,6 +1115,10 @@ definitions:
         enum:
         - active
         - trialing
+        type: string
+      trial_ends_at:
+        description: 'TrialEndsAt — default current_period_start + trial_days plan.
+          Pada status active: trial yang sudah terpakai (impor).'
         type: string
     required:
     - plan_id
@@ -2026,6 +2059,19 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.ScheduledChangeResponse:
+    properties:
+      billing_cycle:
+        type: string
+      effective_at:
+        type: string
+      plan_code:
+        type: string
+      plan_id:
+        type: string
+      plan_name:
+        type: string
+    type: object
   dto.ScopeTypeDefinition:
     properties:
       code:
@@ -2232,11 +2278,19 @@ definitions:
     type: object
   dto.SubscriptionResponse:
     properties:
+      auto_renew:
+        type: boolean
       billing_cycle:
         description: kode siklus plan
         type: string
+      cancel_at_period_end:
+        type: boolean
+      canceled_at:
+        type: string
       company_id:
         type: string
+      convert_after_trial:
+        type: boolean
       created_at:
         type: string
       currency:
@@ -2245,7 +2299,15 @@ definitions:
         type: string
       current_period_start:
         type: string
+      custom_price:
+        type: string
       id:
+        type: string
+      note:
+        description: Note hanya terisi untuk platform admin.
+        type: string
+      paused_at:
+        description: PausedAt — masa berjalan dihentikan selama company suspended.
         type: string
       plan_code:
         type: string
@@ -2256,11 +2318,18 @@ definitions:
       price_at_purchase:
         example: "150000.00"
         type: string
+      scheduled_change:
+        allOf:
+        - $ref: '#/definitions/dto.ScheduledChangeResponse'
+        description: ScheduledChange — perubahan plan di akhir periode; null bila
+          tidak ada.
       solution_code:
         type: string
       solution_id:
         type: string
       status:
+        type: string
+      trial_ends_at:
         type: string
       updated_at:
         type: string
@@ -2803,6 +2872,34 @@ definitions:
         enum:
         - active
         - inactive
+        type: string
+    type: object
+  dto.UpdateSubscriptionAddonRequest:
+    properties:
+      quantity:
+        maximum: 1000000
+        minimum: 1
+        type: integer
+    required:
+    - quantity
+    type: object
+  dto.UpdateSubscriptionRequest:
+    properties:
+      auto_renew:
+        type: boolean
+      current_period_end:
+        description: CurrentPeriodEnd — akhir periode baru (di masa depan); mengaktifkan
+          lagi past_due. Tidak berlaku saat trial.
+        type: string
+      custom_price:
+        description: CustomPrice — null melepas harga khusus.
+        example: "125000.00"
+        type: string
+      note:
+        maxLength: 2000
+        type: string
+      trial_ends_at:
+        description: TrialEndsAt — hanya saat trial.
         type: string
     type: object
   dto.UpdateUserRequest:
@@ -9505,6 +9602,106 @@ paths:
       summary: Create webhook endpoint
       tags:
       - Webhooks
+  /api/v1/subscriptions/{subscriptionId}:
+    get:
+      description: note hanya terisi untuk platform admin.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get subscription
+      tags:
+      - Subscriptions
+    patch:
+      consumes:
+      - application/json
+      description: Perpanjangan otomatis, akhir periode atau trial, harga khusus,
+        dan catatan internal. Akhir periode baru mengaktifkan lagi past_due.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateSubscriptionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update subscription terms
+      tags:
+      - Subscriptions
   /api/v1/subscriptions/{subscriptionId}/addons:
     get:
       parameters:
@@ -9602,6 +9799,116 @@ paths:
       summary: Add add-on to subscription
       tags:
       - Subscriptions
+  /api/v1/subscriptions/{subscriptionId}/addons/{subscriptionAddonId}:
+    delete:
+      description: Melepas add-on beserta benefitnya. Dapat dipasang lagi.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      - description: Subscription add-on ID
+        in: path
+        name: subscriptionAddonId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionAddonResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Remove subscription add-on
+      tags:
+      - Subscriptions
+    patch:
+      consumes:
+      - application/json
+      description: Mengubah jumlah dan menyalin ulang benefit add-on. Harga satuan
+        saat pembelian tetap.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      - description: Subscription add-on ID
+        in: path
+        name: subscriptionAddonId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateSubscriptionAddonRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionAddonResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update subscription add-on
+      tags:
+      - Subscriptions
   /api/v1/subscriptions/{subscriptionId}/cancel:
     post:
       parameters:
@@ -9651,7 +9958,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Mengganti snapshot benefit plan. Periode baru dimulai saat ini.
+      description: 'Tanpa effective: langsung berlaku bila tidak ada hak yang berkurang,
+        selain itu di akhir periode. Perubahan langsung memulai periode baru, kecuali
+        saat trial (tanggal akhirnya tetap). 409 dengan daftar benefit bila pemakaian
+        tidak muat; force melewatinya.'
       parameters:
       - description: Subscription ID
         in: path
@@ -9699,6 +10009,99 @@ paths:
       security:
       - BearerAuth: []
       summary: Change subscription plan
+      tags:
+      - Subscriptions
+  /api/v1/subscriptions/{subscriptionId}/reactivate:
+    post:
+      description: Mencabut pembatalan terjadwal, atau melanjutkan past_due dengan
+        periode yang disambung. Subscription yang sudah berakhir ditolak 409.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Reactivate subscription
+      tags:
+      - Subscriptions
+  /api/v1/subscriptions/{subscriptionId}/scheduled-change/cancel:
+    post:
+      description: 409 bila tidak ada perubahan terjadwal.
+      parameters:
+      - description: Subscription ID
+        in: path
+        name: subscriptionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Cancel scheduled plan change
       tags:
       - Subscriptions
   /api/v1/users:

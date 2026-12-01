@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"platform-service/internal/domain/subscription/entity"
 )
@@ -16,14 +17,33 @@ type SubscriptionRepository interface {
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Subscription, error)
 	// FindLive mengembalikan subscription trialing / active / past_due company untuk solution.
 	FindLive(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error)
+	// ListLiveByCompanyForUpdate mengunci semua subscription live company.
+	ListLiveByCompanyForUpdate(ctx context.Context, companyID string) ([]*entity.Subscription, error)
+	// ClaimDue mengunci satu subscription yang jatuh tempo (lihat Subscription.Due; past_due setelah
+	// pastDueUntil) dan tidak sedang dikunci pihak lain, di luar skip. Tidak ada → nil, nil.
+	ClaimDue(ctx context.Context, now, pastDueUntil time.Time, skip []string) (*entity.Subscription, error)
+	// ListTrialsEnding — ID subscription trialing yang berakhir di (now, until] dan tidak dijeda / akan batal.
+	ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error)
 	// ListLiveIDsByPlan — ID subscription live yang memakai plan.
 	ListLiveIDsByPlan(ctx context.Context, planID string) ([]string, error)
+}
+
+// TrialRepository mencatat pemakaian trial.
+type TrialRepository interface {
+	// Record mencatat trial; sudah pernah dipakai → CodeSubscriptionTrialUsed.
+	Record(ctx context.Context, companyID, solutionID, subscriptionID string) error
+	// MarkReminded mencatat pemberitahuan; false bila sudah pernah dikirim untuk tanggal akhir itu.
+	MarkReminded(ctx context.Context, subscriptionID string, trialEndsAt time.Time, days int) (bool, error)
 }
 
 type SubscriptionAddonRepository interface {
 	Save(ctx context.Context, a *entity.SubscriptionAddon) error
 	// Find mencari baris (subscription_id, addon_id) apa pun statusnya.
 	Find(ctx context.Context, subscriptionID, addonID string) (*entity.SubscriptionAddon, error)
+	// FindByID mencari baris milik subscription apa pun statusnya.
+	FindByID(ctx context.Context, subscriptionID, id string) (*entity.SubscriptionAddon, error)
+	// ListActive — add-on aktif subscription.
+	ListActive(ctx context.Context, subscriptionID string) ([]*entity.SubscriptionAddon, error)
 }
 
 type SnapshotRepository interface {

@@ -10303,6 +10303,168 @@
                 }
             }
         },
+        "/api/v1/subscriptions/{subscriptionId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "note hanya terisi untuk platform admin.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Get subscription",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Perpanjangan otomatis, akhir periode atau trial, harga khusus, dan catatan internal. Akhir periode baru mengaktifkan lagi past_due.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Update subscription terms",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateSubscriptionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/subscriptions/{subscriptionId}/addons": {
             "get": {
                 "security": [
@@ -10461,6 +10623,182 @@
                 }
             }
         },
+        "/api/v1/subscriptions/{subscriptionId}/addons/{subscriptionAddonId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Melepas add-on beserta benefitnya. Dapat dipasang lagi.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Remove subscription add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Subscription add-on ID",
+                        "name": "subscriptionAddonId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionAddonResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mengubah jumlah dan menyalin ulang benefit add-on. Harga satuan saat pembelian tetap.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Update subscription add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Subscription add-on ID",
+                        "name": "subscriptionAddonId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateSubscriptionAddonRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionAddonResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/subscriptions/{subscriptionId}/cancel": {
             "post": {
                 "security": [
@@ -10543,7 +10881,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Mengganti snapshot benefit plan. Periode baru dimulai saat ini.",
+                "description": "Tanpa effective: langsung berlaku bila tidak ada hak yang berkurang, selain itu di akhir periode. Perubahan langsung memulai periode baru, kecuali saat trial (tanggal akhirnya tetap). 409 dengan daftar benefit bila pemakaian tidak muat; force melewatinya.",
                 "consumes": [
                     "application/json"
                 ],
@@ -10570,6 +10908,158 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ChangePlanRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/subscriptions/{subscriptionId}/reactivate": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mencabut pembatalan terjadwal, atau melanjutkan past_due dengan periode yang disambung. Subscription yang sudah berakhir ditolak 409.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Reactivate subscription",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SubscriptionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/subscriptions/{subscriptionId}/scheduled-change/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "409 bila tidak ada perubahan terjadwal.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Cancel scheduled plan change",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subscription ID",
+                        "name": "subscriptionId",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -12587,6 +13077,18 @@
                     "maxLength": 30,
                     "example": "yearly"
                 },
+                "effective": {
+                    "description": "Effective — now atau period_end. Kosong: now bila tidak ada hak yang berkurang, selain itu period_end. Saat trial selalu now.",
+                    "type": "string",
+                    "enum": [
+                        "now",
+                        "period_end"
+                    ]
+                },
+                "force": {
+                    "description": "Force melewati pemeriksaan pemakaian.",
+                    "type": "boolean"
+                },
                 "plan_id": {
                     "type": "string"
                 }
@@ -13238,15 +13740,37 @@
                 "plan_id"
             ],
             "properties": {
+                "auto_renew": {
+                    "description": "AutoRenew — default true. false = kontrak bertanggal.",
+                    "type": "boolean"
+                },
+                "convert_after_trial": {
+                    "description": "ConvertAfterTrial — trial berakhir menjadi active di plan ini. Tanpa ini: plan default, lalu expired.",
+                    "type": "boolean"
+                },
+                "current_period_end": {
+                    "description": "CurrentPeriodEnd — akhir periode yang sedang berjalan (impor). Tidak berlaku untuk trialing.",
+                    "type": "string"
+                },
                 "current_period_start": {
                     "description": "CurrentPeriodStart — default sekarang. current_period_end dihitung dari siklus plan.",
                     "type": "string"
+                },
+                "custom_price": {
+                    "description": "CustomPrice — menggantikan harga siklus selama plan ini dipakai.",
+                    "type": "string",
+                    "example": "125000.00"
                 },
                 "cycle": {
                     "description": "Cycle — kode siklus plan. Kosong = siklus aktif terpendek.",
                     "type": "string",
                     "maxLength": 30,
                     "example": "monthly"
+                },
+                "note": {
+                    "description": "Note — catatan internal, hanya terlihat platform admin.",
+                    "type": "string",
+                    "maxLength": 2000
                 },
                 "plan_id": {
                     "type": "string"
@@ -13258,6 +13782,10 @@
                         "active",
                         "trialing"
                     ]
+                },
+                "trial_ends_at": {
+                    "description": "TrialEndsAt — default current_period_start + trial_days plan. Pada status active: trial yang sudah terpakai (impor).",
+                    "type": "string"
                 }
             }
         },
@@ -14604,6 +15132,26 @@
                 }
             }
         },
+        "dto.ScheduledChangeResponse": {
+            "type": "object",
+            "properties": {
+                "billing_cycle": {
+                    "type": "string"
+                },
+                "effective_at": {
+                    "type": "string"
+                },
+                "plan_code": {
+                    "type": "string"
+                },
+                "plan_id": {
+                    "type": "string"
+                },
+                "plan_name": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.ScopeTypeDefinition": {
             "type": "object",
             "required": [
@@ -14906,12 +15454,24 @@
         "dto.SubscriptionResponse": {
             "type": "object",
             "properties": {
+                "auto_renew": {
+                    "type": "boolean"
+                },
                 "billing_cycle": {
                     "description": "kode siklus plan",
                     "type": "string"
                 },
+                "cancel_at_period_end": {
+                    "type": "boolean"
+                },
+                "canceled_at": {
+                    "type": "string"
+                },
                 "company_id": {
                     "type": "string"
+                },
+                "convert_after_trial": {
+                    "type": "boolean"
                 },
                 "created_at": {
                     "type": "string"
@@ -14925,7 +15485,18 @@
                 "current_period_start": {
                     "type": "string"
                 },
+                "custom_price": {
+                    "type": "string"
+                },
                 "id": {
+                    "type": "string"
+                },
+                "note": {
+                    "description": "Note hanya terisi untuk platform admin.",
+                    "type": "string"
+                },
+                "paused_at": {
+                    "description": "PausedAt — masa berjalan dihentikan selama company suspended.",
                     "type": "string"
                 },
                 "plan_code": {
@@ -14941,6 +15512,14 @@
                     "type": "string",
                     "example": "150000.00"
                 },
+                "scheduled_change": {
+                    "description": "ScheduledChange — perubahan plan di akhir periode; null bila tidak ada.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dto.ScheduledChangeResponse"
+                        }
+                    ]
+                },
                 "solution_code": {
                     "type": "string"
                 },
@@ -14948,6 +15527,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trial_ends_at": {
                     "type": "string"
                 },
                 "updated_at": {
@@ -15688,6 +16270,44 @@
                         "active",
                         "inactive"
                     ]
+                }
+            }
+        },
+        "dto.UpdateSubscriptionAddonRequest": {
+            "type": "object",
+            "required": [
+                "quantity"
+            ],
+            "properties": {
+                "quantity": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 1
+                }
+            }
+        },
+        "dto.UpdateSubscriptionRequest": {
+            "type": "object",
+            "properties": {
+                "auto_renew": {
+                    "type": "boolean"
+                },
+                "current_period_end": {
+                    "description": "CurrentPeriodEnd — akhir periode baru (di masa depan); mengaktifkan lagi past_due. Tidak berlaku saat trial.",
+                    "type": "string"
+                },
+                "custom_price": {
+                    "description": "CustomPrice — null melepas harga khusus.",
+                    "type": "string",
+                    "example": "125000.00"
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                },
+                "trial_ends_at": {
+                    "description": "TrialEndsAt — hanya saat trial.",
+                    "type": "string"
                 }
             }
         },

@@ -33,13 +33,13 @@ func TestPostgresSubscriptionRepositories(t *testing.T) {
 
 		subs := persistence.NewPostgresSubscriptionRepository(testDB)
 		snapshots := persistence.NewPostgresSnapshotRepository(testDB)
-		terms := entity.PlanTerms{PlanID: p.ID, SolutionID: solutionID, CycleCode: p.Cycles[0].Code, Months: p.Cycles[0].Months, Price: p.Cycles[0].Price, Currency: p.Currency}
+		terms := entity.PlanTerms{PlanID: p.ID, SolutionID: solutionID, CycleID: p.Cycles[0].ID, CycleCode: p.Cycles[0].Code, Months: p.Cycles[0].Months, Price: p.Cycles[0].Price, Currency: p.Currency}
 
 		ok, err := subs.HasUsable(ctx, tn.ID, solutionID)
 		require.NoError(t, err)
 		assert.False(t, ok)
 
-		s, err := entity.NewSubscription(tn.ID, terms, "", time.Now(), time.Now())
+		s, err := entity.NewSubscription(entity.NewSubscriptionParams{CompanyID: tn.ID, Plan: terms}, time.Now())
 		require.NoError(t, err)
 		require.NoError(t, subs.Save(ctx, s))
 
@@ -62,7 +62,7 @@ func TestPostgresSubscriptionRepositories(t *testing.T) {
 		require.NoError(t, err)
 
 		// Subscription live kedua untuk company+solution ditolak.
-		second, err := entity.NewSubscription(tn.ID, terms, "", time.Now(), time.Now())
+		second, err := entity.NewSubscription(entity.NewSubscriptionParams{CompanyID: tn.ID, Plan: terms}, time.Now())
 		require.NoError(t, err)
 		_, err = tx.ExecContext(ctx, `SAVEPOINT dup_live`)
 		require.NoError(t, err)

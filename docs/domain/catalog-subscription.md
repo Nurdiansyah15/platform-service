@@ -1,6 +1,6 @@
 # Katalog & Subscription
 
-Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)).
+Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_trials`, `subscription_trial_reminders`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)).
 
 ## Solution
 
@@ -16,7 +16,7 @@ Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits
 - Add-on memakai satu harga dan `billing_cycle` (`monthly`, `yearly`). Mata uang default IDR.
 - Harga adalah informasi katalog; platform tidak menghitung tagihan. `price_model`: `flat`, `per_unit` (wajib `unit_benefit_id`, benefit angka aktif), `custom`.
 - `is_default` maksimal satu per solution. Menetapkannya memindahkan tanda dari plan lain. Plan default harus aktif dan tidak dapat diarsipkan.
-- `self_service` hanya untuk plan `is_public`. `trial_days` dan `self_service` baru dipakai di [S3 dan S5](../plan/subscription.md).
+- `self_service` hanya untuk plan `is_public`. `self_service` baru dipakai di [S5](../plan/subscription.md).
 - Non-admin hanya melihat plan dan add-on yang `is_active`, beserta siklus yang aktif. Plan tidak publik hanya terlihat oleh platform admin dan token service solution pemiliknya.
 - `DELETE` mengarsipkan; ditolak 409 selama dipakai subscription live. Pembuatan subscription menahan baris plan (`FOR SHARE`), sehingga arsip bersamaan tidak lolos.
 - `PUT`/`DELETE .../benefits/{benefitId}` mengubah satu nilai.
@@ -54,11 +54,58 @@ Nilai benefit angka wajib ≥ 0, kecuali `-1` yang berarti **unlimited**. Nilai 
 | `expired` | Tidak | Tidak |
 
 - Maksimal satu subscription *live* per company per solution, dijaga partial unique index.
-- Subscription dikelola platform admin. Belum ada integrasi pembayaran maupun proses otomatis untuk `past_due` dan `expired`.
+- Subscription dikelola platform admin. Belum ada integrasi pembayaran.
 - Setiap perubahan subscription memuat dan mengunci barisnya di dalam transaksi (`SubscriptionUseCase.withSubscription`). Pembuatan mengunci baris company.
 - Siklus dipilih lewat `cycle`; kosong berarti siklus aktif terpendek. Kodenya disimpan di `billing_cycle`. Ganti siklus pada plan yang sama memakai `change-plan`.
-- Akhir periode adalah tanggal mulai ditambah `months` siklus, dijepit ke akhir bulan (31 Januari menjadi 28 Februari).
+- Akhir periode adalah tanggal mulai ditambah `months` siklus. Tanggalnya mengikuti `anchor_day`, dijepit ke akhir bulan: 31 Januari, 28 Februari, 31 Maret.
+- Harga khusus (`custom_price`) menggantikan harga siklus sampai plan-nya diganti. `note` hanya terlihat platform admin, dan tidak masuk event maupun audit.
+- Impor: `current_period_start`, `current_period_end`, `trial_ends_at`, dan `custom_price` dapat diisi saat membuat. `trial_ends_at` pada status `active` berarti trial sudah terpakai.
 - Add-on yang dibatalkan lalu dipasang lagi mengaktifkan ulang baris lamanya.
+
+### Akhir periode
+
+Diproses `cmd/worker` setiap menit (`subscription.Lifecycle.RunDue`), hanya di `cloud`. Satu transaksi per subscription dengan `FOR UPDATE SKIP LOCKED`, sehingga aman multi-replika. Yang gagal dilewati dan dicoba lagi di siklus berikutnya. Bila worker sempat mati, beberapa periode dikejar sekaligus dan menghasilkan satu event.
+
+Aturan teratas yang cocok dipakai.
+
+| Keadaan di akhir periode | Hasil |
+|---|---|
+| `cancel_at_period_end` | `canceled` |
+| Trial tanpa pilihan plan | `active` di plan default; tanpa plan default `expired` |
+| Ada plan terjadwal | `active` di plan itu |
+| Trial dengan pilihan plan | `active` di plan itu |
+| `auto_renew = false` | `past_due`, lalu `expired` setelah `SUBSCRIPTION_READ_ONLY` |
+| Lainnya | Periode baru dengan plan dan siklus yang sama, dengan harga siklus terkini |
+
+- Periode baru selalu menyambung dari akhir periode lama.
+- Plan atau siklus yang sudah nonaktif tetap diperpanjang. Plan yang masih dipakai atau dijadwalkan tidak dapat diarsipkan.
+
+### Trial
+
+- Dimulai dengan `status: trialing`. Lamanya `trial_days` plan, atau `trial_ends_at`. Periode berjalan sama dengan masa trial.
+- Sekali per company per solution, dijaga primary key `subscription_trials` dan tidak terhapus oleh pembatalan.
+- `change-plan` saat trial langsung berlaku, mempertahankan tanggal akhir, dan menetapkan `convert_after_trial`. Memilih plan yang sama berarti menerimanya.
+- Pemegang `company.manage` dengan email terverifikasi diberi tahu 7 dan 1 hari sebelum trial berakhir, sekali per tanggal akhir.
+
+### Ganti plan
+
+- `effective`: `now` atau `period_end`. Kosong berarti `now` bila tidak ada hak yang berkurang (termasuk add-on), selain itu `period_end`. Dibandingkan dari benefit, bukan harga.
+- `now` memulai periode baru dan mencabut semua jadwal. `period_end` hanya untuk `active`; memilih lagi menggantikan yang lama, dan `scheduled-change/cancel` membatalkannya.
+- Ditolak 409 bila pemakaian benefit yang berkurang melebihi batas barunya, beserta daftarnya di `errors.benefits`. `force` melewatinya. Pemakaian yang mulai dari nol saat perubahan berlaku tidak diperiksa. Akhir trial dan perpanjangan tidak pernah ditolak.
+
+### Batal dan aktifkan lagi
+
+- `cancel` seketika, atau `at_period_end`. `reactivate` mencabut pembatalan terjadwal, atau melanjutkan `past_due` dengan periode yang disambung sampai melewati sekarang. Subscription yang sudah berakhir tidak dapat dihidupkan; buat yang baru.
+
+### Status company
+
+Diterapkan dalam transaksi yang sama dengan perubahan status (`Lifecycle.CompanyStatusChanged`), setelah baris company dikunci.
+
+| Status baru | Subscription live |
+|---|---|
+| `suspended` | Dijeda (`paused_at`): tidak diproses worker, akses paling tinggi `read_only` |
+| `active` | Dilanjutkan; akhir periode yang belum lewat saat dijeda digeser selama jeda |
+| `closed` | `canceled`; tidak hidup lagi bila company dibuka kembali |
 
 ## Snapshot
 
@@ -70,7 +117,9 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 | `POST /plans/{id}/apply` | Salin ulang benefit plan ke semua subscription live plan itu |
 | Plan diganti | Hapus snapshot plan lama, salin plan baru |
 | Add-on dipasang | Salin benefit add-on |
-| Add-on dibatalkan | Hapus snapshot add-on (endpoint-nya [belum tersedia](../roadmap.md)) |
+| Jumlah add-on diubah | Salin ulang benefit add-on |
+| Add-on dilepas | Hapus snapshot add-on |
+| Periode diperpanjang, trial berakhir, `past_due` diaktifkan lagi | Salin ulang benefit plan dan semua add-on aktif |
 | Subscription dibatalkan | Snapshot dipertahankan sebagai histori |
 
 `POST /plans/{id}/apply` memproses tiap subscription dalam transaksinya sendiri dan melewati yang sudah sama, sehingga aman diulang. Harga, periode, dan add-on tidak berubah. Dengan `dry_run`, hanya melaporkan jumlah yang berubah dan company yang haknya berkurang (`entitlement/service.IsReduced`, dihitung termasuk add-on). Yang berubah menghasilkan `entitlement.changed` dengan `reason = plan_applied`.

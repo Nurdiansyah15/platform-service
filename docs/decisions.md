@@ -55,6 +55,10 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | S2 | Siklus dan harga terpisah dari plan; siklus hanya dinonaktifkan, masanya tidak dapat diubah (2026-12-01) | Periode langganan dihitung dari siklus; satu plan cukup untuk beberapa masa |
 | S2 | Sync benefit boleh men-deprecate benefit yang masih dipakai plan; admin tidak (2026-12-01) | Deploy solution tidak tertahan; hak langganan berjalan tetap dari snapshot |
 | S2 | Benefit plan baru sampai ke langganan berjalan hanya lewat `apply`, dengan `dry_run` (2026-12-01) | Pengurangan hak selalu disengaja dan terlihat dampaknya |
+| S3 | Trial habis tanpa pilihan plan memberi `read_only`, bukan `full`, sampai worker memprosesnya (2026-12-01) | Worker yang mati tidak memperpanjang trial; jedanya paling lama satu menit |
+| S3 | Plan terjadwal mengalahkan `auto_renew = false`, dan pembatalan terjadwal mengalahkan keduanya (2026-12-01) | Perintah yang lebih baru dan lebih tegas yang berlaku |
+| S3 | Jeda dicatat di subscription (`paused_at`), bukan dihitung dari riwayat status company (2026-12-01) | Satu kolom cukup untuk worker, akses, dan penggeseran |
+| S3 | Siklus langganan tidak berjalan di on-prem (2026-12-01) | Masa berlaku di sana ditentukan license |
 | — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
 
 ## Otorisasi

@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1–S2 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S3 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -146,18 +146,20 @@ Migrasi: `create_plan_cycles`, `add_plan_attributes`, `add_benefit_source`.
 
 ### S3 — Siklus hidup subscription
 
-- [ ] **Kolom baru:** `plan_cycle_id`, `trial_ends_at`, `convert_after_trial`, `auto_renew`, `pending_plan_id`, `pending_cycle_id`, `canceled_at`, `cancel_at_period_end`, `custom_price`, `note`.
-- [ ] **Trial.** Dimulai dari `trial_days` plan, sekali per company per solution (tabel `subscription_trials`, K8). Memilih plan saat trial mempertahankan tanggal akhirnya. Saat berakhir: plan yang dipilih, lalu plan default, lalu `expired`.
-- [ ] **Perpanjangan** (`cmd/worker`): periode baru menyambung dari akhir periode lama tanpa celah, menerapkan perubahan terjadwal, dan menyegarkan snapshot. Satu transaksi per subscription dengan `FOR UPDATE SKIP LOCKED`, aman multi-replika, dan dapat mengejar beberapa periode sekaligus.
-- [ ] **Ganti plan:** `effective` = `now` atau `period_end`. Default: `now` bila tidak ada benefit yang berkurang, selain itu `period_end`. Dibandingkan dari **benefit**, bukan harga. `POST .../scheduled-change/cancel` membatalkannya.
-- [ ] **Pemakaian harus muat.** Pindah ke plan yang batasnya di bawah pemakaian ditolak 409 beserta daftar benefitnya, kecuali `force` oleh platform admin. Benefit yang di-override dilewati. Tidak berlaku untuk akhir trial (K13).
-- [ ] **Batal:** seketika atau di akhir periode. `POST .../reactivate` selama masih live, atau membuat subscription baru bila tidak.
-- [ ] **Add-on:** `PATCH` jumlah, `DELETE`; keduanya mengganti snapshot dan menulis `subscription_addon.updated`/`.removed`. Add-on dibawa saat perpanjangan.
-- [ ] **Jeda.** Saat company diaktifkan kembali dari `suspended`, akhir periode yang masih berjalan digeser selama masa jeda.
-- [ ] Company `closed` membatalkan seluruh subscription dalam transaksi yang sama (cacat 11).
-- [ ] **Impor:** platform admin dapat membuat subscription dengan tanggal periode, akhir trial, dan harga khusus, untuk memindahkan pelanggan dari sistem lama.
-- [ ] **Pemberitahuan** trial akan berakhir (7 dan 1 hari) lewat `MailQueue` ke pemegang `company.manage`, sekali per tanggal akhir.
-- [ ] **Audit** untuk semua perubahan, termasuk yang dilakukan worker (pelaku `system`).
+Selesai 2026-12-01. Tambahan di luar rencana: `paused_at` dan `anchor_day`, `GET`/`PATCH /subscriptions/{id}`, event `subscription.updated` dan `.renewed`. "Benefit yang di-override dilewati" pada pemeriksaan pemakaian menyusul bersama override (S4).
+
+- [x] **Kolom baru:** `plan_cycle_id`, `trial_ends_at`, `convert_after_trial`, `auto_renew`, `pending_plan_id`, `pending_cycle_id`, `canceled_at`, `cancel_at_period_end`, `custom_price`, `note`.
+- [x] **Trial.** Dimulai dari `trial_days` plan, sekali per company per solution (tabel `subscription_trials`, K8). Memilih plan saat trial mempertahankan tanggal akhirnya. Saat berakhir: plan yang dipilih, lalu plan default, lalu `expired`.
+- [x] **Perpanjangan** (`cmd/worker`): periode baru menyambung dari akhir periode lama tanpa celah, menerapkan perubahan terjadwal, dan menyegarkan snapshot. Satu transaksi per subscription dengan `FOR UPDATE SKIP LOCKED`, aman multi-replika, dan dapat mengejar beberapa periode sekaligus.
+- [x] **Ganti plan:** `effective` = `now` atau `period_end`. Default: `now` bila tidak ada benefit yang berkurang, selain itu `period_end`. Dibandingkan dari **benefit**, bukan harga. `POST .../scheduled-change/cancel` membatalkannya.
+- [x] **Pemakaian harus muat.** Pindah ke plan yang batasnya di bawah pemakaian ditolak 409 beserta daftar benefitnya, kecuali `force` oleh platform admin. Benefit yang di-override dilewati. Tidak berlaku untuk akhir trial (K13).
+- [x] **Batal:** seketika atau di akhir periode. `POST .../reactivate` selama masih live, atau membuat subscription baru bila tidak.
+- [x] **Add-on:** `PATCH` jumlah, `DELETE`; keduanya mengganti snapshot dan menulis `subscription_addon.updated`/`.removed`. Add-on dibawa saat perpanjangan.
+- [x] **Jeda.** Saat company diaktifkan kembali dari `suspended`, akhir periode yang masih berjalan digeser selama masa jeda.
+- [x] Company `closed` membatalkan seluruh subscription dalam transaksi yang sama (cacat 11).
+- [x] **Impor:** platform admin dapat membuat subscription dengan tanggal periode, akhir trial, dan harga khusus, untuk memindahkan pelanggan dari sistem lama.
+- [x] **Pemberitahuan** trial akan berakhir (7 dan 1 hari) lewat `MailQueue` ke pemegang `company.manage`, sekali per tanggal akhir.
+- [x] **Audit** untuk semua perubahan, termasuk yang dilakukan worker (pelaku `system`).
 
 Migrasi: `extend_subscriptions`, `create_subscription_trials`.
 
@@ -254,7 +256,7 @@ Setiap fase juga melewati uji mutasi seperti fase auth.
 | Perubahan | Fase | Terdampak |
 |---|---|---|
 | `plans.price` dan `billing_cycle` pindah ke `cycles[]` | S2 | API plan (belum ada pemakai di console) |
-| `POST /subscriptions` memerlukan siklus | S3 | Pemanggil API langganan |
+| `change-plan` yang mengurangi hak menjadi terjadwal; `trialing` memerlukan `trial_days` atau `trial_ends_at` | S3 | Pemanggil API langganan |
 | `past_due` memberi benefit dan `access_mode` | S1 | Pembaca entitlement |
 | Permission platform `subscription.manage` | S5 | Role custom console yang lengkap |
 | Company tanpa langganan kehilangan akses | S6 | Hanya solution yang gate-nya dinyalakan |
