@@ -21,6 +21,7 @@ export function toAppError(err: unknown): AppError {
       message = body.errors
     } else if (body.errors && typeof body.errors === 'object') {
       for (const [key, val] of Object.entries(body.errors)) {
+        if (typeof val === 'object' && val !== null) continue // rincian terstruktur, lihat details
         fields[key] = String(val)
       }
       const first = Object.values(fields)[0]
@@ -30,7 +31,9 @@ export function toAppError(err: unknown): AppError {
     }
   }
 
-  return { status, code: body?.error_code ?? 'UNKNOWN', message, fields }
+  const details = typeof body?.errors === 'object' ? body.errors : undefined
+  if (details && 'benefits' in details) message = 'Pemakaian saat ini melebihi batas plan.'
+  return { status, code: body?.error_code ?? 'UNKNOWN', message, fields, details }
 }
 
 export interface ApiRequestOptions {

@@ -63,6 +63,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | S4 | Cek kuota tidak memesan kuota (2026-12-01) | Pemesanan memerlukan pelepasan dan kedaluwarsa; batas keras tetap ditegakkan pemilik data |
 | S4 | Batas pengguna memakai advisory lock sebelum kunci role (2026-12-01) | Satu urutan kunci untuk semua jalur; tanpa deadlock dan tanpa kursi berlebih |
 | S4 | `solutions.access_mode` dibuat lebih awal, tanpa API (2026-12-01) | Penegakan kursi memerlukannya; pengubahannya menunggu gate S6 |
+| S5 | Company memakai endpoint sendiri, terpisah dari endpoint platform admin (2026-12-01) | Batasan company (self-service, tanpa force, batal di akhir periode) tidak dapat terlewati lewat field request |
+| S5 | Pengajuan yang gagal dipasang tetap menunggu (2026-12-01) | Admin dapat memperbaiki sebabnya lalu menyetujui lagi |
+| S5 | Plan default otomatis tanpa trial, di transaksi terpisah dari sesi (2026-12-01) | Jatah trial tidak habis tanpa dipilih; urutan kunci sesi tidak terbalik |
 | — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
 
 ## Otorisasi

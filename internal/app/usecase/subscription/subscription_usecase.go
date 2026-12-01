@@ -82,47 +82,111 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 	}
 	var s *entity.Subscription
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		// Dikunci agar company tidak disuspend / ditutup di antara pemeriksaan dan penyimpanan.
-		if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
-			return err
-		}
-		if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
+		if err := uc.lockForCreate(ctx, companyID); err != nil {
 			return err
 		}
 		plan, terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
 		if err != nil {
 			return err
 		}
-		if s, err = entity.NewSubscription(entity.NewSubscriptionParams{
+		s, err = uc.create(ctx, entity.NewSubscriptionParams{
 			CompanyID: companyID, Plan: terms, Status: req.Status, PeriodStart: req.CurrentPeriodStart, PeriodEnd: req.CurrentPeriodEnd,
 			TrialEndsAt: req.TrialEndsAt, TrialDays: plan.TrialDays, ConvertAfterTrial: req.ConvertAfterTrial,
 			AutoRenew: req.AutoRenew, CustomPrice: customPrice, Note: req.Note,
-		}, now); err != nil {
-			return err
-		}
-		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
-			return err
-		}
-		if s.TrialEndsAt != nil {
-			if err := uc.deps.Trials.Record(ctx, s.CompanyID, s.SolutionID, s.ID); err != nil {
-				return err
-			}
-		}
-		if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
-			return err
-		}
-		// GATE-SUBSCRIPTION (nonaktif sementara): company_admin menerima role turunan solution.
-		// if err := uc.deps.CompanyAdmin.GrantForSubscription(ctx, s.CompanyID, s.SolutionID, now); err != nil {
-		// 	return err
-		// }
-		return uc.deps.Outbox.Append(ctx,
-			subscriptionEvent(event.TypeSubscriptionCreated, s, "", ""),
-			entitlementChanged(s, "subscription_created", now))
+		}, now)
+		return err
 	})
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
 	return uc.get(ctx, s.ID)
+}
+
+// lockForCreate mengunci role company_admin (lihat GrantForSubscription) lalu company, dan memastikan
+// company aktif, sehingga tidak disuspend / ditutup di antara pemeriksaan dan penyimpanan.
+func (uc *SubscriptionUseCase) lockForCreate(ctx context.Context, companyID string) error {
+	if _, err := uc.deps.CompanyAdmin.LockCompanyAdminRole(ctx); err != nil {
+		return err
+	}
+	if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
+		return err
+	}
+	return uc.ensureCompanyActive(ctx, companyID)
+}
+
+// create menyimpan subscription baru beserta trial, snapshot, role turunan company_admin, dan event.
+// Panggil setelah lockForCreate.
+func (uc *SubscriptionUseCase) create(ctx context.Context, p entity.NewSubscriptionParams, now time.Time) (*entity.Subscription, error) {
+	s, err := entity.NewSubscription(p, now)
+	if err != nil {
+		return nil, err
+	}
+	if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
+		return nil, err
+	}
+	if s.TrialEndsAt != nil {
+		if err := uc.deps.Trials.Record(ctx, s.CompanyID, s.SolutionID, s.ID); err != nil {
+			return nil, err
+		}
+	}
+	if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
+		return nil, err
+	}
+	if err := uc.deps.CompanyAdmin.GrantForSubscription(ctx, s.CompanyID, s.SolutionID, now); err != nil {
+		return nil, err
+	}
+	return s, uc.deps.Outbox.Append(ctx,
+		subscriptionEvent(event.TypeSubscriptionCreated, s, "", ""),
+		entitlementChanged(s, "subscription_created", now))
+}
+
+// AutoSubscribe memasang plan default bila solution ber-gate mengaktifkannya dan company belum pernah
+// berlangganan. Dipanggil saat company membuka solution. Keadaan yang berubah bersamaan bukan kesalahan.
+func (uc *SubscriptionUseCase) AutoSubscribe(ctx context.Context, companyID, solutionID string) error {
+	planID, err := uc.deps.Subscriptions.AutoSubscribePlan(ctx, companyID, solutionID)
+	if err != nil || planID == "" {
+		return err
+	}
+	now := uc.now()
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.lockForCreate(ctx, companyID); err != nil {
+			return err
+		}
+		// Diperiksa ulang di bawah kunci company.
+		planID, err := uc.deps.Subscriptions.AutoSubscribePlan(ctx, companyID, solutionID)
+		if err != nil || planID == "" {
+			return err
+		}
+		_, terms, err := uc.planTerms(ctx, planID, "")
+		if err != nil {
+			return err
+		}
+		_, err = uc.create(ctx, entity.NewSubscriptionParams{CompanyID: companyID, Plan: terms}, now)
+		return err
+	})
+	for _, code := range []domainerr.Code{constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionAlreadyLive} {
+		if isDomainCode(err, code) {
+			return nil
+		}
+	}
+	return err
+}
+
+// ListAll menampilkan subscription lintas company.
+//
+// Required — auth: user (platform admin) | scope: -
+func (uc *SubscriptionUseCase) ListAll(ctx context.Context, req dto.ListAllSubscriptionQuery) ([]dto.SubscriptionResponse, dto.Meta, error) {
+	items, meta, err := uc.deps.Query.ListSubscriptions(ctx, port.SubscriptionListReadQuery{
+		CompanyID: req.CompanyID, SolutionID: req.SolutionID, PlanID: req.PlanID, Status: req.Status, Search: req.Search, PaginationParams: req.PaginationParams,
+	})
+	if err != nil {
+		return nil, dto.Meta{}, mapSubscriptionDomainError(err)
+	}
+	out := make([]dto.SubscriptionResponse, 0, len(items))
+	for _, it := range items {
+		out = append(out, toSubscriptionResponse(it, true))
+	}
+	return out, meta, nil
 }
 
 // List menampilkan subscription company. Token service hanya melihat subscription solution miliknya.
@@ -135,7 +199,7 @@ func (uc *SubscriptionUseCase) List(ctx context.Context, actor *principal.Princi
 	if _, err := uc.deps.Companies.FindByID(ctx, companyID); err != nil {
 		return nil, dto.Meta{}, mapSubscriptionDomainError(err)
 	}
-	q := port.SubscriptionListReadQuery{CompanyID: companyID, Status: req.Status, PaginationParams: req.PaginationParams}
+	q := port.SubscriptionListReadQuery{CompanyID: &companyID, Status: req.Status, PaginationParams: req.PaginationParams}
 	if actor.IsService() {
 		q.SolutionID = &actor.SolutionID
 	}
@@ -174,48 +238,53 @@ func (uc *SubscriptionUseCase) Get(ctx context.Context, actor *principal.Princip
 func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID string, req dto.ChangePlanRequest) (*dto.SubscriptionResponse, error) {
 	now := uc.now()
 	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
-		if req.Cycle == "" && req.PlanID == s.PlanID && s.Status.IsLive() && !s.IsTrialing() {
-			return domainerr.New(constant.CodeSubscriptionSamePlan)
-		}
-		_, terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
-		if err != nil {
-			return err
-		}
-		if err := s.EnsurePlanChangeable(terms); err != nil {
-			return err
-		}
-		reductions, err := uc.planReductions(ctx, s, terms.PlanID, now)
-		if err != nil {
-			return err
-		}
-		schedule := req.Effective == dto.EffectivePeriodEnd
-		if req.Effective == "" {
-			schedule = len(reductions) > 0 && s.Status == valueobject.StatusActive
-		}
-		if !req.Force {
-			if err := uc.ensureUsageFits(ctx, s, reductions, schedule, now); err != nil {
-				return err
-			}
-		}
-		if schedule {
-			if err := s.SchedulePlan(terms, now); err != nil {
-				return err
-			}
-			return uc.saveUpdated(ctx, s)
-		}
-		previousPlan, previousStatus := s.PlanID, s.Status
-		if err := s.ChangePlan(terms, now); err != nil {
-			return err
-		}
-		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
-			return err
-		}
-		if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
-			return err
-		}
-		return uc.deps.Outbox.Append(ctx, changeEvents(s, previousPlan, previousStatus, false, "plan_changed", now)...)
+		return uc.changePlan(ctx, s, req, now)
 	})
 	return uc.result(ctx, subscriptionID, err)
+}
+
+// changePlan menerapkan ganti plan pada subscription yang sudah dikunci.
+func (uc *SubscriptionUseCase) changePlan(ctx context.Context, s *entity.Subscription, req dto.ChangePlanRequest, now time.Time) error {
+	if req.Cycle == "" && req.PlanID == s.PlanID && s.Status.IsLive() && !s.IsTrialing() {
+		return domainerr.New(constant.CodeSubscriptionSamePlan)
+	}
+	_, terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
+	if err != nil {
+		return err
+	}
+	if err := s.EnsurePlanChangeable(terms); err != nil {
+		return err
+	}
+	reductions, err := uc.planReductions(ctx, s, terms.PlanID, now)
+	if err != nil {
+		return err
+	}
+	schedule := req.Effective == dto.EffectivePeriodEnd
+	if req.Effective == "" {
+		schedule = len(reductions) > 0 && s.Status == valueobject.StatusActive
+	}
+	if !req.Force {
+		if err := uc.ensureUsageFits(ctx, s, reductions, schedule, now); err != nil {
+			return err
+		}
+	}
+	if schedule {
+		if err := s.SchedulePlan(terms, now); err != nil {
+			return err
+		}
+		return uc.saveUpdated(ctx, s)
+	}
+	previousPlan, previousStatus := s.PlanID, s.Status
+	if err := s.ChangePlan(terms, now); err != nil {
+		return err
+	}
+	if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
+		return err
+	}
+	if err := uc.replacePlanSnapshots(ctx, s, now); err != nil {
+		return err
+	}
+	return uc.deps.Outbox.Append(ctx, changeEvents(s, previousPlan, previousStatus, false, "plan_changed", now)...)
 }
 
 // CancelScheduledChange membatalkan perubahan plan terjadwal.

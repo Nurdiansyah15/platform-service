@@ -16,7 +16,7 @@ Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits
 - Add-on memakai satu harga dan `billing_cycle` (`monthly`, `yearly`). Mata uang default IDR.
 - Harga adalah informasi katalog; platform tidak menghitung tagihan. `price_model`: `flat`, `per_unit` (wajib `unit_benefit_id`, benefit angka aktif), `custom`.
 - `is_default` maksimal satu per solution. Menetapkannya memindahkan tanda dari plan lain. Plan default harus aktif dan tidak dapat diarsipkan.
-- `self_service` hanya untuk plan `is_public`. `self_service` baru dipakai di [S5](../plan/subscription.md).
+- `self_service` hanya untuk plan `is_public`. `self_service` menentukan plan yang dapat [dipilih company sendiri](#langganan-oleh-company).
 - Non-admin hanya melihat plan dan add-on yang `is_active`, beserta siklus yang aktif. Plan tidak publik hanya terlihat oleh platform admin dan token service solution pemiliknya.
 - `DELETE` mengarsipkan; ditolak 409 selama dipakai subscription live. Pembuatan subscription menahan baris plan (`FOR SHARE`), sehingga arsip bersamaan tidak lolos.
 - `PUT`/`DELETE .../benefits/{benefitId}` mengubah satu nilai.
@@ -54,7 +54,7 @@ Nilai benefit angka wajib ≥ 0, kecuali `-1` yang berarti **unlimited**. Nilai 
 | `expired` | Tidak | Tidak |
 
 - Maksimal satu subscription *live* per company per solution, dijaga partial unique index.
-- Subscription dikelola platform admin. Belum ada integrasi pembayaran.
+- Subscription dikelola platform admin, atau [company sendiri](#langganan-oleh-company) untuk plan `self_service`. Belum ada integrasi pembayaran.
 - Setiap perubahan subscription memuat dan mengunci barisnya di dalam transaksi (`SubscriptionUseCase.withSubscription`). Pembuatan mengunci baris company.
 - Siklus dipilih lewat `cycle`; kosong berarti siklus aktif terpendek. Kodenya disimpan di `billing_cycle`. Ganti siklus pada plan yang sama memakai `change-plan`.
 - Akhir periode adalah tanggal mulai ditambah `months` siklus. Tanggalnya mengikuti `anchor_day`, dijepit ke akhir bulan: 31 Januari, 28 Februari, 31 Maret.
@@ -97,6 +97,26 @@ Aturan teratas yang cocok dipakai.
 
 - `cancel` seketika, atau `at_period_end`. `reactivate` mencabut pembatalan terjadwal, atau melanjutkan `past_due` dengan periode yang disambung sampai melewati sekarang. Subscription yang sudah berakhir tidak dapat dihidupkan; buat yang baru.
 
+### Langganan oleh company
+
+Endpoint `/companies/{companyId}/solutions/{solutionId}/...`. Membaca terbuka untuk member aktif; menulis memerlukan permission platform `subscription.manage` di level company. Token service hanya dapat membaca keadaan langganan solution-nya.
+
+| Kemampuan | Aturan |
+|---|---|
+| `GET plans` | Plan publik yang aktif, beserta `action`: `current`, `subscribe`, `change`, `request`, atau `unavailable` (pemakaian tidak muat, lihat `exceeds`) |
+| `POST subscribe` | Hanya plan `self_service`. Trial dimulai bila tersedia dan berakhir menjadi plan itu. Idempotent untuk plan yang sama (200) |
+| `subscription/change-plan` | Aturan [ganti plan](#ganti-plan), hanya ke plan `self_service`, tanpa `force` |
+| `subscription/cancel`, `/resume` | Batal selalu di akhir periode; `past_due` hanya dilanjutkan platform admin |
+| `POST plan-requests` | Plan publik yang bukan `self_service`. Maksimal satu yang menunggu per company per solution (partial unique index) |
+
+Plan diperiksa ulang di dalam transaksi dengan baris plan ditahan. Plan tidak publik dan plan solution lain dilaporkan sama dengan plan yang tidak ada.
+
+**Pengajuan** diputuskan platform admin. `approve` memasang plan dalam transaksi yang sama: langganan baru, atau ganti plan. Bila tidak dapat dipasang (mis. pemakaian tidak muat), pengajuan tetap menunggu. `reject` wajib beralasan, dan alasannya terlihat company.
+
+**Plan default otomatis.** `solutions.auto_subscribe` pada solution ber-`access_mode = subscription`: saat `authorize` atau `switch-company`, company yang **belum pernah** berlangganan dipasangi plan default tanpa trial. Berjalan di transaksinya sendiri sebelum sesi diubah, karena urutan kuncinya (role, company) berbeda dari urutan kunci sesi (user).
+
+**Role turunan.** Setiap langganan baru, dari jalur mana pun, memberi role `grant_to_company_admin` solution itu ke semua pemegang `company_admin` dalam transaksi yang sama (`GrantForSubscription`). Urutan kunci: role `company_admin`, company, subscription, plan.
+
 ### Status company
 
 Diterapkan dalam transaksi yang sama dengan perubahan status (`Lifecycle.CompanyStatusChanged`), setelah baris company dikunci.
@@ -138,7 +158,7 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 | `CreateForCompany` (custom role) | Ditolak tanpa subscription usable |
 | `AssignRole` | Ditolak tanpa subscription usable |
 | `effectiveGrants` (authz) | Tidak ada izin tanpa subscription usable |
-| `CompanyAdminGranter`, `SubscriptionUseCase.Create` | Role turunan `company_admin` hanya untuk solution yang dilanggan, menyusul saat company berlangganan |
+| `CompanyAdminGranter` (`GrantLinkedRoles`, `Backfill`) | Role turunan `company_admin` hanya untuk solution yang dilanggan; saat berlangganan, role diberikan `GrantForSubscription` (sudah aktif) |
 | `PermissionHolders` | Kosong tanpa subscription usable |
 
 Routing event company dan user, entitlement, serta periode usage `billing_period` **tetap** berbasis subscription. Akibatnya company tanpa subscription dapat memakai solution, tetapi event company dan user-nya tidak sampai ke solution itu.

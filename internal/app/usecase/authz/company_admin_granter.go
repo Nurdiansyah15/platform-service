@@ -159,44 +159,40 @@ func (g *CompanyAdminGranter) Backfill(ctx context.Context, r *roleentity.Role, 
 	return granted, nil
 }
 
-// GATE-SUBSCRIPTION (nonaktif sementara): dipanggil SubscriptionUseCase.Create, di dalam
-// transaksinya, setelah subscription usable tersimpan. Endpoint lain yang mengaktifkan
-// subscription (mis. reactivate) kelak wajib memanggilnya juga.
-//
-// // GrantForSubscription memberi role bertanda grant_to_company_admin milik solution ke semua
-// // pemegang company_admin di company.
-// func (g *CompanyAdminGranter) GrantForSubscription(ctx context.Context, companyID, solutionID string, now time.Time) error {
-// 	ok, err := g.LockCompanyAdminRole(ctx)
-// 	if err != nil || !ok {
-// 		return err
-// 	}
-// 	admin, err := g.companyAdminRole(ctx)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	roles, err := g.roles.ListCompanyAdminGrants(ctx)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	holders, err := g.assignments.ListHolders(ctx, admin.ID)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	for _, r := range roles {
-// 		if r.SolutionID != solutionID {
-// 			continue
-// 		}
-// 		for _, h := range holders {
-// 			if h.CompanyID != companyID {
-// 				continue
-// 			}
-// 			if err := g.create(ctx, h.CompanyID, h.UserID, r, now); err != nil {
-// 				return err
-// 			}
-// 		}
-// 	}
-// 	return nil
-// }
+// GrantForSubscription memberi role bertanda grant_to_company_admin milik solution ke semua pemegang
+// company_admin di company. Dipanggil saat langganan dibuat, di dalam transaksinya, setelah
+// LockCompanyAdminRole.
+func (g *CompanyAdminGranter) GrantForSubscription(ctx context.Context, companyID, solutionID string, now time.Time) error {
+	admin, err := g.companyAdminRole(ctx)
+	if err != nil {
+		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
+			return nil // seeder console belum dijalankan
+		}
+		return err
+	}
+	roles, err := g.roles.ListCompanyAdminGrants(ctx)
+	if err != nil {
+		return err
+	}
+	holders, err := g.assignments.ListHolders(ctx, admin.ID)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if r.SolutionID != solutionID {
+			continue
+		}
+		for _, h := range holders {
+			if h.CompanyID != companyID {
+				continue
+			}
+			if err := g.create(ctx, h.CompanyID, h.UserID, r, now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 func (g *CompanyAdminGranter) companyAdminRole(ctx context.Context) (*roleentity.Role, error) {
 	consoleID, err := g.console.ConsoleSolutionID(ctx)

@@ -18,6 +18,13 @@ const STATUS: Record<string, StatusMeta> = {
   success: { label: 'Terkirim', color: 'success' },
   failed: { label: 'Gagal, akan diulang', color: 'warning' },
   dead: { label: 'Gagal', color: 'error' },
+  trialing: { label: 'Uji coba', color: 'info' },
+  past_due: { label: 'Lewat periode', color: 'warning' },
+  canceled: { label: 'Dibatalkan', color: 'neutral' },
+  expired: { label: 'Berakhir', color: 'error' },
+  waiting: { label: 'Menunggu', color: 'info' },
+  approved: { label: 'Disetujui', color: 'success' },
+  rejected: { label: 'Ditolak', color: 'error' },
   deprecated: { label: 'Usang', color: 'warning' },
 }
 

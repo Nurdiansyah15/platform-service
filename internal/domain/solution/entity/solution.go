@@ -24,6 +24,8 @@ type Solution struct {
 	PermissionCatalogVersion *string
 	RoleCatalogVersion       *string
 	BenefitCatalogVersion    *string
+	// AutoSubscribe — plan default dipasang otomatis saat company pertama membuka solution ber-gate.
+	AutoSubscribe bool
 	// LaunchURL — halaman awal solution yang dibuka dari launcher / menu apps console.
 	LaunchURL *string
 	IconURL   *string
@@ -110,6 +112,13 @@ func (s *Solution) Update(name, description, status *string, now time.Time) erro
 	}
 	s.UpdatedAt = now.UTC()
 	return nil
+}
+
+// SetAutoSubscribe — nil = tidak diubah.
+func (s *Solution) SetAutoSubscribe(v *bool, now time.Time) {
+	if v != nil {
+		s.AutoSubscribe, s.UpdatedAt = *v, now.UTC()
+	}
 }
 
 // SetLinks memvalidasi lalu mengganti tautan aplikasi solution (lihat AppLinks).

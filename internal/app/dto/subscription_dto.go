@@ -83,6 +83,16 @@ type ListSubscriptionQuery struct {
 	PaginationParams
 }
 
+// ListAllSubscriptionQuery — lintas company (platform admin).
+type ListAllSubscriptionQuery struct {
+	Status     *string `form:"status" binding:"omitempty,oneof=trialing active past_due canceled expired"`
+	CompanyID  *string `form:"company_id" binding:"omitempty,uuid"`
+	SolutionID *string `form:"solution_id" binding:"omitempty,uuid"`
+	PlanID     *string `form:"plan_id" binding:"omitempty,uuid"`
+	Search     *string `form:"search"`
+	PaginationParams
+}
+
 type SubscriptionIDParam struct {
 	SubscriptionID string `uri:"subscriptionId" binding:"required,uuid"`
 }
@@ -108,6 +118,8 @@ type SubscriptionResponse struct {
 	CompanyID          string     `json:"company_id"`
 	SolutionID         string     `json:"solution_id"`
 	SolutionCode       string     `json:"solution_code"`
+	SolutionName       string     `json:"solution_name"`
+	CompanyName        string     `json:"company_name"`
 	PlanID             string     `json:"plan_id"`
 	PlanCode           string     `json:"plan_code"`
 	PlanName           string     `json:"plan_name"`

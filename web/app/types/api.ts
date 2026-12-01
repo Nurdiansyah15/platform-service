@@ -106,6 +106,8 @@ export interface AppResponse {
   icon_url: string | null
   launch_url: string
   is_current: boolean
+  /** Solution mewajibkan langganan dan company belum berlangganan. */
+  subscription_required: boolean
 }
 
 export interface AuthorizeRequest {
@@ -132,6 +134,7 @@ export interface SolutionResponse {
   status: 'active' | 'inactive'
   permission_catalog_version: string | null
   /** Halaman awal solution di launcher / menu apps. */
+  auto_subscribe: boolean
   launch_url: string | null
   icon_url: string | null
   /** Allowlist redirect_uri SSO (dicocokkan persis). */
@@ -158,6 +161,7 @@ export interface UpdateSolutionRequest {
   launch_url?: string
   icon_url?: string
   redirect_uris?: string[]
+  auto_subscribe?: boolean
 }
 
 export interface AdminSummary {
@@ -694,6 +698,8 @@ export interface AppError {
   code: string
   message: string
   fields: Record<string, string>
+  /** Isi errors apa adanya bila terstruktur. */
+  details?: unknown
 }
 
 // ── Audit ───────────────────────────────────────────────────────────────────
@@ -794,4 +800,109 @@ export interface ApplyPlanResponse {
     company_name: string
     benefits: { code: string, from: unknown, to: unknown }[]
   }[]
+}
+
+export interface SubscriptionResponse {
+  id: string
+  company_id: string
+  company_name: string
+  solution_id: string
+  solution_code: string
+  solution_name: string
+  plan_id: string
+  plan_code: string
+  plan_name: string
+  status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired'
+  billing_cycle: string
+  current_period_start: string | null
+  current_period_end: string | null
+  price_at_purchase: string
+  currency: string
+  trial_ends_at: string | null
+  convert_after_trial: boolean
+  auto_renew: boolean
+  cancel_at_period_end: boolean
+  canceled_at: string | null
+  paused_at: string | null
+  custom_price: string | null
+  scheduled_change: { plan_id: string, plan_code: string, plan_name: string, billing_cycle: string, effective_at: string } | null
+  note: string | null
+  created_at: string
+}
+
+export interface PlanRequestResponse {
+  id: string
+  company_id: string
+  company_name: string
+  solution_id: string
+  solution_name: string
+  plan_id: string
+  plan_name: string
+  cycle: string
+  months: number
+  price: string
+  currency: string
+  status: 'pending' | 'approved' | 'rejected' | 'canceled'
+  note: string | null
+  requested_by_name: string
+  decision_note: string | null
+  decided_at: string | null
+  created_at: string
+}
+
+export interface CompanySubscriptionResponse {
+  subscription: SubscriptionResponse | null
+  trial_available: boolean
+  pending_request: PlanRequestResponse | null
+}
+
+export interface UsageExceedsItem { benefit: string, used: string, limit: string }
+
+export interface PlanBenefitItem {
+  benefit_id: string
+  code: string
+  name: string
+  unit: string | null
+  value: unknown
+}
+
+export interface CompanyPlanResponse extends PlanResponse {
+  benefits: PlanBenefitItem[]
+  action: 'current' | 'subscribe' | 'change' | 'request' | 'unavailable'
+  effective: 'now' | 'period_end' | null
+  trial_available: boolean
+  exceeds: UsageExceedsItem[]
+}
+
+export interface UsageItemResponse {
+  benefit_code: string
+  name: string
+  unit: string | null
+  granted: boolean
+  unlimited: boolean
+  limit: string | null
+  used: string
+  remaining: string | null
+  limit_reached: boolean
+}
+
+export interface SubscriptionAddonResponse {
+  id: string
+  addon_id: string
+  addon_code: string
+  addon_name: string
+  quantity: number
+  unit_price_at_purchase: string
+  currency: string
+  status: 'active' | 'canceled'
+}
+
+export interface OverrideResponse {
+  benefit_id: string
+  benefit_code: string
+  name: string
+  value: unknown
+  reason: string
+  expires_at: string | null
+  active: boolean
 }

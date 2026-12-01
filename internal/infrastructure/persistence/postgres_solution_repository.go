@@ -21,13 +21,13 @@ func NewPostgresSolutionRepository(db *sql.DB) *PostgresSolutionRepository {
 }
 
 const solutionColumns = `id, code, name, description, status, permission_catalog_version,
-	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version, benefit_catalog_version`
+	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version, benefit_catalog_version, auto_subscribe`
 
 func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solution) error {
 	const q = `
 		INSERT INTO solutions (id, code, name, description, status, permission_catalog_version,
-			launch_url, icon_url, redirect_uris, created_at, updated_at, role_catalog_version, benefit_catalog_version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			launch_url, icon_url, redirect_uris, created_at, updated_at, role_catalog_version, benefit_catalog_version, auto_subscribe)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
@@ -37,7 +37,8 @@ func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solutio
 			icon_url = EXCLUDED.icon_url,
 			redirect_uris = EXCLUDED.redirect_uris,
 			role_catalog_version = EXCLUDED.role_catalog_version,
-			benefit_catalog_version = EXCLUDED.benefit_catalog_version
+			benefit_catalog_version = EXCLUDED.benefit_catalog_version,
+			auto_subscribe = EXCLUDED.auto_subscribe
 		RETURNING created_at, updated_at`
 
 	redirects := s.RedirectURIs
@@ -46,7 +47,7 @@ func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solutio
 	}
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		s.ID, s.Code.Value(), s.Name, s.Description, s.Status.String(), s.PermissionCatalogVersion,
-		s.LaunchURL, s.IconURL, redirects, s.CreatedAt, s.UpdatedAt, s.RoleCatalogVersion, s.BenefitCatalogVersion,
+		s.LaunchURL, s.IconURL, redirects, s.CreatedAt, s.UpdatedAt, s.RoleCatalogVersion, s.BenefitCatalogVersion, s.AutoSubscribe,
 	).Scan(&s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -127,7 +128,7 @@ func (r *PostgresSolutionRepository) scanSolution(row interface{ Scan(dest ...an
 		code, status string
 	)
 	if err := row.Scan(&s.ID, &code, &s.Name, &s.Description, &status, &s.PermissionCatalogVersion,
-		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion, &s.BenefitCatalogVersion); err != nil {
+		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion, &s.BenefitCatalogVersion, &s.AutoSubscribe); err != nil {
 		return nil, err
 	}
 	var err error

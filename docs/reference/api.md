@@ -173,6 +173,23 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/subscriptions/{subscriptionId}/addons` | ✓ | Platform admin · LM | Membuat snapshot add-on |
 | PATCH, DELETE | `/subscriptions/{subscriptionId}/addons/{subscriptionAddonId}` |  | Platform admin · LM | Ubah jumlah, lepas |
 
+## Langganan oleh company
+
+Semua path berawalan `/companies/{companyId}/solutions/{solutionId}`, kecuali yang ditulis penuh. **SM** = `subscription.manage`.
+
+| Method | Path | Akses | Catatan |
+|---|---|---|---|
+| GET | `/subscription` | Member, atau service `entitlements:read` | Langganan, trial, pengajuan menunggu |
+| GET | `/plans` | Member | Plan publik beserta `action` |
+| POST | `/subscribe` | SM · LM | 201, atau 200 bila sudah |
+| POST | `/subscription/change-plan`, `/subscription/cancel`, `/subscription/resume`, `/subscription/scheduled-change/cancel` | SM · LM |  |
+| GET | `/plan-requests` | Member |  |
+| POST | `/plan-requests` | SM · LM |  |
+| POST | `/plan-requests/{planRequestId}/cancel` (penuh) | SM · LM |  |
+| GET | `/plan-requests` (penuh) | Platform admin | Lintas company |
+| POST | `/plan-requests/{planRequestId}/approve`, `/reject` (penuh) | Platform admin · LM |  |
+| GET | `/subscriptions` (penuh) | Platform admin | Lintas company |
+
 ## Entitlement & usage
 
 | Method | Path | MVP | Akses | Catatan |

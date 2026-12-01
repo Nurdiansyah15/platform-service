@@ -8,7 +8,9 @@ import (
 )
 
 type SubscriptionListReadQuery struct {
-	CompanyID  string
+	CompanyID  *string // nil = semua company (platform admin)
+	Search     *string // nama / slug company
+	PlanID     *string
 	SolutionID *string // dipaksa untuk token service (hanya solution miliknya)
 	Status     *string
 	dto.PaginationParams
@@ -19,6 +21,8 @@ type SubscriptionReadItem struct {
 	CompanyID          string
 	SolutionID         string
 	SolutionCode       string
+	SolutionName       string
+	CompanyName        string
 	PlanID             string
 	PlanCode           string
 	PlanName           string
@@ -73,4 +77,17 @@ type SubscriptionQueryReadModel interface {
 	ListSubscriptionAddons(ctx context.Context, subscriptionID string) ([]SubscriptionAddonReadItem, error)
 	GetSubscriptionAddon(ctx context.Context, id string) (*SubscriptionAddonReadItem, error)
 	ListSelectableCompanies(ctx context.Context, userID, solutionID string) ([]SelectableCompanyReadItem, error)
+}
+
+type PlanRequestListReadQuery struct {
+	ID         *string
+	CompanyID  *string
+	SolutionID *string
+	Status     *string
+	Search     *string // nama company
+	dto.PaginationParams
+}
+
+type PlanRequestQueryReadModel interface {
+	ListPlanRequests(ctx context.Context, q PlanRequestListReadQuery) ([]dto.PlanRequestResponse, dto.Meta, error)
 }

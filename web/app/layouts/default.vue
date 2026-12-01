@@ -18,6 +18,7 @@ const nav = computed<NavigationMenuItem[][]>(() => {
       { label: 'Anggota', icon: 'i-lucide-users', to: `${base}/members` },
       { label: 'Cabang', icon: 'i-lucide-git-branch', to: `${base}/branches` },
       { label: 'Role', icon: 'i-lucide-shield', to: `${base}/roles` },
+      { label: 'Langganan', icon: 'i-lucide-package', to: `${base}/subscriptions` },
       { label: 'Pengaturan', icon: 'i-lucide-settings', to: `${base}/settings` },
     ])
   }
@@ -26,6 +27,8 @@ const nav = computed<NavigationMenuItem[][]>(() => {
       { label: 'Platform', type: 'label' },
       { label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies' },
       { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions' },
+      { label: 'Langganan', icon: 'i-lucide-package', to: '/admin/subscriptions' },
+      { label: 'Pengajuan plan', icon: 'i-lucide-inbox', to: '/admin/plan-requests' },
       { label: 'Users', icon: 'i-lucide-user-cog', to: '/admin/users' },
       { label: 'Audit', icon: 'i-lucide-scroll-text', to: '/admin/audit' },
     ])

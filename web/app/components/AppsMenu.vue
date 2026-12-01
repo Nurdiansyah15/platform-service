@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Menu apps (grid) di navbar: pintasan ke solution lain untuk company aktif.
+const auth = useAuthStore()
 const { apps, launchHref } = useApps()
 </script>
 
@@ -15,13 +16,14 @@ const { apps, launchHref } = useApps()
             :is="app.is_current ? 'div' : 'a'"
             v-for="app in apps"
             :key="app.id"
-            :href="app.is_current ? undefined : launchHref(app)"
+            :href="app.is_current ? undefined : app.subscription_required ? `/companies/${auth.activeCompanyId}/subscriptions/${app.id}` : launchHref(app)"
             class="flex flex-col items-center gap-1.5 rounded-lg p-2 text-center transition"
             :class="app.is_current ? 'bg-primary/10' : 'hover:bg-elevated'"
             :title="app.description ?? app.name"
           >
             <AppIcon :app="app" />
             <span class="line-clamp-2 text-xs text-highlighted">{{ app.name }}</span>
+            <span v-if="app.subscription_required" class="text-xs text-warning">Belum berlangganan</span>
           </component>
         </div>
       </div>

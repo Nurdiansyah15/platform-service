@@ -43,18 +43,19 @@ const ScopeLabelMaxLength = 255
 // company ⊇ branch). Token user wajib memilikinya untuk operasi tulis data company;
 // token service dan platform admin dibebaskan.
 const (
-	PermCompanyManage = "company.manage" // ubah info company
-	PermMemberManage  = "member.manage"  // buat user, tambah / ubah / keluarkan member
-	PermBranchManage  = "branch.manage"  // tambah / ubah / hapus branch
-	PermRoleManage    = "role.manage"    // buat / ubah / hapus role custom & permission-nya
-	PermRoleAssign    = "role.assign"    // beri / cabut role
-	PermAuditRead     = "audit.read"     // lihat jejak audit company
+	PermCompanyManage      = "company.manage"      // ubah info company
+	PermMemberManage       = "member.manage"       // buat user, tambah / ubah / keluarkan member
+	PermBranchManage       = "branch.manage"       // tambah / ubah / hapus branch
+	PermRoleManage         = "role.manage"         // buat / ubah / hapus role custom & permission-nya
+	PermRoleAssign         = "role.assign"         // beri / cabut role
+	PermAuditRead          = "audit.read"          // lihat jejak audit company
+	PermSubscriptionManage = "subscription.manage" // pilih, ganti, dan batalkan langganan
 
 	// CompanyAdminRoleCode — role global sistem di solution console berisi semua permission
 	// platform. Diberikan otomatis ke pembuat company.
 	CompanyAdminRoleCode = "company_admin"
 	// PlatformCatalogVersion — versi katalog permission platform di solution console.
-	PlatformCatalogVersion = "platform-2026.12.01"
+	PlatformCatalogVersion = "platform-2026.12.02"
 )
 
 // PlatformPermissionGroup — satu group tampilan katalog permission platform.
@@ -66,11 +67,13 @@ type PlatformPermissionGroup struct {
 const (
 	PlatformGroupOrganization = "organization"
 	PlatformGroupAccess       = "access"
+	PlatformGroupSubscription = "subscription"
 )
 
 var PlatformPermissionGroups = []PlatformPermissionGroup{
 	{Code: PlatformGroupOrganization, Name: "Organisasi", Description: "Info company, anggota, dan cabang."},
 	{Code: PlatformGroupAccess, Name: "Role & akses", Description: "Role custom dan penugasan role."},
+	{Code: PlatformGroupSubscription, Name: "Langganan", Description: "Langganan company ke aplikasi."},
 }
 
 // PlatformPermission — satu entri katalog permission platform. Scope tidak dibatasi
@@ -87,4 +90,5 @@ var PlatformPermissions = []PlatformPermission{
 	{PermRoleManage, "Kelola role custom", "Membuat, mengubah, dan menghapus role custom beserta permission-nya.", PlatformGroupAccess},
 	{PermRoleAssign, "Beri & cabut role", "Memberi dan mencabut role anggota pada scope yang dimiliki.", PlatformGroupAccess},
 	{PermAuditRead, "Lihat audit", "Melihat jejak audit company.", PlatformGroupAccess},
+	{PermSubscriptionManage, "Kelola langganan", "Memilih, mengganti, mengajukan, dan membatalkan plan langganan.", PlatformGroupSubscription},
 }

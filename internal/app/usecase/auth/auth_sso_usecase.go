@@ -39,6 +39,12 @@ func (uc *AuthUseCase) Authorize(ctx context.Context, actor *principal.Principal
 		return nil, err
 	}
 
+	if companyID != nil {
+		if err := uc.autoSubscribe(ctx, *companyID, sol.ID); err != nil {
+			return nil, err
+		}
+	}
+
 	code, codeHash, err := newRefreshToken()
 	if err != nil {
 		return nil, mapAuthDomainError(err)
@@ -203,6 +209,12 @@ func (uc *AuthUseCase) Apps(ctx context.Context, actor *principal.Principal) ([]
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
+	needs := map[string]bool{}
+	if actor.CompanyID != "" {
+		if needs, err = uc.deps.Subscriptions.SolutionsNeedingSubscription(ctx, actor.CompanyID); err != nil {
+			return nil, mapAuthDomainError(err)
+		}
+	}
 	for _, s := range items {
 		// GATE-SUBSCRIPTION (nonaktif sementara): lewati solution yang tidak di-subscribe company.
 		// if actor.CompanyID != "" && s.Code.Value() != uc.deps.ConsoleSolutionCode {
@@ -215,13 +227,14 @@ func (uc *AuthUseCase) Apps(ctx context.Context, actor *principal.Principal) ([]
 		// 	}
 		// }
 		out = append(out, dto.AppResponse{
-			ID:          s.ID,
-			Code:        s.Code.Value(),
-			Name:        s.Name,
-			Description: s.Description,
-			IconURL:     s.IconURL,
-			LaunchURL:   *s.LaunchURL,
-			IsCurrent:   s.Code.Value() == actor.SolutionCode,
+			ID:                   s.ID,
+			Code:                 s.Code.Value(),
+			Name:                 s.Name,
+			Description:          s.Description,
+			IconURL:              s.IconURL,
+			LaunchURL:            *s.LaunchURL,
+			IsCurrent:            s.Code.Value() == actor.SolutionCode,
+			SubscriptionRequired: needs[s.ID],
 		})
 	}
 	return out, nil

@@ -405,3 +405,36 @@ func (h *SubscriptionHandler) RemoveAddon(c *gin.Context) {
 	}
 	respond.OK(c, "add-on removed", resp)
 }
+
+// ListAll godoc
+//
+//	@Summary		List subscriptions across companies
+//	@Description	Platform admin.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			status		query		string	false	"trialing | active | past_due | canceled | expired"
+//	@Param			company_id	query		string	false	"Filter"
+//	@Param			solution_id	query		string	false	"Filter"
+//	@Param			plan_id		query		string	false	"Filter"
+//	@Param			search		query		string	false	"Nama atau slug company"
+//	@Param			page		query		int		false	"Halaman"
+//	@Param			limit		query		int		false	"Jumlah per halaman (maks 100)"
+//	@Param			sort_by		query		string	false	"created_at | status | current_period_end"
+//	@Param			sort_type	query		string	false	"asc | desc"
+//	@Success		200			{object}	respond.SuccessBody{data=[]dto.SubscriptionResponse,meta=dto.Meta}
+//	@Failure		401,403,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/subscriptions [get]
+func (h *SubscriptionHandler) ListAll(c *gin.Context) {
+	var q dto.ListAllSubscriptionQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	items, meta, err := h.useCase.ListAll(c.Request.Context(), q)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.SuccessWithMeta(c, 200, "subscriptions", items, meta)
+}

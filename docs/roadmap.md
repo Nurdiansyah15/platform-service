@@ -454,6 +454,8 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] (2026-12-01) `PATCH/DELETE /subscriptions/{subscriptionId}/addons/{subscriptionAddonId}`
 - [x] Proses otomatis `past_due` dan `expired` (2026-12-01)
 
+- [x] Company berlangganan sendiri, pengajuan plan, daftar lintas company, UI console (2026-12-01, [plan S5](plan/subscription.md#s5--company-berlangganan))
+
 ### L5 — Entitlement & Usage (read)
 - [x] (2026-12-01, [plan S4](plan/subscription.md#s4--entitlement--usage)) `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`, override per company, batas pengguna
 - [x] (2026-12-01) `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`

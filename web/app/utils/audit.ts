@@ -64,6 +64,10 @@ const ACTIONS: Record<string, string> = {
   'benefit.updated': 'Benefit diubah',
   'entitlement_override.set': 'Penyesuaian benefit dipasang',
   'entitlement_override.removed': 'Penyesuaian benefit dilepas',
+  'plan_request.created': 'Plan diajukan',
+  'plan_request.approved': 'Pengajuan plan disetujui',
+  'plan_request.rejected': 'Pengajuan plan ditolak',
+  'plan_request.canceled': 'Pengajuan plan ditarik',
   'benefit.catalog_synced': 'Katalog benefit diselaraskan',
   'webhook_endpoint.delivery_retried': 'Pengiriman webhook diulang',
 }
@@ -91,13 +95,14 @@ export const AUDIT_GROUPS = [
   { label: 'Pemberian role', value: 'role_assignment.' },
   { label: 'Company', value: 'company.' },
   { label: 'Cabang', value: 'branch.' },
+  { label: 'Langganan', value: 'subscription.' },
+  { label: 'Pengajuan plan', value: 'plan_request.' },
 ]
 export const AUDIT_ADMIN_GROUPS = [
   ...AUDIT_GROUPS,
   { label: 'Client', value: 'client.' },
   { label: 'Solution', value: 'solution.' },
   { label: 'Webhook', value: 'webhook_endpoint.' },
-  { label: 'Subscription', value: 'subscription.' },
   { label: 'Plan', value: 'plan.' },
   { label: 'Add-on', value: 'addon.' },
   { label: 'Benefit', value: 'benefit.' },

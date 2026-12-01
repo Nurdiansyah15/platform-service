@@ -1,9 +1,9 @@
 import type { EffectivePermission } from '~/types/api'
 
 /** Permission platform untuk administrasi company (katalog solution console). */
-export type PlatformPermission = 'company.manage' | 'member.manage' | 'branch.manage' | 'role.manage' | 'role.assign' | 'audit.read'
+export type PlatformPermission = 'company.manage' | 'member.manage' | 'branch.manage' | 'role.manage' | 'role.assign' | 'audit.read' | 'subscription.manage'
 
-export const PLATFORM_PERMISSIONS: PlatformPermission[] = ['company.manage', 'member.manage', 'branch.manage', 'role.manage', 'role.assign', 'audit.read']
+export const PLATFORM_PERMISSIONS: PlatformPermission[] = ['company.manage', 'member.manage', 'branch.manage', 'role.manage', 'role.assign', 'audit.read', 'subscription.manage']
 
 /**
  * Permission platform user di company yang sedang dibuka, untuk menyembunyikan aksi tulis

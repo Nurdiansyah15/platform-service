@@ -19,3 +19,13 @@ export function benefitValueLabel(value: unknown, b?: Pick<BenefitResponse, 'uni
   if (typeof value === 'object') return JSON.stringify(value)
   return b?.unit ? `${value} ${b.unit}` : String(value)
 }
+
+/** Daftar pemakaian yang tidak muat dari error 409 ganti plan; kosong bila bukan error itu. */
+export function usageExceedsOf(err: unknown): { benefit: string, used: string, limit: string }[] {
+  const b = (err as { details?: { benefits?: unknown } } | null)?.details?.benefits
+  return Array.isArray(b) ? b : []
+}
+
+export function usageExceedsText(items: { benefit: string, used: string, limit: string }[]): string {
+  return items.map(i => `${i.benefit}: terpakai ${i.used}, batas ${i.limit}`).join('; ')
+}

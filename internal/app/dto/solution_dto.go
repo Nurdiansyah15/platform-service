@@ -31,7 +31,8 @@ type UpdateSolutionRequest struct {
 	LaunchURL *string `json:"launch_url" binding:"omitempty,max=2000"`
 	IconURL   *string `json:"icon_url" binding:"omitempty,max=2000"`
 	// RedirectURIs — allowlist redirect_uri SSO, dicocokkan persis (maks. 10).
-	RedirectURIs *[]string `json:"redirect_uris" binding:"omitempty,max=10,dive,max=2000"`
+	RedirectURIs  *[]string `json:"redirect_uris" binding:"omitempty,max=10,dive,max=2000"`
+	AutoSubscribe *bool     `json:"auto_subscribe"`
 }
 
 type SolutionIDParam struct {
@@ -39,17 +40,19 @@ type SolutionIDParam struct {
 }
 
 type SolutionResponse struct {
-	ID                       string    `json:"id"`
-	Code                     string    `json:"code"`
-	Name                     string    `json:"name"`
-	Description              *string   `json:"description"`
-	Status                   string    `json:"status"`
-	PermissionCatalogVersion *string   `json:"permission_catalog_version"`
-	RoleCatalogVersion       *string   `json:"role_catalog_version"`
-	BenefitCatalogVersion    *string   `json:"benefit_catalog_version"`
-	LaunchURL                *string   `json:"launch_url"`
-	IconURL                  *string   `json:"icon_url"`
-	RedirectURIs             []string  `json:"redirect_uris"`
-	CreatedAt                time.Time `json:"created_at"`
-	UpdatedAt                time.Time `json:"updated_at"`
+	ID                       string  `json:"id"`
+	Code                     string  `json:"code"`
+	Name                     string  `json:"name"`
+	Description              *string `json:"description"`
+	Status                   string  `json:"status"`
+	PermissionCatalogVersion *string `json:"permission_catalog_version"`
+	RoleCatalogVersion       *string `json:"role_catalog_version"`
+	BenefitCatalogVersion    *string `json:"benefit_catalog_version"`
+	// AutoSubscribe — plan default dipasang otomatis saat company pertama membuka solution ber-gate.
+	AutoSubscribe bool      `json:"auto_subscribe"`
+	LaunchURL     *string   `json:"launch_url"`
+	IconURL       *string   `json:"icon_url"`
+	RedirectURIs  []string  `json:"redirect_uris"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }

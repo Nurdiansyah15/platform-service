@@ -51,6 +51,10 @@ const (
 	ActionAddonBenefitsChanged = "addon.benefits_changed"
 	ActionBenefitCreated       = "benefit.created"
 	ActionBenefitUpdated       = "benefit.updated"
+	ActionPlanRequestCreated   = "plan_request.created"
+	ActionPlanRequestApproved  = "plan_request.approved"
+	ActionPlanRequestRejected  = "plan_request.rejected"
+	ActionPlanRequestCanceled  = "plan_request.canceled"
 	ActionOverrideSet          = "entitlement_override.set"
 	ActionOverrideRemoved      = "entitlement_override.removed"
 	ActionBenefitCatalogSynced = "benefit.catalog_synced"
@@ -67,6 +71,7 @@ const (
 	TargetWebhookEndpoint = "webhook_endpoint"
 	TargetPlan            = "plan"
 	TargetAddon           = "addon"
+	TargetPlanRequest     = "plan_request"
 	TargetBenefit         = "benefit"
 	TargetRoute           = "route"
 )

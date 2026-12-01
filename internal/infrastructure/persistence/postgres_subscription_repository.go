@@ -457,3 +457,38 @@ func (r *PostgresBenefitValueSource) values(ctx context.Context, q, id string) (
 	}
 	return out, nil
 }
+
+func (r *PostgresTrialRepository) Used(ctx context.Context, companyID, solutionID string) (bool, error) {
+	var ok bool
+	if err := execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM subscription_trials WHERE company_id = $1 AND solution_id = $2)`, companyID, solutionID).Scan(&ok); err != nil {
+		return false, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return ok, nil
+}
+
+func (r *PostgresSubscriptionRepository) AutoSubscribePlan(ctx context.Context, companyID, solutionID string) (string, error) {
+	var id string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT p.id FROM solutions s JOIN plans p ON p.solution_id = s.id AND p.is_default
+		WHERE s.id = $2 AND s.access_mode = 'subscription' AND s.auto_subscribe AND s.status = 'active'
+		  AND NOT EXISTS (SELECT 1 FROM subscriptions x WHERE x.company_id = $1 AND x.solution_id = s.id)`, companyID, solutionID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return id, nil
+}
+
+func (r *PostgresSubscriptionRepository) SolutionsNeedingSubscription(ctx context.Context, companyID string) (map[string]bool, error) {
+	ids, err := r.ids(ctx, `SELECT s.id FROM solutions s WHERE s.access_mode = 'subscription'
+		AND NOT EXISTS (SELECT 1 FROM subscriptions x WHERE x.company_id = $1 AND x.solution_id = s.id AND x.status = ANY($2::text[]))`,
+		companyID, valueobject.LiveStatuses)
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
+}

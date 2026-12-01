@@ -9,12 +9,14 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	authzconstant "platform-service/internal/domain/authz/constant"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
 	planconstant "platform-service/internal/domain/plan/constant"
 	pricingconstant "platform-service/internal/domain/pricing/constant"
 	pricingvo "platform-service/internal/domain/pricing/valueobject"
+	solutionconstant "platform-service/internal/domain/solution/constant"
 	"platform-service/internal/domain/subscription/constant"
 	"platform-service/internal/domain/subscription/entity"
 	"platform-service/internal/domain/subscription/event"
@@ -30,16 +32,17 @@ func mapSubscriptionDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case planconstant.CodePlanNotFound, constant.CodeSubscriptionNotFound, constant.CodeSubscriptionAddonNotFound, orgconstant.CodeCompanyNotFound:
+	case planconstant.CodePlanNotFound, constant.CodeSubscriptionNotFound, constant.CodePlanRequestNotFound, solutionconstant.CodeSolutionNotFound, constant.CodeSubscriptionAddonNotFound, orgconstant.CodeCompanyNotFound:
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive:
+	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, authzconstant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
-	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionTrialUsed,
+	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionTrialUsed, constant.CodePlanRequestPending, constant.CodePlanRequestDecided,
 		constant.CodeSubscriptionScheduleInvalid, constant.CodeSubscriptionNoScheduledChange, constant.CodeSubscriptionNotReactivatable, constant.CodeSubscriptionAddonAlreadyActive:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeSubscriptionPeriodInvalid, constant.CodeSubscriptionTrialUnavailable, pricingconstant.CodePriceInvalid, constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
+	case constant.CodeSubscriptionPlanNotSelectable, constant.CodePlanRequestReasonRequired, constant.CodePlanRequestNotNeeded,
+		constant.CodeSubscriptionPeriodInvalid, constant.CodeSubscriptionTrialUnavailable, pricingconstant.CodePriceInvalid, constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
 		constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionAddonUnavailable, constant.CodeSubscriptionAddonQuantity:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -117,7 +120,7 @@ func isJSONNull(raw json.RawMessage) bool { return string(raw) == "null" }
 // toSubscriptionResponse — internal = pemanggil platform admin (melihat catatan internal).
 func toSubscriptionResponse(it port.SubscriptionReadItem, internal bool) dto.SubscriptionResponse {
 	out := dto.SubscriptionResponse{
-		ID: it.ID, CompanyID: it.CompanyID, SolutionID: it.SolutionID, SolutionCode: it.SolutionCode,
+		ID: it.ID, CompanyID: it.CompanyID, SolutionID: it.SolutionID, SolutionCode: it.SolutionCode, SolutionName: it.SolutionName, CompanyName: it.CompanyName,
 		PlanID: it.PlanID, PlanCode: it.PlanCode, PlanName: it.PlanName, Status: it.Status, BillingCycle: it.BillingCycle,
 		CurrentPeriodStart: it.CurrentPeriodStart, CurrentPeriodEnd: it.CurrentPeriodEnd,
 		PriceAtPurchase: it.PriceAtPurchase, Currency: it.Currency, CreatedAt: it.CreatedAt, UpdatedAt: it.UpdatedAt,

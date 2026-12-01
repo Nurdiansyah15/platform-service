@@ -25,6 +25,11 @@ type SubscriptionRepository interface {
 	// ClaimGraceEnded mengunci satu subscription past_due yang masa tenggangnya habis dan menandainya sudah
 	// diberitahukan. Tidak ada → nil, nil.
 	ClaimGraceEnded(ctx context.Context, now time.Time, grace time.Duration) (*entity.Subscription, error)
+	// AutoSubscribePlan — plan default yang perlu dipasang otomatis: solution ber-gate dengan auto_subscribe,
+	// dan company belum pernah berlangganan. "" bila tidak perlu.
+	AutoSubscribePlan(ctx context.Context, companyID, solutionID string) (string, error)
+	// SolutionsNeedingSubscription — solution ber-gate yang tidak punya subscription live company.
+	SolutionsNeedingSubscription(ctx context.Context, companyID string) (map[string]bool, error)
 	// ListTrialsEnding — ID subscription trialing yang berakhir di (now, until] dan tidak dijeda / akan batal.
 	ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error)
 	// ListLiveIDsByPlan — ID subscription live yang memakai plan.
@@ -33,10 +38,21 @@ type SubscriptionRepository interface {
 
 // TrialRepository mencatat pemakaian trial.
 type TrialRepository interface {
+	// Used — company sudah pernah memakai trial solution.
+	Used(ctx context.Context, companyID, solutionID string) (bool, error)
 	// Record mencatat trial; sudah pernah dipakai → CodeSubscriptionTrialUsed.
 	Record(ctx context.Context, companyID, solutionID, subscriptionID string) error
 	// MarkReminded mencatat pemberitahuan; false bila sudah pernah dikirim untuk tanggal akhir itu.
 	MarkReminded(ctx context.Context, subscriptionID string, trialEndsAt time.Time, days int) (bool, error)
+}
+
+// PlanRequestRepository menyimpan pengajuan plan.
+type PlanRequestRepository interface {
+	// Save insert/update. Pengajuan menunggu kedua → CodePlanRequestPending.
+	Save(ctx context.Context, r *entity.PlanRequest) error
+	// FindByID — tidak ada → CodePlanRequestNotFound.
+	FindByID(ctx context.Context, id string) (*entity.PlanRequest, error)
+	FindByIDForUpdate(ctx context.Context, id string) (*entity.PlanRequest, error)
 }
 
 type SubscriptionAddonRepository interface {

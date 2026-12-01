@@ -22,6 +22,7 @@ type SolutionReadItem struct {
 	PermissionCatalogVersion *string
 	RoleCatalogVersion       *string
 	BenefitCatalogVersion    *string
+	AutoSubscribe            bool
 	LaunchURL                *string
 	IconURL                  *string
 	RedirectURIs             []string

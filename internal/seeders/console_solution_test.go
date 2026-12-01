@@ -47,13 +47,13 @@ func TestConsoleSolutionSeeder_PlatformCatalogAndAdminRole(t *testing.T) {
 	var isSystem bool
 	require.NoError(t, testDB.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM permissions p JOIN solutions s ON s.id = p.solution_id WHERE s.code = $1`, code).Scan(&perms))
-	assert.Equal(t, 6, perms)
+	assert.Equal(t, 7, perms)
 	require.NoError(t, testDB.QueryRowContext(ctx, `
 		SELECT r.is_system, (SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = r.id)
 		FROM roles r JOIN solutions s ON s.id = r.solution_id
 		WHERE s.code = $1 AND r.code = 'company_admin' AND r.company_id IS NULL`, code).Scan(&isSystem, &rolePerms))
 	assert.True(t, isSystem)
-	assert.Equal(t, 6, rolePerms)
+	assert.Equal(t, 7, rolePerms)
 }
 
 func TestConsoleSolutionSeeder_BackfillOnlyOnFirstInstall(t *testing.T) {

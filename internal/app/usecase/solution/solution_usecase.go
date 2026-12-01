@@ -72,7 +72,7 @@ func (uc *SolutionUseCase) save(ctx context.Context, s *entity.Solution, action 
 		}
 		return uc.deps.Audit.Record(ctx, port.AuditEntry{
 			Action: action, SolutionID: &s.ID, TargetType: auditconstant.TargetSolution, TargetID: s.ID,
-			Metadata: map[string]any{"code": s.Code.Value(), "status": s.Status.String(), "redirect_uris": s.RedirectURIs},
+			Metadata: map[string]any{"code": s.Code.Value(), "status": s.Status.String(), "auto_subscribe": s.AutoSubscribe, "redirect_uris": s.RedirectURIs},
 		})
 	})
 }
@@ -107,6 +107,7 @@ func (uc *SolutionUseCase) List(ctx context.Context, actor *principal.Principal,
 			PermissionCatalogVersion: it.PermissionCatalogVersion,
 			RoleCatalogVersion:       it.RoleCatalogVersion,
 			BenefitCatalogVersion:    it.BenefitCatalogVersion,
+			AutoSubscribe:            it.AutoSubscribe,
 			LaunchURL:                it.LaunchURL,
 			IconURL:                  it.IconURL,
 			RedirectURIs:             nonNilStrings(it.RedirectURIs),
@@ -151,6 +152,7 @@ func (uc *SolutionUseCase) Update(ctx context.Context, actor *principal.Principa
 	if err := s.SetLinks(uc.toAppLinks(req.LaunchURL, req.IconURL, req.RedirectURIs), now); err != nil {
 		return nil, mapSolutionDomainError(err)
 	}
+	s.SetAutoSubscribe(req.AutoSubscribe, now)
 	if err := uc.save(ctx, s, auditconstant.ActionSolutionUpdated); err != nil {
 		return nil, mapSolutionDomainError(err)
 	}

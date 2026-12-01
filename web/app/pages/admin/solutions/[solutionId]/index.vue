@@ -118,6 +118,14 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   }
 }
 
+async function setAutoSubscribe(v: boolean) {
+  try {
+    await patch({ auto_subscribe: v }, v ? 'Plan default dipasang otomatis' : 'Plan default tidak dipasang otomatis')
+  } catch (err) {
+    toastError(err)
+  }
+}
+
 const isActive = computed(() => ctx.solution.value?.status === 'active')
 
 async function toggleStatus() {
@@ -199,6 +207,15 @@ async function toggleStatus() {
           </UFormField>
           <UButton type="submit" :loading="savingLinks" :disabled="!linksDirty">Simpan tautan</UButton>
         </UForm>
+      </SectionCard>
+
+      <SectionCard title="Langganan" description="Hanya berlaku bila solution ini mewajibkan langganan.">
+        <USwitch
+          :model-value="ctx.solution.value?.auto_subscribe"
+          label="Pasang plan default otomatis"
+          description="Saat company pertama kali membuka solution ini dan belum pernah berlangganan."
+          @update:model-value="setAutoSubscribe"
+        />
       </SectionCard>
 
       <SectionCard

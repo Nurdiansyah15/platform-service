@@ -31,10 +31,22 @@ func (uc *SubscriptionUseCase) planReductions(ctx context.Context, s *entity.Sub
 	return impact.reductions, nil
 }
 
-// ensureUsageFits menolak bila pemakaian benefit yang berkurang melebihi batas barunya. Pemakaian yang
-// diulang dari nol saat perubahan berlaku tidak diperiksa. Perubahan oleh sistem (akhir trial,
-// perpanjangan) tidak melewati pemeriksaan ini: data tidak pernah dihapus, hanya penambahan yang tertahan.
+// ensureUsageFits menolak bila pemakaian benefit yang berkurang melebihi batas barunya. Perubahan oleh
+// sistem (akhir trial, perpanjangan) tidak melewati pemeriksaan ini: data tidak pernah dihapus, hanya
+// penambahan yang tertahan.
 func (uc *SubscriptionUseCase) ensureUsageFits(ctx context.Context, s *entity.Subscription, reductions []reduction, scheduled bool, now time.Time) error {
+	exceeded, err := uc.usageExceeds(ctx, s, reductions, scheduled, now)
+	if err != nil || len(exceeded) == 0 {
+		return err
+	}
+	return apperror.New(apperror.CodeConflict, string(constant.CodeSubscriptionUsageExceeds), dto.UsageExceedsDetail{
+		Reason: string(constant.CodeSubscriptionUsageExceeds), Benefits: exceeded,
+	})
+}
+
+// usageExceeds — benefit yang pemakaiannya melebihi batas baru. Pemakaian yang diulang dari nol saat
+// perubahan berlaku tidak diperiksa.
+func (uc *SubscriptionUseCase) usageExceeds(ctx context.Context, s *entity.Subscription, reductions []reduction, scheduled bool, now time.Time) ([]dto.UsageExceedsItem, error) {
 	var exceeded []dto.UsageExceedsItem
 	for _, r := range reductions {
 		b := r.before.Benefit
@@ -53,7 +65,7 @@ func (uc *SubscriptionUseCase) ensureUsageFits(ctx context.Context, s *entity.Su
 		}
 		used, _, err := uc.deps.Usage.Used(ctx, b, s.CompanyID, s.CurrentPeriodStart, s.CurrentPeriodEnd, now)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		limit := new(big.Rat)
 		if r.after.Limit != nil {
@@ -63,10 +75,5 @@ func (uc *SubscriptionUseCase) ensureUsageFits(ctx context.Context, s *entity.Su
 			exceeded = append(exceeded, dto.UsageExceedsItem{Benefit: b.Code.Value(), Used: entservice.FormatRat(used), Limit: entservice.FormatRat(limit)})
 		}
 	}
-	if len(exceeded) == 0 {
-		return nil
-	}
-	return apperror.New(apperror.CodeConflict, string(constant.CodeSubscriptionUsageExceeds), dto.UsageExceedsDetail{
-		Reason: string(constant.CodeSubscriptionUsageExceeds), Benefits: exceeded,
-	})
+	return exceeded, nil
 }

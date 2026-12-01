@@ -42,6 +42,7 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 | `addons.billing_cycle` | `monthly`, `yearly` |
 | `plans.price_model` | `flat`, `per_unit`, `custom` |
 | `benefits.usage_source` | `reported`, `platform.members`, `platform.branches` |
+| `plan_requests.status` | `pending`, `approved`, `rejected`, `canceled` |
 | `solutions.access_mode` | `open`, `subscription` |
 | `benefits.status` | `active`, `deprecated` |
 | `benefits.source` | `sync`, `manual` |
@@ -106,6 +107,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `role_catalog_version` | `VARCHAR(50)` | NULL |
 | `benefit_catalog_version` | `VARCHAR(50)` | NULL |
 | `access_mode` | `VARCHAR(20)` | NOT NULL DEFAULT 'open'; `open`, `subscription` |
+| `auto_subscribe` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `launch_url` | `TEXT` | NULL |
@@ -570,6 +572,32 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_company_benefit_overrides_reason`: `CHECK (btrim(reason) <> '')`
 - index `idx_company_benefit_overrides_company_solution`: `(company_id, solution_id)`
 - index `idx_company_benefit_overrides_expiry`: `(expires_at) WHERE expires_at IS NOT NULL AND expiry_notified_at IS NULL`
+
+### `plan_requests`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL |
+| `plan_id` | `UUID` | NOT NULL |
+| `plan_cycle_id` | `UUID` | NOT NULL |
+| `status` | `VARCHAR(20)` | NOT NULL DEFAULT 'pending' |
+| `note` | `TEXT` | NULL |
+| `requested_by` | `UUID` | NOT NULL REFERENCES users (id) |
+| `decided_by` | `UUID` | NULL REFERENCES users (id) |
+| `decision_note` | `TEXT` | NULL |
+| `decided_at` | `TIMESTAMPTZ` | NULL |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `fk_plan_requests_plan`: `FOREIGN KEY (plan_id, solution_id) REFERENCES plans (id, solution_id)`
+- `fk_plan_requests_cycle`: `FOREIGN KEY (plan_cycle_id, plan_id) REFERENCES plan_cycles (id, plan_id)`
+- `ck_plan_requests_status`: `CHECK (status IN ('pending', 'approved', 'rejected', 'canceled'))`
+- `ck_plan_requests_decided`: `CHECK ((status = 'pending') = (decided_at IS NULL))`
+- `ck_plan_requests_rejected`: `CHECK (status <> 'rejected' OR btrim(decision_note) <> '')`
+- unique index `uq_plan_requests_pending`: `(company_id, solution_id) WHERE status = 'pending'`
+- index `idx_plan_requests_status`: `(status, created_at)`
 
 ### `subscription_trials`
 

@@ -52,6 +52,25 @@ type AuthDeps struct {
 	// menerbitkan authorization code SSO ke solution lain.
 	ConsoleSolutionCode string
 	Audit               port.AuditLog
+	// AutoSubscriber memasang plan default saat company pertama membuka solution. nil = tidak ada (on-prem).
+	AutoSubscriber AutoSubscriber
+}
+
+// AutoSubscriber memasang plan default bila solution memintanya dan company belum pernah berlangganan.
+type AutoSubscriber interface {
+	AutoSubscribe(ctx context.Context, companyID, solutionID string) error
+}
+
+// autoSubscribe berjalan di transaksinya sendiri, sebelum sesi diubah: urutan kuncinya (company) berbeda
+// dari urutan kunci sesi (user).
+func (uc *AuthUseCase) autoSubscribe(ctx context.Context, companyID, solutionID string) error {
+	if uc.deps.AutoSubscriber == nil {
+		return nil
+	}
+	if err := uc.deps.AutoSubscriber.AutoSubscribe(ctx, companyID, solutionID); err != nil {
+		return mapAuthDomainError(err)
+	}
+	return nil
 }
 
 // refreshReuseGrace — refresh token lama yang dipakai lagi dalam rentang ini dianggap refresh
@@ -390,6 +409,9 @@ func (uc *AuthUseCase) SwitchCompany(ctx context.Context, actor *principal.Princ
 	}
 	if !ok {
 		return nil, notSelectable
+	}
+	if err := uc.autoSubscribe(ctx, req.CompanyID, session.SolutionID); err != nil {
+		return nil, err
 	}
 	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution sesi.
 	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, req.CompanyID, session.SolutionID)

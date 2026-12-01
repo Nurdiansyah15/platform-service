@@ -142,6 +142,10 @@ definitions:
         type: string
       name:
         type: string
+      subscription_required:
+        description: SubscriptionRequired — solution mewajibkan langganan dan company
+          belum berlangganan.
+        type: boolean
     type: object
   dto.ApplyPlanBenefitResponse:
     properties:
@@ -189,6 +193,21 @@ definitions:
       subscriptions:
         description: Subscriptions — subscription live yang memakai plan ini.
         type: integer
+    type: object
+  dto.ApprovePlanRequestRequest:
+    properties:
+      effective:
+        description: Effective & Force — lihat change-plan; hanya bila company sudah
+          berlangganan.
+        enum:
+        - now
+        - period_end
+        type: string
+      force:
+        type: boolean
+      note:
+        maxLength: 1000
+        type: string
     type: object
   dto.AssignedBenefitResponse:
     properties:
@@ -671,6 +690,24 @@ definitions:
       revision:
         type: string
     type: object
+  dto.CompanyChangePlanRequest:
+    properties:
+      cycle:
+        example: yearly
+        maxLength: 30
+        type: string
+      effective:
+        description: 'Effective — now atau period_end. Kosong: now bila tidak ada
+          hak yang berkurang, selain itu period_end.'
+        enum:
+        - now
+        - period_end
+        type: string
+      plan_id:
+        type: string
+    required:
+    - plan_id
+    type: object
   dto.CompanyMemberResponse:
     properties:
       company_id:
@@ -722,6 +759,68 @@ definitions:
         description: Link hanya tampil sekali, untuk delivery link.
         type: string
     type: object
+  dto.CompanyPlanResponse:
+    properties:
+      action:
+        description: Action — current, subscribe, change, request, atau unavailable.
+        type: string
+      benefits:
+        items:
+          $ref: '#/definitions/dto.AssignedBenefitResponse'
+        type: array
+      code:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      cycles:
+        description: Cycles urut dari yang terpendek. Siklus nonaktif hanya terlihat
+          oleh platform admin.
+        items:
+          $ref: '#/definitions/dto.PlanCycleResponse'
+        type: array
+      description:
+        type: string
+      effective:
+        description: Effective — saat perubahan berlaku bila dipilih (now / period_end);
+          hanya untuk action change.
+        type: string
+      exceeds:
+        description: Exceeds — pemakaian yang melebihi batas plan ini.
+        items:
+          $ref: '#/definitions/dto.UsageExceedsItem'
+        type: array
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_default:
+        type: boolean
+      is_featured:
+        type: boolean
+      is_public:
+        type: boolean
+      name:
+        type: string
+      price_model:
+        type: string
+      self_service:
+        type: boolean
+      solution_id:
+        type: string
+      sort_order:
+        type: integer
+      trial_available:
+        description: TrialAvailable — memilih plan ini memulai trial.
+        type: boolean
+      trial_days:
+        type: integer
+      unit_benefit_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   dto.CompanyResponse:
     properties:
       created_at:
@@ -741,6 +840,22 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  dto.CompanySubscriptionResponse:
+    properties:
+      pending_request:
+        allOf:
+        - $ref: '#/definitions/dto.PlanRequestResponse'
+        description: PendingRequest — pengajuan plan yang menunggu; null bila tidak
+          ada.
+      subscription:
+        allOf:
+        - $ref: '#/definitions/dto.SubscriptionResponse'
+        description: Subscription — yang sedang berjalan; null bila tidak berlangganan.
+      trial_available:
+        description: TrialAvailable — company belum pernah memakai trial solution
+          ini.
+        type: boolean
     type: object
   dto.CompanySummaryResponse:
     properties:
@@ -1045,6 +1160,19 @@ definitions:
     required:
     - code
     - name
+    type: object
+  dto.CreatePlanRequestRequest:
+    properties:
+      cycle:
+        maxLength: 30
+        type: string
+      note:
+        maxLength: 1000
+        type: string
+      plan_id:
+        type: string
+    required:
+    - plan_id
     type: object
   dto.CreateRoleAssignmentRequest:
     properties:
@@ -1846,6 +1974,43 @@ definitions:
         example: "150000.00"
         type: string
     type: object
+  dto.PlanRequestResponse:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      cycle:
+        type: string
+      decided_at:
+        type: string
+      decision_note:
+        type: string
+      id:
+        type: string
+      months:
+        type: integer
+      note:
+        type: string
+      plan_id:
+        type: string
+      plan_name:
+        type: string
+      price:
+        type: string
+      requested_by_name:
+        type: string
+      solution_id:
+        type: string
+      solution_name:
+        type: string
+      status:
+        type: string
+    type: object
   dto.PlanResponse:
     properties:
       code:
@@ -1918,6 +2083,14 @@ definitions:
         type: string
       user_id:
         type: string
+    type: object
+  dto.RejectPlanRequestRequest:
+    properties:
+      reason:
+        maxLength: 1000
+        type: string
+    required:
+    - reason
     type: object
   dto.ReplaceBenefitsRequest:
     properties:
@@ -2341,6 +2514,10 @@ definitions:
     type: object
   dto.SolutionResponse:
     properties:
+      auto_subscribe:
+        description: AutoSubscribe — plan default dipasang otomatis saat company pertama
+          membuka solution ber-gate.
+        type: boolean
       benefit_catalog_version:
         type: string
       code:
@@ -2378,6 +2555,18 @@ definitions:
         type: string
       name:
         type: string
+    type: object
+  dto.SubscribeRequest:
+    properties:
+      cycle:
+        description: Cycle — kode siklus plan. Kosong = siklus aktif terpendek.
+        example: monthly
+        maxLength: 30
+        type: string
+      plan_id:
+        type: string
+    required:
+    - plan_id
     type: object
   dto.SubscriptionAddonResponse:
     properties:
@@ -2418,6 +2607,8 @@ definitions:
         type: string
       company_id:
         type: string
+      company_name:
+        type: string
       convert_after_trial:
         type: boolean
       created_at:
@@ -2455,6 +2646,8 @@ definitions:
       solution_code:
         type: string
       solution_id:
+        type: string
+      solution_name:
         type: string
       status:
         type: string
@@ -2976,6 +3169,8 @@ definitions:
     type: object
   dto.UpdateSolutionRequest:
     properties:
+      auto_subscribe:
+        type: boolean
       description:
         maxLength: 1000
         type: string
@@ -3086,6 +3281,15 @@ definitions:
         type: string
     required:
     - event_types
+    type: object
+  dto.UsageExceedsItem:
+    properties:
+      benefit:
+        type: string
+      limit:
+        type: string
+      used:
+        type: string
     type: object
   dto.UsageItemResponse:
     properties:
@@ -6402,6 +6606,182 @@ paths:
       summary: Set entitlement override
       tags:
       - Entitlements
+  /api/v1/companies/{companyId}/solutions/{solutionId}/plan-requests:
+    get:
+      description: Semua status.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.PlanRequestResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List company plan requests
+      tags:
+      - Plan Requests
+    post:
+      consumes:
+      - application/json
+      description: Untuk plan publik yang tidak dapat dipilih sendiri. Maksimal satu
+        yang menunggu per solution.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreatePlanRequestRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanRequestResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Request a plan
+      tags:
+      - Plan Requests
+  /api/v1/companies/{companyId}/solutions/{solutionId}/plans:
+    get:
+      description: Plan publik beserta cara mendapatkannya (action) dan pemakaian
+        yang tidak muat.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.CompanyPlanResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Plans available to the company
+      tags:
+      - Company Subscription
   /api/v1/companies/{companyId}/solutions/{solutionId}/roles:
     get:
       description: Role global + custom role milik company untuk solution.
@@ -6523,6 +6903,330 @@ paths:
       summary: Create company custom role
       tags:
       - Roles
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscribe:
+    post:
+      consumes:
+      - application/json
+      description: Trial dimulai bila tersedia. Mengulang dengan plan yang sama menghasilkan
+        200 dengan langganan yang ada.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SubscribeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Subscribe to a self-service plan
+      tags:
+      - Company Subscription
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscription:
+    get:
+      description: Langganan berjalan, ketersediaan trial, dan pengajuan yang menunggu.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.CompanySubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Company subscription state
+      tags:
+      - Company Subscription
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscription/cancel:
+    post:
+      description: Berhenti di akhir periode atau trial.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Cancel at period end (company)
+      tags:
+      - Company Subscription
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscription/change-plan:
+    post:
+      consumes:
+      - application/json
+      description: Hanya plan self-service, tanpa force. 409 dengan daftar benefit
+        bila pemakaian tidak muat.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CompanyChangePlanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Change plan (company)
+      tags:
+      - Company Subscription
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscription/resume:
+    post:
+      description: 409 bila tidak ada pembatalan terjadwal.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Undo scheduled cancellation (company)
+      tags:
+      - Company Subscription
+  /api/v1/companies/{companyId}/solutions/{solutionId}/subscription/scheduled-change/cancel:
+    post:
+      description: 409 bila tidak ada perubahan terjadwal.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SubscriptionResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Cancel scheduled plan change (company)
+      tags:
+      - Company Subscription
   /api/v1/companies/{companyId}/solutions/{solutionId}/usage:
     get:
       description: Semua benefit yang di-meter, termasuk yang tidak diberikan plan.
@@ -7688,6 +8392,229 @@ paths:
       summary: Update a manual permission
       tags:
       - Permissions
+  /api/v1/plan-requests:
+    get:
+      description: Lintas company, platform admin.
+      parameters:
+      - description: pending | approved | rejected | canceled
+        in: query
+        name: status
+        type: string
+      - description: Filter
+        in: query
+        name: company_id
+        type: string
+      - description: Filter
+        in: query
+        name: solution_id
+        type: string
+      - description: Nama company
+        in: query
+        name: search
+        type: string
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.PlanRequestResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List plan requests
+      tags:
+      - Plan Requests
+  /api/v1/plan-requests/{planRequestId}/approve:
+    post:
+      consumes:
+      - application/json
+      description: 'Memasang plan: langganan baru, atau ganti plan. Bila tidak dapat
+        dipasang, pengajuan tetap menunggu.'
+      parameters:
+      - description: Plan request ID
+        in: path
+        name: planRequestId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/dto.ApprovePlanRequestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanRequestResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Approve a plan request
+      tags:
+      - Plan Requests
+  /api/v1/plan-requests/{planRequestId}/cancel:
+    post:
+      description: Oleh company pengaju.
+      parameters:
+      - description: Plan request ID
+        in: path
+        name: planRequestId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanRequestResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Cancel a pending plan request
+      tags:
+      - Plan Requests
+  /api/v1/plan-requests/{planRequestId}/reject:
+    post:
+      consumes:
+      - application/json
+      description: Alasan wajib dan terlihat oleh company.
+      parameters:
+      - description: Plan request ID
+        in: path
+        name: planRequestId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RejectPlanRequestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanRequestResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Reject a plan request
+      tags:
+      - Plan Requests
   /api/v1/plans/{planId}:
     delete:
       description: 409 bila masih dipakai subscription hidup atau masih menjadi plan
@@ -10072,6 +10999,79 @@ paths:
       summary: Create webhook endpoint
       tags:
       - Webhooks
+  /api/v1/subscriptions:
+    get:
+      description: Platform admin.
+      parameters:
+      - description: trialing | active | past_due | canceled | expired
+        in: query
+        name: status
+        type: string
+      - description: Filter
+        in: query
+        name: company_id
+        type: string
+      - description: Filter
+        in: query
+        name: solution_id
+        type: string
+      - description: Filter
+        in: query
+        name: plan_id
+        type: string
+      - description: Nama atau slug company
+        in: query
+        name: search
+        type: string
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman (maks 100)
+        in: query
+        name: limit
+        type: integer
+      - description: created_at | status | current_period_end
+        in: query
+        name: sort_by
+        type: string
+      - description: asc | desc
+        in: query
+        name: sort_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.SubscriptionResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List subscriptions across companies
+      tags:
+      - Subscriptions
   /api/v1/subscriptions/{subscriptionId}:
     get:
       description: note hanya terisi untuk platform admin.

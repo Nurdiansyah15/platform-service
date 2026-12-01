@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
@@ -28,8 +29,9 @@ const subscriptionSelect = `
 	SELECT s.id, s.company_id, s.solution_id, sol.code, s.plan_id, p.code, p.name, s.status, s.billing_cycle,
 		s.current_period_start, s.current_period_end, s.price_at_purchase::text, s.currency, s.created_at, s.updated_at,
 		s.trial_ends_at, s.convert_after_trial, s.auto_renew, s.cancel_at_period_end, s.canceled_at, s.paused_at,
-		s.custom_price::text, s.note, s.pending_plan_id, pp.code, pp.name, pc.code
+		s.custom_price::text, s.note, s.pending_plan_id, pp.code, pp.name, pc.code, sol.name, co.name
 	FROM subscriptions s
+	JOIN companies co ON co.id = s.company_id
 	JOIN solutions sol ON sol.id = s.solution_id
 	JOIN plans p ON p.id = s.plan_id
 	LEFT JOIN plans pp ON pp.id = s.pending_plan_id
@@ -40,7 +42,8 @@ func scanSubscriptionItem(row interface{ Scan(dest ...any) error }) (port.Subscr
 	err := row.Scan(&it.ID, &it.CompanyID, &it.SolutionID, &it.SolutionCode, &it.PlanID, &it.PlanCode, &it.PlanName,
 		&it.Status, &it.BillingCycle, &it.CurrentPeriodStart, &it.CurrentPeriodEnd, &it.PriceAtPurchase, &it.Currency,
 		&it.CreatedAt, &it.UpdatedAt, &it.TrialEndsAt, &it.ConvertAfterTrial, &it.AutoRenew, &it.CancelAtPeriodEnd,
-		&it.CanceledAt, &it.PausedAt, &it.CustomPrice, &it.Note, &it.PendingPlanID, &it.PendingPlanCode, &it.PendingPlanName, &it.PendingCycle)
+		&it.CanceledAt, &it.PausedAt, &it.CustomPrice, &it.Note, &it.PendingPlanID, &it.PendingPlanCode, &it.PendingPlanName, &it.PendingCycle,
+		&it.SolutionName, &it.CompanyName)
 	return it, err
 }
 
@@ -48,7 +51,15 @@ func (r *PostgresSubscriptionQuery) ListSubscriptions(ctx context.Context, q por
 	limit, offset, page, sortColumn, sortType := resolvePaginationParams(q.PaginationParams, 20, 100, subscriptionSortable, "s.created_at", "desc")
 
 	var w whereBuilder
-	w.add(`s.company_id = $%d`, q.CompanyID)
+	if q.CompanyID != nil {
+		w.add(`s.company_id = $%d`, *q.CompanyID)
+	}
+	if q.PlanID != nil {
+		w.add(`s.plan_id = $%d`, *q.PlanID)
+	}
+	if q.Search != nil && strings.TrimSpace(*q.Search) != "" {
+		w.add(`(co.name ILIKE $%d OR co.slug ILIKE $%d)`, likePattern(*q.Search), likePattern(*q.Search))
+	}
 	if q.SolutionID != nil {
 		w.add(`s.solution_id = $%d`, *q.SolutionID)
 	}
@@ -58,7 +69,7 @@ func (r *PostgresSubscriptionQuery) ListSubscriptions(ctx context.Context, q por
 
 	exec := execFromContext(ctx, r.db)
 	var total int64
-	if err := exec.QueryRowContext(ctx, `SELECT COUNT(*) FROM subscriptions s `+w.sql(), w.args...).Scan(&total); err != nil {
+	if err := exec.QueryRowContext(ctx, `SELECT COUNT(*) FROM subscriptions s JOIN companies co ON co.id = s.company_id `+w.sql(), w.args...).Scan(&total); err != nil {
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
 

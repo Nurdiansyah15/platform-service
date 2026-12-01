@@ -109,6 +109,8 @@ type AppResponse struct {
 	LaunchURL   string  `json:"launch_url"`
 	// IsCurrent — solution token yang sedang dipakai (aud).
 	IsCurrent bool `json:"is_current"`
+	// SubscriptionRequired — solution mewajibkan langganan dan company belum berlangganan.
+	SubscriptionRequired bool `json:"subscription_required"`
 }
 
 type ListSessionQuery struct {

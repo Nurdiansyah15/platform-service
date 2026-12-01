@@ -14,26 +14,27 @@ import (
 
 // Handlers berisi semua handler HTTP. Tambah field per domain baru.
 type Handlers struct {
-	System   *api.SystemHandler
-	Solution *api.SolutionHandler
-	JWKS     *api.JWKSHandler
-	Auth     *api.AuthHandler
-	User     *api.UserHandler
-	Client   *api.SolutionClientHandler
-	Org      *api.OrganizationHandler
-	Benefit  *api.BenefitHandler
-	Plan     *api.PlanHandler
-	Addon    *api.AddonHandler
-	Sub      *api.SubscriptionHandler
-	Usage    *api.UsageHandler
-	Ent      *api.EntitlementHandler
-	Recovery *api.RecoveryHandler
-	Perm     *api.PermissionHandler
-	Role     *api.RoleHandler
-	Authz    *api.AuthzHandler
-	Audit    *api.AuditHandler
-	Webhook  *api.WebhookHandler
-	Dash     *api.DashboardHandler
+	System              *api.SystemHandler
+	Solution            *api.SolutionHandler
+	JWKS                *api.JWKSHandler
+	Auth                *api.AuthHandler
+	User                *api.UserHandler
+	Client              *api.SolutionClientHandler
+	Org                 *api.OrganizationHandler
+	Benefit             *api.BenefitHandler
+	Plan                *api.PlanHandler
+	Addon               *api.AddonHandler
+	Sub                 *api.SubscriptionHandler
+	CompanySubscription *api.CompanySubscriptionHandler
+	Usage               *api.UsageHandler
+	Ent                 *api.EntitlementHandler
+	Recovery            *api.RecoveryHandler
+	Perm                *api.PermissionHandler
+	Role                *api.RoleHandler
+	Authz               *api.AuthzHandler
+	Audit               *api.AuditHandler
+	Webhook             *api.WebhookHandler
+	Dash                *api.DashboardHandler
 }
 
 type Deps struct {
@@ -120,6 +121,7 @@ func registerDomainRoutes(r Routes, h Handlers) {
 	RegisterPlanRoutes(r, h.Plan)
 	RegisterAddonRoutes(r, h.Addon)
 	RegisterSubscriptionRoutes(r, h.Sub)
+	RegisterCompanySubscriptionRoutes(r, h.CompanySubscription)
 	RegisterUsageRoutes(r, h.Usage)
 	RegisterEntitlementRoutes(r, h.Ent)
 	RegisterPermissionRoutes(r, h.Perm)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Launcher: kartu solution yang bisa dibuka untuk company aktif.
+const auth = useAuthStore()
 const { apps, loading, launchHref } = useApps()
 const others = computed(() => apps.value.filter(a => !a.is_current))
 </script>
@@ -14,7 +15,7 @@ const others = computed(() => apps.value.filter(a => !a.is_current))
       <a
         v-for="app in others"
         :key="app.id"
-        :href="launchHref(app)"
+        :href="app.subscription_required ? `/companies/${auth.activeCompanyId}/subscriptions/${app.id}` : launchHref(app)"
         class="flex items-center gap-3 rounded-lg border border-default p-4 transition hover:border-primary hover:bg-primary/5"
       >
         <AppIcon :app="app" size="xl" />
@@ -22,7 +23,8 @@ const others = computed(() => apps.value.filter(a => !a.is_current))
           <span class="block truncate font-medium text-highlighted">{{ app.name }}</span>
           <span class="line-clamp-2 text-sm text-muted">{{ app.description ?? app.code }}</span>
         </span>
-        <UIcon name="i-lucide-arrow-up-right" class="size-4 shrink-0 text-dimmed" />
+        <UBadge v-if="app.subscription_required" color="warning" variant="subtle" size="sm">Belum berlangganan</UBadge>
+        <UIcon v-else name="i-lucide-arrow-up-right" class="size-4 shrink-0 text-dimmed" />
       </a>
     </div>
   </div>

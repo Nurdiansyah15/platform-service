@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1–S4 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S5 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -181,18 +181,20 @@ Migrasi: `create_company_benefit_overrides`, `add_benefit_usage_source`.
 
 ### S5 — Company berlangganan
 
+Selesai 2026-12-01. Berbeda dari rencana: plan default otomatis dipasang di transaksinya sendiri sebelum `authorize`/`switch-company` (urutan kunci), dan belum terpicu dari login langsung ke solution dengan satu company; itu bagian S6.
+
 Permission platform baru **`subscription.manage`**, masuk `company_admin`. Membaca terbuka untuk member aktif.
 
 > Permission platform baru menambah syarat "pemegang seluruh permission platform". Seperti pada C1, seeder console wajib dijalankan sebelum kode baru menerima trafik, dan role custom yang lengkap perlu ditambah permission ini.
 
-- [ ] `GET /companies/{id}/solutions/{id}/plans`: plan publik yang dapat dipilih company, beserta yang tidak muat dan alasannya.
-- [ ] `POST /companies/{id}/solutions/{id}/subscribe`: hanya plan `self_service`. Trial dimulai bila tersedia. Idempotent: plan yang sama mengembalikan subscription yang ada.
-- [ ] Ganti plan, batal di akhir periode, batalkan perubahan terjadwal, dan pilih plan saat trial oleh company, dengan aturan S3 tanpa `force`.
-- [ ] **Permintaan plan** untuk plan yang bukan `self_service`: company mengajukan, platform admin menyetujui (memasang plan) atau menolak dengan alasan. Maksimal satu yang menunggu per company per solution.
-- [ ] **Plan default otomatis** (`solutions.auto_subscribe`, default mati): saat user pertama membuka solution ber-gate dan company belum pernah berlangganan, plan default dipasang di dalam transaksi `authorize`/`switch-company`. Company yang pernah membatalkan **tidak** dipasang otomatis.
-- [ ] Role `grant_to_company_admin` diberikan saat berlangganan (`GrantForSubscription`), dalam transaksi yang sama.
-- [ ] **UI console:** halaman **Langganan** di company (plan aktif, akhir trial, pemakaian terhadap batas, pilih plan, pengajuan), dan launcher yang menampilkan solution yang belum dilanggan.
-- [ ] **UI platform admin:** daftar langganan lintas company, detail, override, pengajuan, dan impor.
+- [x] `GET /companies/{id}/solutions/{id}/plans`: plan publik yang dapat dipilih company, beserta yang tidak muat dan alasannya.
+- [x] `POST /companies/{id}/solutions/{id}/subscribe`: hanya plan `self_service`. Trial dimulai bila tersedia. Idempotent: plan yang sama mengembalikan subscription yang ada.
+- [x] Ganti plan, batal di akhir periode, batalkan perubahan terjadwal, dan pilih plan saat trial oleh company, dengan aturan S3 tanpa `force`.
+- [x] **Permintaan plan** untuk plan yang bukan `self_service`: company mengajukan, platform admin menyetujui (memasang plan) atau menolak dengan alasan. Maksimal satu yang menunggu per company per solution.
+- [x] **Plan default otomatis** (`solutions.auto_subscribe`, default mati): saat user pertama membuka solution ber-gate dan company belum pernah berlangganan, plan default dipasang di dalam transaksi `authorize`/`switch-company`. Company yang pernah membatalkan **tidak** dipasang otomatis.
+- [x] Role `grant_to_company_admin` diberikan saat berlangganan (`GrantForSubscription`), dalam transaksi yang sama.
+- [x] **UI console:** halaman **Langganan** di company (plan aktif, akhir trial, pemakaian terhadap batas, pilih plan, pengajuan), dan launcher yang menampilkan solution yang belum dilanggan.
+- [x] **UI platform admin:** daftar langganan lintas company, detail, override, pengajuan, dan impor.
 
 Migrasi: `create_plan_requests`, `add_solution_auto_subscribe`.
 
