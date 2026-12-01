@@ -120,6 +120,8 @@ Setiap laporan wajib membawa `idempotency_key`, unik per solution.
 | Key sama, payload sama | 200 dengan `replayed: true`; tidak diterapkan ulang |
 | Key sama, payload berbeda | 409 |
 
+Key dijamin selama `USAGE_RECORD_RETENTION` (default 400 hari, sejak laporan diterima). Setelah itu catatannya dihapus dan key yang sama dianggap laporan baru; total di `company_usage` tidak berubah.
+
 Event `usage.limit_reached` ditulis hanya saat pemakaian **melewati** batas, yaitu sebelumnya di bawah limit dan sekarang mencapai atau melampauinya. Nilai sebelum dan sesudah dibaca di bawah kunci baris yang sama, sehingga laporan paralel menghasilkan tepat satu event.
 
 ## Arti metering

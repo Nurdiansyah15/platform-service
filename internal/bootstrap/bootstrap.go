@@ -633,13 +633,23 @@ func NewSubscriptionLifecycle(cfg *config.Config, db *sql.DB, logger *slog.Logge
 }
 
 // NewAuthDataCleaner merangkai pembersih data keamanan untuk cmd/worker (dan test).
-func NewAuthDataCleaner(cfg *config.Config, db *sql.DB) port.AuthDataCleaner {
+func NewAuthDataCleaner(cfg *config.Config, db *sql.DB) port.Cleaner {
 	return persistence.NewPostgresAuthDataCleaner(db, cfg.Auth.LockoutDuration, cfg.Auth.RefreshTokenTTL)
 }
 
 // NewAuditLogCleaner merangkai penghapus audit yang melewati masa simpan, untuk cmd/worker (dan test).
-func NewAuditLogCleaner(cfg *config.Config, db *sql.DB) port.AuditLogCleaner {
+func NewAuditLogCleaner(cfg *config.Config, db *sql.DB) port.Cleaner {
 	return persistence.NewPostgresAuditLogCleaner(db, cfg.App.AuditRetention)
+}
+
+// NewEventCleaner merangkai penghapus event & delivery yang melewati masa simpan, untuk cmd/worker (dan test).
+func NewEventCleaner(cfg *config.Config, db *sql.DB) port.Cleaner {
+	return persistence.NewPostgresEventCleaner(db, cfg.App.EventRetention)
+}
+
+// NewUsageRecordCleaner merangkai penghapus catatan laporan pemakaian, untuk cmd/worker (dan test).
+func NewUsageRecordCleaner(cfg *config.Config, db *sql.DB) port.Cleaner {
+	return persistence.NewPostgresUsageRecordCleaner(db, cfg.App.UsageRecordRetention)
 }
 
 // NewDispatcher merangkai dispatcher webhook untuk cmd/worker (dan test).

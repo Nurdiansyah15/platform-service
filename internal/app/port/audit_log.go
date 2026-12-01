@@ -42,7 +42,7 @@ type AuditLogQueryReadModel interface {
 	List(ctx context.Context, q AuditLogReadQuery) ([]dto.AuditLogResponse, dto.Meta, error)
 }
 
-// AuditLogCleaner menghapus catatan yang melewati masa simpan (dipanggil worker).
-type AuditLogCleaner interface {
+// Cleaner menghapus catatan yang melewati masa simpan (dipanggil worker); mengembalikan jumlahnya.
+type Cleaner interface {
 	Clean(ctx context.Context, now time.Time) (int64, error)
 }

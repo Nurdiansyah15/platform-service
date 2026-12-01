@@ -156,7 +156,7 @@ func (r *PostgresAuditLogQuery) List(ctx context.Context, q port.AuditLogReadQue
 
 const auditCleanBatch = 5000
 
-// PostgresAuditLogCleaner implements port.AuditLogCleaner.
+// PostgresAuditLogCleaner implements port.Cleaner.
 type PostgresAuditLogCleaner struct {
 	db        *sql.DB
 	retention time.Duration

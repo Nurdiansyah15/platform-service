@@ -49,6 +49,8 @@ func main() {
 	// Terpisah dari siklus webhook agar keduanya tidak saling menahan.
 	go runCleaner(ctx, "data auth", bootstrap.NewAuthDataCleaner(cfg, db), appLogger)
 	go runCleaner(ctx, "jejak audit", bootstrap.NewAuditLogCleaner(cfg, db), appLogger)
+	go runCleaner(ctx, "event", bootstrap.NewEventCleaner(cfg, db), appLogger)
+	go runCleaner(ctx, "catatan pemakaian", bootstrap.NewUsageRecordCleaner(cfg, db), appLogger)
 
 	// On-prem: langganan mengikuti license, tidak diperpanjang platform.
 	if cfg.App.DeploymentMode == config.DeploymentCloud {
@@ -97,10 +99,10 @@ func main() {
 	}
 }
 
-// cleanInterval — jeda pembersihan penghitung rate limit, lockout, dan riwayat refresh token.
+// cleanInterval — jeda pembersihan data auth dan data yang melewati masa simpan.
 const cleanInterval = 10 * time.Minute
 
-func runCleaner(ctx context.Context, name string, cleaner port.AuthDataCleaner, log *slog.Logger) {
+func runCleaner(ctx context.Context, name string, cleaner port.Cleaner, log *slog.Logger) {
 	ticker := time.NewTicker(cleanInterval)
 	defer ticker.Stop()
 	for {

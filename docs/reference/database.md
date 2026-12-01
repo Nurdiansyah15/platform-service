@@ -677,6 +677,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `uq_usage_records_idempotency`: `UNIQUE (solution_id, idempotency_key)`
 - `ck_usage_records_mode`: `CHECK (mode IN ('delta', 'absolute'))`
 - index `idx_usage_records_company_benefit`: `(company_id, benefit_id, occurred_at)`
+- index `idx_usage_records_created_at`: `(created_at)`
 
 ### `company_usage`
 

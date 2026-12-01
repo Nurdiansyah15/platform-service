@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1–S6 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S7 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([gate langganan](../domain/catalog-subscription.md#gate-langganan)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -226,8 +226,12 @@ Kolom `solutions.access_mode` sudah ada sejak S4.
 
 ### S7 — Pemeliharaan
 
-- [ ] Retensi `events` dan `webhook_deliveries` (`EVENT_RETENTION`, default 90 hari). Event yang delivery-nya belum selesai tidak dihapus.
-- [ ] Retensi `usage_records` (`USAGE_RECORD_RETENTION`, default 400 hari). `company_usage` disimpan. Kunci idempotensi yang lebih tua dari masa simpan tidak lagi dijamin.
+Selesai 2026-12-01. Event yang belum di-fan-out juga dipertahankan.
+
+- [x] Retensi `events` dan `webhook_deliveries` (`EVENT_RETENTION`, default 90 hari). Event yang delivery-nya belum selesai tidak dihapus.
+- [x] Retensi `usage_records` (`USAGE_RECORD_RETENTION`, default 400 hari). `company_usage` disimpan. Kunci idempotensi yang lebih tua dari masa simpan tidak lagi dijamin.
+
+Migrasi: `add_usage_records_created_at_index`.
 
 ## 6. Keamanan & konkurensi
 

@@ -58,6 +58,8 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 | `DEFAULT_PHONE_CALLING_CODE` | `62` | Kode negara untuk nomor tanpa kode negara. **Jangan diubah** setelah ada data |
 | `SUBSCRIPTION_GRACE`, `SUBSCRIPTION_READ_ONLY` | `168h`, `720h` | Harus sama di API dan worker. Langganan `past_due`, sejak akhir periode: akses penuh, lalu baca saja, lalu tanpa akses |
 | `AUDIT_RETENTION` | `8760h` | Masa simpan jejak audit; minimal `720h`, `0` = selamanya. Dijalankan worker |
+| `EVENT_RETENTION` | `2160h` | Masa simpan event dan [riwayat webhook](domain/events-webhooks.md#retensi); minimal `720h`, `0` = selamanya. Dijalankan worker |
+| `USAGE_RECORD_RETENTION` | `9600h` | Masa simpan catatan laporan pemakaian beserta [idempotency_key](domain/entitlement-usage.md#idempotensi)-nya; minimal `720h`, `0` = selamanya. Dijalankan worker |
 | `INVITATION_TTL` | `168h` | Umur undangan member dan tautan aktivasi |
 | `RESET_TOKEN_TTL`, `RESET_LINK_TTL` | `30m`, `24h` | Umur token lewat email dan link dari admin |
 | `MAIL_ENABLED` | `true` | `false` untuk instalasi tanpa SMTP |

@@ -55,14 +55,18 @@ const devMailSecretKey = "ZGV2LW9ubHktbWFpbC1zZWNyZXQta2V5LTMyYnl0ZSE="
 
 type AppConfig struct {
 	// AuditRetention — masa simpan jejak audit; 0 = selamanya.
-	AuditRetention  time.Duration
-	Env             string
-	Port            string
-	LogFormat       string
-	LocalesDir      string
-	DeploymentMode  DeploymentMode
-	IssuerURL       string
-	ShutdownTimeout time.Duration
+	AuditRetention time.Duration
+	// EventRetention — masa simpan event dan riwayat webhook; UsageRecordRetention — masa simpan catatan
+	// laporan pemakaian beserta idempotency_key-nya. 0 = selamanya.
+	EventRetention       time.Duration
+	UsageRecordRetention time.Duration
+	Env                  string
+	Port                 string
+	LogFormat            string
+	LocalesDir           string
+	DeploymentMode       DeploymentMode
+	IssuerURL            string
+	ShutdownTimeout      time.Duration
 	// AllowPrivateHTTPAppURLs — izinkan launch_url / redirect_uris solution memakai http ke IP
 	// privat (mis. 192.168.x.x) untuk pengembangan via LAN. Production wajib false (https).
 	AllowPrivateHTTPAppURLs bool
@@ -267,6 +271,12 @@ func Load() (*Config, error) {
 	if cfg.App.AuditRetention, err = parseDuration("AUDIT_RETENTION", "8760h"); err != nil {
 		return nil, err
 	}
+	if cfg.App.EventRetention, err = parseDuration("EVENT_RETENTION", "2160h"); err != nil {
+		return nil, err
+	}
+	if cfg.App.UsageRecordRetention, err = parseDuration("USAGE_RECORD_RETENTION", "9600h"); err != nil {
+		return nil, err
+	}
 	if cfg.Auth.ResetLinkTTL, err = parseDuration("RESET_LINK_TTL", "24h"); err != nil {
 		return nil, err
 	}
@@ -339,6 +349,11 @@ func (c *Config) Validate() error {
 	}
 	if c.App.AuditRetention != 0 && c.App.AuditRetention < 720*time.Hour {
 		return fmt.Errorf("config: AUDIT_RETENTION minimal 720h, atau 0 untuk menyimpan selamanya")
+	}
+	for name, v := range map[string]time.Duration{"EVENT_RETENTION": c.App.EventRetention, "USAGE_RECORD_RETENTION": c.App.UsageRecordRetention} {
+		if v != 0 && v < 720*time.Hour {
+			return fmt.Errorf("config: %s minimal 720h, atau 0 untuk menyimpan selamanya", name)
+		}
 	}
 	if c.Auth.RegistrationEnabled && !c.Mail.Enabled {
 		return fmt.Errorf("config: REGISTRATION_ENABLED membutuhkan MAIL_ENABLED=true")

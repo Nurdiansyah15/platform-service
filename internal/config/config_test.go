@@ -191,3 +191,20 @@ func TestLoad_Subscription(t *testing.T) {
 		assert.Equal(t, tc.ok, err == nil, tc)
 	}
 }
+
+func TestLoad_Retention(t *testing.T) {
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.Equal(t, 90*24*time.Hour, cfg.App.EventRetention)
+	assert.Equal(t, 400*24*time.Hour, cfg.App.UsageRecordRetention)
+
+	for _, name := range []string{"EVENT_RETENTION", "USAGE_RECORD_RETENTION"} {
+		t.Run(name, func(t *testing.T) {
+			for v, ok := range map[string]bool{"0s": true, "720h": true, "719h": false, "-1h": false, "x": false} {
+				t.Setenv(name, v)
+				_, err := config.Load()
+				assert.Equal(t, ok, err == nil, v)
+			}
+		})
+	}
+}

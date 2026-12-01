@@ -107,6 +107,14 @@ const eventRoutedToSolution = `(
 		  AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
 )`
 
+// eventAwaitingFanOut — event e harus dikirim ke endpoint w tetapi delivery-nya belum ada (%[1]s = status
+// live). Dipakai fan-out dan retensi event.
+var eventAwaitingFanOut = `e.event_type = ANY(w.event_types) AND e.occurred_at >= w.created_at
+	AND e.occurred_at >= COALESCE((w.event_type_since ->> e.event_type)::timestamptz, w.created_at)
+	AND w.status = 'active' AND w.deleted_at IS NULL
+	AND ` + sprintf(eventRoutedToSolution, "w.solution_id", "%[1]s") + `
+	AND NOT EXISTS (SELECT 1 FROM webhook_deliveries d WHERE d.event_id = e.id AND d.webhook_endpoint_id = w.id)`
+
 // liveStatuses — subscription yang masih berjalan menerima event company.
 var liveStatuses = subvo.LiveStatuses
 
@@ -115,11 +123,7 @@ func (r *PostgresWebhookDeliveryRepository) FanOut(ctx context.Context, now time
 		INSERT INTO webhook_deliveries (event_id, webhook_endpoint_id, status, next_attempt_at)
 		SELECT e.id, w.id, 'pending', $1
 		FROM webhook_endpoints w
-		JOIN events e ON e.event_type = ANY(w.event_types) AND e.occurred_at >= w.created_at
-			AND e.occurred_at >= COALESCE((w.event_type_since ->> e.event_type)::timestamptz, w.created_at)
-		WHERE w.status = 'active' AND w.deleted_at IS NULL
-		  AND `+sprintf(eventRoutedToSolution, "w.solution_id", "$2")+`
-		  AND NOT EXISTS (SELECT 1 FROM webhook_deliveries d WHERE d.event_id = e.id AND d.webhook_endpoint_id = w.id)
+		JOIN events e ON `+sprintf(eventAwaitingFanOut, "$2")+`
 		ORDER BY e.occurred_at
 		LIMIT $3
 		ON CONFLICT (event_id, webhook_endpoint_id) DO NOTHING`, now.UTC(), liveStatuses, limit)

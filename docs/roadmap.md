@@ -17,7 +17,7 @@ Memuat seluruh pekerjaan. Yang selesai **tetap dicatat** dan ditandai `[x]` atau
 | L5 — Entitlement & Usage (read) | 0 selesai, 3 belum |
 | L6 — RBAC | 13 selesai, 3 belum |
 | L7 — Service Auth & Keys | 1 selesai, 3 belum |
-| L8 — Webhooks & Events | 4 selesai, 1 belum |
+| L8 — Webhooks & Events | ✅ Selesai |
 | L9 — License | 0 selesai, 2 belum |
 | Endpoint pembantu UI console | ✅ Selesai |
 
@@ -492,7 +492,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `POST /webhooks/{webhookId}/rotate-secret`, `POST /webhooks/{webhookId}/test`
 - [x] `GET /webhooks/{webhookId}/deliveries`, `POST /webhook-deliveries/{deliveryId}/retry`
 - [x] `GET /event-types` (2026-12-01, [plan C4](plan/auth-authz.md#c4--kelengkapan-spec))
-- [ ] Pembersihan event dan delivery lama
+- [x] Pembersihan event, delivery, dan catatan pemakaian lama (2026-12-01, [plan S7](plan/subscription.md#s7--pemeliharaan))
 
 ### L9 — License
 - [ ] `GET /license/history`, `POST /license/activate`, `POST /license/checkin`, `GET /license/checkins`

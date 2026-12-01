@@ -1,0 +1,1 @@
+DROP INDEX idx_usage_records_created_at;

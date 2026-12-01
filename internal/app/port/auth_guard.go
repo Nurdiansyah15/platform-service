@@ -25,8 +25,3 @@ type LoginGuard interface {
 // kunci sendiri agar tidak bisa dibedakan dari akun yang ada.
 func UserGuardKey(userID string) string           { return "user:" + userID }
 func IdentifierGuardKey(identifier string) string { return "identifier:" + identifier }
-
-// AuthDataCleaner menghapus data keamanan yang sudah tidak berguna (dipanggil worker).
-type AuthDataCleaner interface {
-	Clean(ctx context.Context, now time.Time) (int64, error)
-}

@@ -69,7 +69,14 @@ Semua khusus platform admin (console: **Solution → Webhook**), kecuali `GET /e
 - **Kirim ulang** (`POST /webhook-deliveries/{id}/retry`) memberi jatah percobaan baru, juga untuk yang sudah sukses. 409 bila masih antre atau endpoint dimatikan.
 - **Hapus** bersifat soft delete: secret dibuang, riwayat disimpan, dan pengiriman tersisa dibatalkan.
 
-Pembersihan event dan delivery lama [belum tersedia](../roadmap.md).
+## Retensi
+
+Worker menghapus event yang lebih tua dari `EVENT_RETENTION` (default 90 hari, sejak `occurred_at`) **bersama** seluruh delivery-nya. Delivery tidak pernah dihapus sendiri, karena fan-out akan membuatnya lagi dan event terkirim ulang. Yang dipertahankan berapa pun umurnya:
+
+- event dengan delivery `pending` atau `failed`, termasuk yang antre pada endpoint yang dimatikan;
+- event yang masih harus di-fan-out ke endpoint aktif (`eventAwaitingFanOut`, aturan yang sama dengan fan-out).
+
+Kirim ulang yang bersamaan menang atas penghapusan. Setelah dihapus, event tidak dapat lagi diambil lewat `GET /events` maupun dikirim ulang. Company yang berlangganan setelah masa simpan tidak menerima event lama.
 
 ## Payload
 

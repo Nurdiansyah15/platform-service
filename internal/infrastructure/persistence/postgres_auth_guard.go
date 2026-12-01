@@ -94,7 +94,7 @@ func (g *PostgresLoginGuard) Clear(ctx context.Context, key string) error {
 	return nil
 }
 
-// PostgresAuthDataCleaner implements port.AuthDataCleaner.
+// PostgresAuthDataCleaner implements port.Cleaner.
 type PostgresAuthDataCleaner struct {
 	db         *sql.DB
 	lockFor    time.Duration
