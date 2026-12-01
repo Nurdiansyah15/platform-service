@@ -9,6 +9,7 @@ const (
 	CodeSubscriptionStatusInvalid     domainerr.Code = "DOMAIN_SUBSCRIPTION_STATUS_INVALID"
 	CodeSubscriptionSamePlan          domainerr.Code = "DOMAIN_SUBSCRIPTION_SAME_PLAN"
 	CodeSubscriptionPlanUnavailable   domainerr.Code = "DOMAIN_SUBSCRIPTION_PLAN_UNAVAILABLE"
+	CodeSubscriptionCycleUnavailable  domainerr.Code = "DOMAIN_SUBSCRIPTION_CYCLE_UNAVAILABLE"
 	CodeSubscriptionCompanyInactive   domainerr.Code = "DOMAIN_SUBSCRIPTION_COMPANY_INACTIVE"
 	CodeSubscriptionPersistenceFailed domainerr.Code = "DOMAIN_SUBSCRIPTION_PERSISTENCE_FAILED"
 	CodeSubscriptionQueryFailed       domainerr.Code = "DOMAIN_SUBSCRIPTION_QUERY_FAILED"

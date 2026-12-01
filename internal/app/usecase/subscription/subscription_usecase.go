@@ -9,6 +9,8 @@ import (
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/authz"
 	addonrepo "platform-service/internal/domain/addon/repository"
+	benefitrepo "platform-service/internal/domain/benefit/repository"
+	entrepo "platform-service/internal/domain/entitlement/repository"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgrepo "platform-service/internal/domain/organization/repository"
@@ -37,6 +39,10 @@ type SubscriptionDeps struct {
 	Query              port.SubscriptionQueryReadModel
 	// CompanyAdmin dipakai saat GATE-SUBSCRIPTION aktif (lihat Create).
 	CompanyAdmin *authz.CompanyAdminGranter
+	// Benefits, EffectiveSnapshots, dan Audit dipakai ApplyPlan.
+	Benefits           benefitrepo.BenefitRepository
+	EffectiveSnapshots entrepo.SnapshotReader
+	Audit              port.AuditLog
 }
 
 type SubscriptionUseCase struct {
@@ -62,27 +68,25 @@ func (uc *SubscriptionUseCase) Create(ctx context.Context, companyID string, req
 	if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	terms, err := uc.planTerms(ctx, req.PlanID)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-
 	now := uc.now()
 	periodStart := now
 	if req.CurrentPeriodStart != nil {
 		periodStart = *req.CurrentPeriodStart
 	}
-	s, err := entity.NewSubscription(companyID, terms, req.Status, periodStart, now)
-	if err != nil {
-		return nil, mapSubscriptionDomainError(err)
-	}
-
-	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+	var s *entity.Subscription
+	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
 		// Dikunci agar company tidak disuspend / ditutup di antara pemeriksaan dan penyimpanan.
 		if err := uc.deps.Companies.Lock(ctx, companyID); err != nil {
 			return err
 		}
 		if err := uc.ensureCompanyActive(ctx, companyID); err != nil {
+			return err
+		}
+		terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
+		if err != nil {
+			return err
+		}
+		if s, err = entity.NewSubscription(companyID, terms, req.Status, periodStart, now); err != nil {
 			return err
 		}
 		if err := uc.deps.Subscriptions.Save(ctx, s); err != nil {
@@ -136,7 +140,10 @@ func (uc *SubscriptionUseCase) List(ctx context.Context, actor *principal.Princi
 func (uc *SubscriptionUseCase) ChangePlan(ctx context.Context, subscriptionID string, req dto.ChangePlanRequest) (*dto.SubscriptionResponse, error) {
 	now := uc.now()
 	err := uc.withSubscription(ctx, subscriptionID, func(ctx context.Context, s *entity.Subscription) error {
-		terms, err := uc.planTerms(ctx, req.PlanID)
+		if req.Cycle == "" && req.PlanID == s.PlanID && s.Status.IsLive() {
+			return domainerr.New(constant.CodeSubscriptionSamePlan)
+		}
+		terms, err := uc.planTerms(ctx, req.PlanID, req.Cycle)
 		if err != nil {
 			return err
 		}
@@ -314,10 +321,11 @@ func (uc *SubscriptionUseCase) replacePlanSnapshots(ctx context.Context, s *enti
 	return uc.deps.Snapshots.ReplacePlanSnapshots(ctx, s.ID, rows)
 }
 
-// planTerms — plan harus ada, aktif, dan solution-nya aktif.
-func (uc *SubscriptionUseCase) planTerms(ctx context.Context, planID string) (entity.PlanTerms, error) {
+// planTerms — plan harus ada, aktif, dan solution-nya aktif. cycle kosong → siklus aktif terpendek.
+// Plan ditahan (FOR SHARE) sampai transaksi selesai agar tidak diarsipkan bersamaan.
+func (uc *SubscriptionUseCase) planTerms(ctx context.Context, planID, cycle string) (entity.PlanTerms, error) {
 	unavailable := domainerr.New(constant.CodeSubscriptionPlanUnavailable)
-	p, err := uc.deps.Plans.FindByID(ctx, planID)
+	p, err := uc.deps.Plans.FindByIDForShare(ctx, planID)
 	if err != nil || !p.IsActive {
 		return entity.PlanTerms{}, unavailable
 	}
@@ -325,12 +333,16 @@ func (uc *SubscriptionUseCase) planTerms(ctx context.Context, planID string) (en
 	if err != nil || !sol.IsActive() {
 		return entity.PlanTerms{}, unavailable
 	}
-	return entity.PlanTerms{PlanID: p.ID, SolutionID: p.SolutionID, BillingCycle: p.BillingCycle, Price: p.Price, Currency: p.Currency}, nil
+	c, ok := p.ActiveCycle(cycle)
+	if !ok {
+		return entity.PlanTerms{}, domainerr.New(constant.CodeSubscriptionCycleUnavailable)
+	}
+	return entity.PlanTerms{PlanID: p.ID, SolutionID: p.SolutionID, CycleCode: c.Code, Months: c.Months, Price: c.Price, Currency: p.Currency}, nil
 }
 
 // addonTerms — add-on harus ada dan aktif (kecocokan solution dicek entity).
 func (uc *SubscriptionUseCase) addonTerms(ctx context.Context, addonID string) (entity.AddonTerms, error) {
-	a, err := uc.deps.Addons.FindByID(ctx, addonID)
+	a, err := uc.deps.Addons.FindByIDForShare(ctx, addonID)
 	if err != nil || !a.IsActive {
 		return entity.AddonTerms{}, domainerr.New(constant.CodeSubscriptionAddonUnavailable)
 	}

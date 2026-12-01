@@ -143,6 +143,53 @@ definitions:
       name:
         type: string
     type: object
+  dto.ApplyPlanBenefitResponse:
+    properties:
+      code:
+        type: string
+      from:
+        type: object
+      to:
+        type: object
+    type: object
+  dto.ApplyPlanReducedResponse:
+    properties:
+      benefits:
+        items:
+          $ref: '#/definitions/dto.ApplyPlanBenefitResponse'
+        type: array
+      company_id:
+        type: string
+      company_name:
+        type: string
+      subscription_id:
+        type: string
+    type: object
+  dto.ApplyPlanRequest:
+    properties:
+      dry_run:
+        description: DryRun — hanya melaporkan dampak, tanpa mengubah apa pun.
+        type: boolean
+    type: object
+  dto.ApplyPlanResponse:
+    properties:
+      changed:
+        description: Changed — subscription yang snapshot-nya berbeda dari plan.
+        type: integer
+      dry_run:
+        type: boolean
+      reduced:
+        items:
+          $ref: '#/definitions/dto.ApplyPlanReducedResponse'
+        type: array
+      reduced_count:
+        description: ReducedCount — subscription yang haknya berkurang; Reduced memuat
+          paling banyak 200 di antaranya.
+        type: integer
+      subscriptions:
+        description: Subscriptions — subscription live yang memakai plan ini.
+        type: integer
+    type: object
   dto.AssignedBenefitResponse:
     properties:
       aggregation_strategy:
@@ -355,6 +402,57 @@ definitions:
       scope_type:
         type: string
     type: object
+  dto.BenefitDefinition:
+    properties:
+      aggregation_strategy:
+        enum:
+        - sum
+        - max
+        - min
+        - override
+        - any_true
+        type: string
+      code:
+        example: report.export
+        maxLength: 100
+        type: string
+      description:
+        type: string
+      group:
+        maxLength: 100
+        type: string
+      metering:
+        enum:
+        - none
+        - counter
+        - gauge
+        type: string
+      name:
+        maxLength: 255
+        type: string
+      unit:
+        maxLength: 50
+        type: string
+      usage_reset:
+        enum:
+        - never
+        - billing_period
+        - monthly
+        type: string
+      value_type:
+        enum:
+        - boolean
+        - integer
+        - decimal
+        - string
+        - json
+        type: string
+    required:
+    - aggregation_strategy
+    - code
+    - name
+    - value_type
+    type: object
   dto.BenefitResponse:
     properties:
       aggregation_strategy:
@@ -365,6 +463,8 @@ definitions:
         type: string
       description:
         type: string
+      group_name:
+        type: string
       id:
         type: string
       metering:
@@ -372,6 +472,12 @@ definitions:
       name:
         type: string
       solution_id:
+        type: string
+      sort_order:
+        type: integer
+      source:
+        type: string
+      status:
         type: string
       unit:
         type: string
@@ -467,6 +573,8 @@ definitions:
     type: object
   dto.CatalogVersionResponse:
     properties:
+      benefit_catalog_version:
+        type: string
       permission_catalog_version:
         type: string
       role_catalog_version:
@@ -474,6 +582,12 @@ definitions:
     type: object
   dto.ChangePlanRequest:
     properties:
+      cycle:
+        description: Cycle — kode siklus plan tujuan. Kosong = siklus aktif terpendek.
+          Plan yang sama dengan siklus lain diperbolehkan.
+        example: yearly
+        maxLength: 30
+        type: string
       plan_id:
         type: string
     required:
@@ -629,6 +743,10 @@ definitions:
         type: string
       description:
         type: string
+      group_name:
+        description: GroupName & SortOrder hanya untuk tampilan.
+        maxLength: 100
+        type: string
       metering:
         enum:
         - none
@@ -638,6 +756,10 @@ definitions:
       name:
         maxLength: 255
         type: string
+      sort_order:
+        maximum: 1000000
+        minimum: -1000000
+        type: integer
       unit:
         maxLength: 50
         type: string
@@ -787,27 +909,52 @@ definitions:
     type: object
   dto.CreatePlanRequest:
     properties:
-      billing_cycle:
-        enum:
-        - monthly
-        - yearly
-        type: string
       code:
         maxLength: 100
         type: string
       currency:
         type: string
+      cycles:
+        description: Cycles — pilihan masa langganan. Kosong = satu siklus monthly
+          seharga 0.
+        items:
+          $ref: '#/definitions/dto.PlanCycleInput'
+        maxItems: 20
+        type: array
       description:
         type: string
       is_active:
         type: boolean
+      is_default:
+        description: IsDefault — memindahkan tanda default dari plan lain di solution
+          yang sama.
+        type: boolean
+      is_featured:
+        type: boolean
+      is_public:
+        type: boolean
       name:
         maxLength: 255
         type: string
-      price:
-        description: Price — angka JSON atau string angka, maks 2 desimal (mis. 150000
-          atau "150000.50").
-        example: "150000.00"
+      price_model:
+        enum:
+        - flat
+        - per_unit
+        - custom
+        type: string
+      self_service:
+        type: boolean
+      sort_order:
+        maximum: 1000000
+        minimum: -1000000
+        type: integer
+      trial_days:
+        maximum: 365
+        minimum: 0
+        type: integer
+      unit_benefit_id:
+        description: UnitBenefitID — benefit angka; wajib untuk per_unit dan terlarang
+          untuk lainnya.
         type: string
     required:
     - code
@@ -925,7 +1072,12 @@ definitions:
     properties:
       current_period_start:
         description: CurrentPeriodStart — default sekarang. current_period_end dihitung
-          dari billing_cycle plan.
+          dari siklus plan.
+        type: string
+      cycle:
+        description: Cycle — kode siklus plan. Kosong = siklus aktif terpendek.
+        example: monthly
+        maxLength: 30
         type: string
       plan_id:
         type: string
@@ -1510,28 +1662,81 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.PlanCycleInput:
+    properties:
+      code:
+        example: monthly
+        maxLength: 30
+        type: string
+      is_active:
+        type: boolean
+      months:
+        example: 1
+        maximum: 120
+        minimum: 1
+        type: integer
+      price:
+        description: Price — angka JSON atau string angka, maks 2 desimal (mis. 150000
+          atau "150000.50"). Kosong = 0.
+        example: "150000.00"
+        type: string
+    required:
+    - code
+    - months
+    type: object
+  dto.PlanCycleResponse:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      months:
+        type: integer
+      price:
+        example: "150000.00"
+        type: string
+    type: object
   dto.PlanResponse:
     properties:
-      billing_cycle:
-        type: string
       code:
         type: string
       created_at:
         type: string
       currency:
         type: string
+      cycles:
+        description: Cycles urut dari yang terpendek. Siklus nonaktif hanya terlihat
+          oleh platform admin.
+        items:
+          $ref: '#/definitions/dto.PlanCycleResponse'
+        type: array
       description:
         type: string
       id:
         type: string
       is_active:
         type: boolean
+      is_default:
+        type: boolean
+      is_featured:
+        type: boolean
+      is_public:
+        type: boolean
       name:
         type: string
-      price:
-        example: "150000.00"
+      price_model:
         type: string
+      self_service:
+        type: boolean
       solution_id:
+        type: string
+      sort_order:
+        type: integer
+      trial_days:
+        type: integer
+      unit_benefit_id:
         type: string
       updated_at:
         type: string
@@ -1900,6 +2105,13 @@ definitions:
       solution:
         $ref: '#/definitions/dto.SolutionSummary'
     type: object
+  dto.SetBenefitValueRequest:
+    properties:
+      value:
+        type: object
+    required:
+    - value
+    type: object
   dto.SolutionClientResponse:
     properties:
       client_id:
@@ -1954,6 +2166,8 @@ definitions:
     type: object
   dto.SolutionResponse:
     properties:
+      benefit_catalog_version:
+        type: string
       code:
         type: string
       created_at:
@@ -2019,6 +2233,7 @@ definitions:
   dto.SubscriptionResponse:
     properties:
       billing_cycle:
+        description: kode siklus plan
         type: string
       company_id:
         type: string
@@ -2056,6 +2271,41 @@ definitions:
         type: string
     required:
     - company_id
+    type: object
+  dto.SyncBenefitsRequest:
+    properties:
+      benefits:
+        items:
+          $ref: '#/definitions/dto.BenefitDefinition'
+        maxItems: 1000
+        type: array
+      version:
+        description: Version — versi katalog; sama dengan versi tersimpan → tidak
+          ada perubahan.
+        maxLength: 50
+        type: string
+    required:
+    - benefits
+    - version
+    type: object
+  dto.SyncBenefitsResponse:
+    properties:
+      changed:
+        description: Changed — false bila versi sama dengan versi tersimpan (sync
+          dilewati).
+        type: boolean
+      created:
+        type: integer
+      deprecated:
+        type: integer
+      reactivated:
+        type: integer
+      unchanged:
+        type: integer
+      updated:
+        type: integer
+      version:
+        type: string
     type: object
   dto.SyncCounts:
     properties:
@@ -2202,6 +2452,63 @@ definitions:
     - code
     - code_verifier
     - redirect_uri
+    type: object
+  dto.UpdateAddonRequest:
+    properties:
+      billing_cycle:
+        enum:
+        - monthly
+        - yearly
+        type: string
+      currency:
+        type: string
+      description:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        maxLength: 255
+        type: string
+      price:
+        example: "25000.00"
+        type: string
+    type: object
+  dto.UpdateBenefitRequest:
+    properties:
+      aggregation_strategy:
+        enum:
+        - sum
+        - max
+        - min
+        - override
+        - any_true
+        type: string
+      description:
+        type: string
+      group_name:
+        maxLength: 100
+        type: string
+      name:
+        maxLength: 255
+        type: string
+      sort_order:
+        maximum: 1000000
+        minimum: -1000000
+        type: integer
+      status:
+        enum:
+        - active
+        - deprecated
+        type: string
+      unit:
+        maxLength: 50
+        type: string
+      usage_reset:
+        enum:
+        - never
+        - billing_period
+        - monthly
+        type: string
     type: object
   dto.UpdateCompanyMemberRequest:
     properties:
@@ -2370,6 +2677,49 @@ definitions:
         type: string
     required:
     - allowed_scopes
+    type: object
+  dto.UpdatePlanRequest:
+    properties:
+      currency:
+        type: string
+      cycles:
+        description: Cycles — daftar lengkap; siklus yang tidak disebut dinonaktifkan.
+          months siklus yang ada tidak dapat diubah.
+        items:
+          $ref: '#/definitions/dto.PlanCycleInput'
+        maxItems: 20
+        type: array
+      description:
+        type: string
+      is_active:
+        type: boolean
+      is_default:
+        type: boolean
+      is_featured:
+        type: boolean
+      is_public:
+        type: boolean
+      name:
+        maxLength: 255
+        type: string
+      price_model:
+        enum:
+        - flat
+        - per_unit
+        - custom
+        type: string
+      self_service:
+        type: boolean
+      sort_order:
+        maximum: 1000000
+        minimum: -1000000
+        type: integer
+      trial_days:
+        maximum: 365
+        minimum: 0
+        type: integer
+      unit_benefit_id:
+        type: string
     type: object
   dto.UpdateRoleAssignmentRequest:
     properties:
@@ -2757,6 +3107,137 @@ paths:
       summary: JSON Web Key Set
       tags:
       - Service Auth
+  /api/v1/addons/{addonId}:
+    delete:
+      description: 409 bila masih dipakai subscription hidup.
+      parameters:
+      - description: add-on ID
+        in: path
+        name: addonId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Archive add-on
+      tags:
+      - Add-ons
+    get:
+      parameters:
+      - description: add-on ID
+        in: path
+        name: addonId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.AddonResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get add-on
+      tags:
+      - Add-ons
+    patch:
+      consumes:
+      - application/json
+      description: Field yang tidak dikirim tidak berubah; code tidak dapat diubah.
+        Subscription berjalan tidak terpengaruh.
+      parameters:
+      - description: add-on ID
+        in: path
+        name: addonId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateAddonRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.AddonResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update add-on
+      tags:
+      - Add-ons
   /api/v1/addons/{addonId}/benefits:
     get:
       parameters:
@@ -2846,6 +3327,111 @@ paths:
       security:
       - BearerAuth: []
       summary: Replace add-on benefits
+      tags:
+      - Add-ons
+  /api/v1/addons/{addonId}/benefits/{benefitId}:
+    delete:
+      parameters:
+      - description: add-on ID
+        in: path
+        name: addonId
+        required: true
+        type: string
+      - description: Benefit ID
+        in: path
+        name: benefitId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AssignedBenefitResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Remove one add-on benefit
+      tags:
+      - Add-ons
+    put:
+      consumes:
+      - application/json
+      description: Memasang atau mengganti nilai satu benefit. Benefit deprecated
+        tidak dapat dipasang baru.
+      parameters:
+      - description: add-on ID
+        in: path
+        name: addonId
+        required: true
+        type: string
+      - description: Benefit ID
+        in: path
+        name: benefitId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetBenefitValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AssignedBenefitResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Set one add-on benefit
       tags:
       - Add-ons
   /api/v1/admin/audit-logs:
@@ -3822,6 +4408,60 @@ paths:
       security:
       - BearerAuth: []
       summary: Get benefit
+      tags:
+      - Benefits
+    patch:
+      consumes:
+      - application/json
+      description: Hanya benefit manual. code, value_type, dan metering tidak dapat
+        diubah. status deprecated ditolak (409) bila dipakai plan / add-on aktif.
+      parameters:
+      - description: Benefit ID
+        in: path
+        name: benefitId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateBenefitRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.BenefitResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update benefit
       tags:
       - Benefits
   /api/v1/branches/{branchId}:
@@ -6481,6 +7121,190 @@ paths:
       summary: Update a manual permission
       tags:
       - Permissions
+  /api/v1/plans/{planId}:
+    delete:
+      description: 409 bila masih dipakai subscription hidup atau masih menjadi plan
+        default.
+      parameters:
+      - description: plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Archive plan
+      tags:
+      - Plans
+    get:
+      parameters:
+      - description: plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get plan
+      tags:
+      - Plans
+    patch:
+      consumes:
+      - application/json
+      description: Field yang tidak dikirim tidak berubah; code tidak dapat diubah.
+        Subscription berjalan tidak terpengaruh.
+      parameters:
+      - description: plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdatePlanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.PlanResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Update plan
+      tags:
+      - Plans
+  /api/v1/plans/{planId}/apply:
+    post:
+      consumes:
+      - application/json
+      description: Menyegarkan snapshot semua subscription hidup plan ini dengan benefit
+        plan saat ini. dry_run melaporkan dampaknya tanpa mengubah apa pun, termasuk
+        company yang haknya berkurang.
+      parameters:
+      - description: Plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ApplyPlanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ApplyPlanResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Apply plan to live subscriptions
+      tags:
+      - Plans
   /api/v1/plans/{planId}/benefits:
     get:
       parameters:
@@ -6570,6 +7394,111 @@ paths:
       security:
       - BearerAuth: []
       summary: Replace plan benefits
+      tags:
+      - Plans
+  /api/v1/plans/{planId}/benefits/{benefitId}:
+    delete:
+      parameters:
+      - description: plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      - description: Benefit ID
+        in: path
+        name: benefitId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AssignedBenefitResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Remove one plan benefit
+      tags:
+      - Plans
+    put:
+      consumes:
+      - application/json
+      description: Memasang atau mengganti nilai satu benefit. Benefit deprecated
+        tidak dapat dipasang baru.
+      parameters:
+      - description: plan ID
+        in: path
+        name: planId
+        required: true
+        type: string
+      - description: Benefit ID
+        in: path
+        name: benefitId
+        required: true
+        type: string
+      - description: Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetBenefitValueRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.AssignedBenefitResponse'
+                  type: array
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Set one plan benefit
       tags:
       - Plans
   /api/v1/role-assignments/{assignmentId}:
@@ -7606,6 +8535,63 @@ paths:
       summary: Create benefit
       tags:
       - Benefits
+  /api/v1/solutions/{solutionId}/benefits/sync:
+    put:
+      consumes:
+      - application/json
+      description: 'Dipanggil solution saat deploy. Idempotent per version: benefit
+        baru dibuat, yang ada diperbarui / diaktifkan ulang, yang hilang menjadi deprecated.
+        Benefit manual tidak disentuh; code yang sama ditolak (409), begitu juga perubahan
+        value_type / metering. Nilai per plan tidak ikut sync.'
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Katalog lengkap
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SyncBenefitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SyncBenefitsResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Sync benefit catalog
+      tags:
+      - Benefits
   /api/v1/solutions/{solutionId}/catalog-version:
     get:
       description: Versi katalog permission dan role sistem yang terakhir di-sync
@@ -8038,7 +9024,8 @@ paths:
       - Permissions
   /api/v1/solutions/{solutionId}/plans:
     get:
-      description: Non-admin hanya melihat plan aktif dari solution aktif.
+      description: Non-admin hanya melihat plan aktif dari solution aktif. Plan tidak
+        publik hanya terlihat oleh platform admin dan token service solution pemiliknya.
       parameters:
       - description: Solution ID
         in: path
@@ -8049,10 +9036,6 @@ paths:
         in: query
         name: is_active
         type: boolean
-      - description: monthly | yearly
-        in: query
-        name: billing_cycle
-        type: string
       - description: Cari di code / name
         in: query
         name: search
@@ -8065,7 +9048,7 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: price | code | name | created_at
+      - description: sort_order (default) | code | name | created_at
         in: query
         name: sort_by
         type: string
@@ -8109,8 +9092,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: price boleh angka atau string angka (maks 2 desimal); respons selalu
-        string (mis. "150000.00").
+      description: Satu plan dapat punya beberapa siklus. price boleh angka atau string
+        angka (maks 2 desimal); respons selalu string (mis. "150000.00"). is_default
+        memindahkan tanda default dari plan lain.
       parameters:
       - description: Solution ID
         in: path

@@ -10,6 +10,8 @@ type BenefitListReadQuery struct {
 	SolutionID string
 	ValueType  *string
 	Metering   *string
+	Status     *string
+	Source     *string
 	Search     *string // code / name
 	dto.PaginationParams
 }

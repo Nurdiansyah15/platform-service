@@ -47,6 +47,18 @@ const ACTIONS: Record<string, string> = {
   'webhook_endpoint.updated': 'Webhook diubah',
   'webhook_endpoint.deleted': 'Webhook dihapus',
   'webhook_endpoint.secret_rotated': 'Secret webhook diganti',
+  'plan.created': 'Plan dibuat',
+  'plan.updated': 'Plan diubah',
+  'plan.archived': 'Plan diarsipkan',
+  'plan.benefits_changed': 'Benefit plan diubah',
+  'plan.applied': 'Benefit plan diterapkan ke langganan',
+  'addon.created': 'Add-on dibuat',
+  'addon.updated': 'Add-on diubah',
+  'addon.archived': 'Add-on diarsipkan',
+  'addon.benefits_changed': 'Benefit add-on diubah',
+  'benefit.created': 'Benefit dibuat',
+  'benefit.updated': 'Benefit diubah',
+  'benefit.catalog_synced': 'Katalog benefit diselaraskan',
   'webhook_endpoint.delivery_retried': 'Pengiriman webhook diulang',
 }
 
@@ -80,4 +92,7 @@ export const AUDIT_ADMIN_GROUPS = [
   { label: 'Solution', value: 'solution.' },
   { label: 'Webhook', value: 'webhook_endpoint.' },
   { label: 'Subscription', value: 'subscription.' },
+  { label: 'Plan', value: 'plan.' },
+  { label: 'Add-on', value: 'addon.' },
+  { label: 'Benefit', value: 'benefit.' },
 ]

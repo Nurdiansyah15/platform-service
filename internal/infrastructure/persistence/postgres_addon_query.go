@@ -21,7 +21,8 @@ func NewPostgresAddonQuery(db *sql.DB) *PostgresAddonQuery {
 	return &PostgresAddonQuery{db: db}
 }
 
-// Kolom sort di-qualify — lihat catatan planSortable.
+// Kolom sort di-qualify — output price::text bernama "price" dan ORDER BY nama polos
+// akan merujuk kolom output (pengurutan teks, bukan numerik).
 var addonSortable = map[string]string{"code": "addons.code", "name": "addons.name", "price": "addons.price", "created_at": "addons.created_at"}
 
 func (r *PostgresAddonQuery) ListAddons(ctx context.Context, q port.AddonListReadQuery) ([]port.AddonReadItem, dto.Meta, error) {
@@ -73,5 +74,5 @@ func (r *PostgresAddonQuery) ListAddonBenefits(ctx context.Context, addonID stri
 	return listAssignedBenefits(ctx, execFromContext(ctx, r.db), `
 		SELECT b.id, b.code, b.name, b.value_type, b.aggregation_strategy, b.unit, b.metering, ab.value
 		FROM addon_benefits ab JOIN benefits b ON b.id = ab.benefit_id
-		WHERE ab.addon_id = $1 ORDER BY b.code`, addonID, constant.CodeAddonQueryFailed)
+		WHERE ab.addon_id = $1 ORDER BY b.sort_order, b.code`, addonID, constant.CodeAddonQueryFailed)
 }

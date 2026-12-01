@@ -15,6 +15,8 @@ import (
 type Assignment struct {
 	BenefitID string
 	Value     json.RawMessage
+	// Existing — benefit sudah terpasang; benefit deprecated hanya boleh dipertahankan, tidak dipasang baru.
+	Existing bool
 }
 
 // ValidatedAssignment adalah Assignment yang lolos validasi beserta benefit-nya.
@@ -26,6 +28,7 @@ type ValidatedAssignment struct {
 // AssignmentValidator memvalidasi sekumpulan nilai benefit untuk satu solution:
 //   - setiap benefit_id unik dalam satu permintaan
 //   - benefit ada dan milik solution yang sama (composite FK di DB adalah pengaman terakhir)
+//   - benefit deprecated tidak dipasang baru
 //   - nilai cocok dengan value_type benefit
 //
 // Dipakai plan_benefits (Fase 8) dan addon_benefits (Fase 9).
@@ -69,6 +72,9 @@ func (v *AssignmentValidator) Validate(ctx context.Context, solutionID string, i
 		}
 		if b.SolutionID != solutionID {
 			return nil, domainerr.New(constant.CodeBenefitSolutionMismatch)
+		}
+		if !b.IsActive() && !it.Existing {
+			return nil, domainerr.New(constant.CodeBenefitDeprecated)
 		}
 		if err := b.ValidateValue(it.Value); err != nil {
 			return nil, err

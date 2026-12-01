@@ -136,13 +136,24 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 |---|---|:-:|---|---|
 | GET | `/solutions/{solutionId}/benefits` |  | Token valid |  |
 | POST | `/solutions/{solutionId}/benefits` |  | Platform admin · LM |  |
+| PUT | `/solutions/{solutionId}/benefits/sync` |  | Platform admin, atau service `catalog:sync` · LM | Replace-all, idempotent per `version` |
 | GET | `/benefits/{benefitId}` |  | Token valid |  |
+| PATCH | `/benefits/{benefitId}` |  | Platform admin · LM | Hanya benefit manual |
 | GET | `/solutions/{solutionId}/plans` | ✓ | Token valid |  |
 | POST | `/solutions/{solutionId}/plans` | ✓ | Platform admin · LM |  |
+| GET | `/plans/{planId}` |  | Token valid |  |
+| PATCH | `/plans/{planId}` |  | Platform admin · LM |  |
+| DELETE | `/plans/{planId}` |  | Platform admin · LM | Arsip; 409 bila dipakai atau default |
+| POST | `/plans/{planId}/apply` |  | Platform admin · LM | Segarkan snapshot langganan; `dry_run` |
+| PUT, DELETE | `/plans/{planId}/benefits/{benefitId}` |  | Platform admin · LM | Satu nilai |
 | GET | `/plans/{planId}/benefits` | ✓ | Token valid |  |
 | PUT | `/plans/{planId}/benefits` | ✓ | Platform admin · LM | Replace-all |
 | GET | `/solutions/{solutionId}/addons` | ✓ | Token valid |  |
 | POST | `/solutions/{solutionId}/addons` | ✓ | Platform admin · LM |  |
+| GET | `/addons/{addonId}` |  | Token valid |  |
+| PATCH | `/addons/{addonId}` |  | Platform admin · LM |  |
+| DELETE | `/addons/{addonId}` |  | Platform admin · LM | Arsip; 409 bila dipakai |
+| PUT, DELETE | `/addons/{addonId}/benefits/{benefitId}` |  | Platform admin · LM | Satu nilai |
 | GET | `/addons/{addonId}/benefits` | ✓ | Token valid |  |
 | PUT | `/addons/{addonId}/benefits` | ✓ | Platform admin · LM | Replace-all |
 
@@ -239,8 +250,8 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 ## Perilaku list
 
 - `search` memakai `ILIKE`; karakter `%` dan `_` dari pengguna di-escape.
-- Filter utama: `status` dan `search` (solution, member, branch, permission), `value_type` dan `metering` (benefit, default 50 per halaman), `is_active` dan `billing_cycle` (plan, add-on), `kind` (role). Daftar lengkap ada di OpenAPI.
-- Plan dan add-on diurutkan dari harga termurah secara default.
+- Filter utama: `status` dan `search` (solution, member, branch, permission), `value_type`, `metering`, `status`, dan `source` (benefit, default 50 per halaman), `is_active` (plan, add-on), `billing_cycle` (add-on), `kind` (role). Daftar lengkap ada di OpenAPI.
+- Plan diurutkan menurut `sort_order`, add-on dari harga termurah, secara default.
 - Respons list diperkaya `member_count` (company), `role_count` (member), serta `permission_count` dan `member_count` (role).
 - Query yang gagal di-parse (misalnya `limit=abc` atau `since` bukan RFC 3339) menghasilkan 400.
 - Respons JWKS memuat `Cache-Control: public, max-age=300`; `POST /oauth/token` memuat `Cache-Control: no-store`, dan `WWW-Authenticate` bila HTTP Basic gagal.

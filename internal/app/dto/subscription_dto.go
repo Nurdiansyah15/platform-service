@@ -1,12 +1,17 @@
 package dto
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type CreateSubscriptionRequest struct {
 	PlanID string `json:"plan_id" binding:"required,uuid"`
+	// Cycle — kode siklus plan. Kosong = siklus aktif terpendek.
+	Cycle string `json:"cycle" binding:"omitempty,max=30" example:"monthly"`
 	// Status awal: active (default) atau trialing.
 	Status string `json:"status" binding:"omitempty,oneof=active trialing"`
-	// CurrentPeriodStart — default sekarang. current_period_end dihitung dari billing_cycle plan.
+	// CurrentPeriodStart — default sekarang. current_period_end dihitung dari siklus plan.
 	CurrentPeriodStart *time.Time `json:"current_period_start"`
 }
 
@@ -21,6 +26,8 @@ type SubscriptionIDParam struct {
 
 type ChangePlanRequest struct {
 	PlanID string `json:"plan_id" binding:"required,uuid"`
+	// Cycle — kode siklus plan tujuan. Kosong = siklus aktif terpendek. Plan yang sama dengan siklus lain diperbolehkan.
+	Cycle string `json:"cycle" binding:"omitempty,max=30" example:"yearly"`
 }
 
 type AddSubscriptionAddonRequest struct {
@@ -38,7 +45,7 @@ type SubscriptionResponse struct {
 	PlanCode           string     `json:"plan_code"`
 	PlanName           string     `json:"plan_name"`
 	Status             string     `json:"status"`
-	BillingCycle       string     `json:"billing_cycle"`
+	BillingCycle       string     `json:"billing_cycle"` // kode siklus plan
 	CurrentPeriodStart *time.Time `json:"current_period_start"`
 	CurrentPeriodEnd   *time.Time `json:"current_period_end"`
 	PriceAtPurchase    string     `json:"price_at_purchase" example:"150000.00"`
@@ -59,4 +66,35 @@ type SubscriptionAddonResponse struct {
 	Status              string    `json:"status"`
 	CreatedAt           time.Time `json:"created_at"`
 	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+type ApplyPlanRequest struct {
+	// DryRun — hanya melaporkan dampak, tanpa mengubah apa pun.
+	DryRun bool `json:"dry_run"`
+}
+
+// ApplyPlanResponse — dampak penyegaran snapshot plan. Pada dry_run angkanya adalah perkiraan.
+type ApplyPlanResponse struct {
+	DryRun bool `json:"dry_run"`
+	// Subscriptions — subscription live yang memakai plan ini.
+	Subscriptions int `json:"subscriptions"`
+	// Changed — subscription yang snapshot-nya berbeda dari plan.
+	Changed int `json:"changed"`
+	// ReducedCount — subscription yang haknya berkurang; Reduced memuat paling banyak 200 di antaranya.
+	ReducedCount int                        `json:"reduced_count"`
+	Reduced      []ApplyPlanReducedResponse `json:"reduced"`
+}
+
+type ApplyPlanReducedResponse struct {
+	SubscriptionID string                     `json:"subscription_id"`
+	CompanyID      string                     `json:"company_id"`
+	CompanyName    string                     `json:"company_name"`
+	Benefits       []ApplyPlanBenefitResponse `json:"benefits"`
+}
+
+// ApplyPlanBenefitResponse — nilai efektif (termasuk add-on) sebelum dan sesudah; null = tidak diberikan.
+type ApplyPlanBenefitResponse struct {
+	Code string          `json:"code"`
+	From json.RawMessage `json:"from" swaggertype:"object"`
+	To   json.RawMessage `json:"to" swaggertype:"object"`
 }

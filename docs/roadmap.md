@@ -444,9 +444,10 @@ Pola sama: usecase + handler + handler test wajib.
 
 ### L3 — Catalog
 - [x] `PATCH /solutions/{solutionId}` (kode tidak bisa diubah; solution sesi sendiri tidak bisa dinonaktifkan)
-- [ ] `GET/PATCH/DELETE /plans/{planId}`, `PUT/DELETE /plans/{planId}/benefits/{benefitId}`
-- [ ] `GET/PATCH/DELETE /addons/{addonId}`, `PUT/DELETE /addons/{addonId}/benefits/{benefitId}`
-- [ ] `PATCH /benefits/{benefitId}`, `GET /benefits/{benefitId}/plans`, `GET /benefits/{benefitId}/addons`
+- [x] `GET/PATCH/DELETE /plans/{planId}`, `PUT/DELETE /plans/{planId}/benefits/{benefitId}`, siklus dan atribut plan, `POST /plans/{planId}/apply` (2026-12-01, [plan S2](plan/subscription.md#s2--katalog))
+- [x] `GET/PATCH/DELETE /addons/{addonId}`, `PUT/DELETE /addons/{addonId}/benefits/{benefitId}` (2026-12-01)
+- [x] `PATCH /benefits/{benefitId}`, `PUT /solutions/{solutionId}/benefits/sync`, UI katalog di console (2026-12-01)
+- [ ] `GET /benefits/{benefitId}/plans`, `GET /benefits/{benefitId}/addons`
 
 ### L4 — Subscription
 - [ ] `GET/PATCH /subscriptions/{subscriptionId}`, `POST /subscriptions/{subscriptionId}/reactivate`

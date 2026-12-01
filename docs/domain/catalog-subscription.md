@@ -1,6 +1,6 @@
 # Katalog & Subscription
 
-Tabel: `solutions`, `plans`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)).
+Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)).
 
 ## Solution
 
@@ -12,8 +12,14 @@ Tabel: `solutions`, `plans`, `addons`, `benefits`, `plan_benefits`, `addon_benef
 ## Plan dan add-on
 
 - Harga bertipe `NUMERIC(18,2)`. Request menerima angka atau string dengan maksimal dua desimal; respons selalu string, misalnya `"150000.00"`.
-- `billing_cycle`: `monthly` atau `yearly`. Mata uang default IDR.
-- Non-admin hanya melihat plan dan add-on yang `is_active`.
+- Satu plan memiliki satu atau lebih **siklus** (`cycles[]`: `code`, `months`, `price`, `is_active`). Siklus yang tidak disebut saat `PATCH` dinonaktifkan, bukan dihapus. `months` siklus yang ada tidak dapat diubah; buat kode baru. Minimal satu siklus aktif.
+- Add-on memakai satu harga dan `billing_cycle` (`monthly`, `yearly`). Mata uang default IDR.
+- Harga adalah informasi katalog; platform tidak menghitung tagihan. `price_model`: `flat`, `per_unit` (wajib `unit_benefit_id`, benefit angka aktif), `custom`.
+- `is_default` maksimal satu per solution. Menetapkannya memindahkan tanda dari plan lain. Plan default harus aktif dan tidak dapat diarsipkan.
+- `self_service` hanya untuk plan `is_public`. `trial_days` dan `self_service` baru dipakai di [S3 dan S5](../plan/subscription.md).
+- Non-admin hanya melihat plan dan add-on yang `is_active`, beserta siklus yang aktif. Plan tidak publik hanya terlihat oleh platform admin dan token service solution pemiliknya.
+- `DELETE` mengarsipkan; ditolak 409 selama dipakai subscription live. Pembuatan subscription menahan baris plan (`FOR SHARE`), sehingga arsip bersamaan tidak lolos.
+- `PUT`/`DELETE .../benefits/{benefitId}` mengubah satu nilai.
 - `PUT .../benefits` mengganti seluruh isi dalam satu transaksi; array kosong menghapus semuanya.
 
 ## Benefit
@@ -24,6 +30,16 @@ Tabel: `solutions`, `plans`, `addons`, `benefits`, `plan_benefits`, `addon_benef
 | `aggregation_strategy` | Boolean: `any_true`, `override`. Angka: `sum`, `max`, `min`, `override`. String dan JSON: `override` |
 | `metering` | `none`, `counter`, `gauge`. Selain `none` hanya untuk benefit angka |
 | `usage_reset` | `never`, `billing_period`, `monthly`. Selain `never` hanya untuk `counter` |
+
+Kode boleh berjenjang dengan titik (`attendance.overtime`). `code`, `value_type`, dan `metering` tidak dapat diubah. Perubahan `aggregation_strategy` dan `usage_reset` **langsung berlaku** untuk subscription berjalan, karena keduanya dibaca dari master. `group_name` dan `sort_order` hanya tampilan.
+
+| Sumber | Dikelola oleh | Aturan |
+|---|---|---|
+| `manual` | Platform admin (`POST`, `PATCH`) | Tidak disentuh sync |
+| `sync` | Solution (`PUT /solutions/{id}/benefits/sync`, `catalog:sync`) | Hanya dapat dilihat di console; `PATCH` ditolak 409 |
+
+- Sync bersifat replace-all dan idempotent per `version` (`solutions.benefit_catalog_version`). Yang hilang menjadi `deprecated`. Ditolak 409 bila memuat kode benefit manual, atau mengubah `value_type`/`metering`. Nilai per plan tidak ikut sync.
+- Benefit `deprecated` tidak dapat dipasang baru, tetapi yang sudah terpasang dan haknya di langganan berjalan tetap ada. Men-deprecate secara manual ditolak selama dipakai plan atau add-on aktif. Lewat sync **tidak** ditolak, agar deploy solution tidak tertahan.
 
 Nilai benefit angka wajib ≥ 0, kecuali `-1` yang berarti **unlimited**. Nilai di plan dan add-on divalidasi terhadap `value_type`, dan benefit harus milik solution yang sama.
 
@@ -40,7 +56,8 @@ Nilai benefit angka wajib ≥ 0, kecuali `-1` yang berarti **unlimited**. Nilai 
 - Maksimal satu subscription *live* per company per solution, dijaga partial unique index.
 - Subscription dikelola platform admin. Belum ada integrasi pembayaran maupun proses otomatis untuk `past_due` dan `expired`.
 - Setiap perubahan subscription memuat dan mengunci barisnya di dalam transaksi (`SubscriptionUseCase.withSubscription`). Pembuatan mengunci baris company.
-- Akhir periode adalah tanggal mulai ditambah satu bulan atau satu tahun, dijepit ke akhir bulan (31 Januari menjadi 28 Februari).
+- Siklus dipilih lewat `cycle`; kosong berarti siklus aktif terpendek. Kodenya disimpan di `billing_cycle`. Ganti siklus pada plan yang sama memakai `change-plan`.
+- Akhir periode adalah tanggal mulai ditambah `months` siklus, dijepit ke akhir bulan (31 Januari menjadi 28 Februari).
 - Add-on yang dibatalkan lalu dipasang lagi mengaktifkan ulang baris lamanya.
 
 ## Snapshot
@@ -50,10 +67,13 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 | Kejadian | Aksi |
 |---|---|
 | Subscription dibuat | Salin benefit plan |
+| `POST /plans/{id}/apply` | Salin ulang benefit plan ke semua subscription live plan itu |
 | Plan diganti | Hapus snapshot plan lama, salin plan baru |
 | Add-on dipasang | Salin benefit add-on |
 | Add-on dibatalkan | Hapus snapshot add-on (endpoint-nya [belum tersedia](../roadmap.md)) |
 | Subscription dibatalkan | Snapshot dipertahankan sebagai histori |
+
+`POST /plans/{id}/apply` memproses tiap subscription dalam transaksinya sendiri dan melewati yang sudah sama, sehingga aman diulang. Harga, periode, dan add-on tidak berubah. Dengan `dry_run`, hanya melaporkan jumlah yang berubah dan company yang haknya berkurang (`entitlement/service.IsReduced`, dihitung termasuk add-on). Yang berubah menghasilkan `entitlement.changed` dengan `reason = plan_applied`.
 
 ## GATE-SUBSCRIPTION
 
@@ -76,7 +96,8 @@ Routing event company dan user, entitlement, serta periode usage `billing_period
 
 ## Catatan tambahan
 
-- Perubahan plan dan add-on master tidak menghasilkan event.
+- Perubahan plan, add-on, dan benefit master tidak menghasilkan event, tetapi diaudit (`plan.*`, `addon.*`, `benefit.*`).
+- Perubahan katalog mengunci baris solution lewat `SolutionRepository.LockCatalog` (`FOR NO KEY UPDATE`, tidak menghalangi pembuatan subscription), lalu baris plan atau add-on.
 - Nilai benefit `integer` harus bulat; nilai `json` harus object atau array.
 - Harga ditolak bila memakai notasi eksponen.
 - Validasi nilai plan dan add-on dilakukan `benefit/service.AssignmentValidator`; pembentukan snapshot oleh `SnapshotBuilder`.

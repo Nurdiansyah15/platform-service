@@ -21,13 +21,13 @@ func NewPostgresSolutionRepository(db *sql.DB) *PostgresSolutionRepository {
 }
 
 const solutionColumns = `id, code, name, description, status, permission_catalog_version,
-	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version`
+	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version, benefit_catalog_version`
 
 func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solution) error {
 	const q = `
 		INSERT INTO solutions (id, code, name, description, status, permission_catalog_version,
-			launch_url, icon_url, redirect_uris, created_at, updated_at, role_catalog_version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			launch_url, icon_url, redirect_uris, created_at, updated_at, role_catalog_version, benefit_catalog_version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
@@ -36,7 +36,8 @@ func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solutio
 			launch_url = EXCLUDED.launch_url,
 			icon_url = EXCLUDED.icon_url,
 			redirect_uris = EXCLUDED.redirect_uris,
-			role_catalog_version = EXCLUDED.role_catalog_version
+			role_catalog_version = EXCLUDED.role_catalog_version,
+			benefit_catalog_version = EXCLUDED.benefit_catalog_version
 		RETURNING created_at, updated_at`
 
 	redirects := s.RedirectURIs
@@ -45,7 +46,7 @@ func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solutio
 	}
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		s.ID, s.Code.Value(), s.Name, s.Description, s.Status.String(), s.PermissionCatalogVersion,
-		s.LaunchURL, s.IconURL, redirects, s.CreatedAt, s.UpdatedAt, s.RoleCatalogVersion,
+		s.LaunchURL, s.IconURL, redirects, s.CreatedAt, s.UpdatedAt, s.RoleCatalogVersion, s.BenefitCatalogVersion,
 	).Scan(&s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -66,6 +67,18 @@ func (r *PostgresSolutionRepository) FindByCode(ctx context.Context, code string
 
 func (r *PostgresSolutionRepository) FindByIDForUpdate(ctx context.Context, id string) (*entity.Solution, error) {
 	return r.findOne(ctx, `SELECT `+solutionColumns+` FROM solutions WHERE id = $1 FOR UPDATE`, id)
+}
+
+func (r *PostgresSolutionRepository) LockCatalog(ctx context.Context, id string) error {
+	var found string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT id FROM solutions WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domainerr.New(constant.CodeSolutionNotFound)
+	}
+	if err != nil {
+		return domainerr.Wrap(constant.CodeSolutionQueryFailed, err)
+	}
+	return nil
 }
 
 func (r *PostgresSolutionRepository) ListLaunchable(ctx context.Context) ([]*entity.Solution, error) {
@@ -114,7 +127,7 @@ func (r *PostgresSolutionRepository) scanSolution(row interface{ Scan(dest ...an
 		code, status string
 	)
 	if err := row.Scan(&s.ID, &code, &s.Name, &s.Description, &status, &s.PermissionCatalogVersion,
-		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion); err != nil {
+		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion, &s.BenefitCatalogVersion); err != nil {
 		return nil, err
 	}
 	var err error

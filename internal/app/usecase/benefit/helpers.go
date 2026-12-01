@@ -20,11 +20,15 @@ func mapBenefitDomainError(err error) error {
 	switch de.Code {
 	case constant.CodeBenefitNotFound, solutionconstant.CodeSolutionNotFound:
 		return apperror.NotFound(string(de.Code))
-	case constant.CodeBenefitCodeDuplicate:
+	case constant.CodeBenefitSyncForbidden:
+		return apperror.Forbidden(string(de.Code))
+	case constant.CodeBenefitCodeDuplicate, constant.CodeBenefitSyncManaged, constant.CodeBenefitSourceConflict,
+		constant.CodeBenefitImmutable, constant.CodeBenefitInUse:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeBenefitCodeInvalid, constant.CodeBenefitNameInvalid, constant.CodeBenefitUnitInvalid,
 		constant.CodeBenefitValueTypeInvalid, constant.CodeBenefitAggregationInvalid, constant.CodeBenefitMeteringInvalid,
-		constant.CodeBenefitUsageResetInvalid, constant.CodeBenefitValueInvalid:
+		constant.CodeBenefitStatusInvalid, constant.CodeBenefitGroupInvalid,
+		constant.CodeBenefitDefinitionDuplicate, constant.CodeBenefitVersionInvalid, constant.CodeBenefitUsageResetInvalid, constant.CodeBenefitValueInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)
@@ -43,6 +47,10 @@ func toBenefitResponse(b *entity.Benefit) dto.BenefitResponse {
 		Unit:                b.Unit,
 		Metering:            string(b.Metering),
 		UsageReset:          string(b.UsageReset),
+		Source:              string(b.Source),
+		Status:              string(b.Status),
+		GroupName:           b.GroupName,
+		SortOrder:           b.SortOrder,
 		CreatedAt:           b.CreatedAt,
 		UpdatedAt:           b.UpdatedAt,
 	}

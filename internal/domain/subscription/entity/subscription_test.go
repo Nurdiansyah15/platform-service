@@ -20,9 +20,8 @@ func terms(t *testing.T, planID, cycle, price string) entity.PlanTerms {
 	require.NoError(t, err)
 	c, err := pricingvo.NewCurrency("")
 	require.NoError(t, err)
-	bc, err := pricingvo.NewBillingCycle(cycle)
-	require.NoError(t, err)
-	return entity.PlanTerms{PlanID: planID, SolutionID: "sol", BillingCycle: bc, Price: p, Currency: c}
+	months := map[string]int{"monthly": 1, "quarterly": 3, "yearly": 12}[cycle]
+	return entity.PlanTerms{PlanID: planID, SolutionID: "sol", CycleCode: cycle, Months: months, Price: p, Currency: c}
 }
 
 var jan31 = time.Date(2026, 1, 31, 10, 0, 0, 0, time.UTC)
@@ -43,6 +42,10 @@ func TestNewSubscription_Period(t *testing.T) {
 	ly, err := entity.NewSubscription("c1", terms(t, "basic", "yearly", "1"), "", leap, leap)
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2029, 2, 28, 0, 0, 0, 0, time.UTC), *ly.CurrentPeriodEnd, "29 Feb + 1 tahun dijepit ke 28 Feb")
+
+	q, err := entity.NewSubscription("c1", terms(t, "basic", "quarterly", "1"), "", jan31, jan31)
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 4, 30, 10, 0, 0, 0, time.UTC), *q.CurrentPeriodEnd)
 
 	mid := time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
 	m, err := entity.NewSubscription("c1", terms(t, "basic", "monthly", "1"), "", mid, mid)

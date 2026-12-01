@@ -8,9 +8,10 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 )
 
-var benefitCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+var benefitCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`)
 
-// BenefitCode — snake_case huruf kecil (mis. "max_employees"), dipakai solution di kode.
+// BenefitCode — snake_case huruf kecil, boleh berjenjang dengan titik (mis. "max_employees",
+// "report.export"), dipakai solution di kode.
 type BenefitCode struct {
 	value string
 }
@@ -24,6 +25,30 @@ func NewBenefitCode(raw string) (BenefitCode, error) {
 }
 
 func (c BenefitCode) Value() string { return c.value }
+
+// Source — asal definisi benefit: katalog solution (sync) atau platform admin (manual).
+type Source string
+
+const (
+	SourceSync   Source = "sync"
+	SourceManual Source = "manual"
+)
+
+type Status string
+
+const (
+	StatusActive     Status = "active"
+	StatusDeprecated Status = "deprecated"
+)
+
+func NewStatus(raw string) (Status, error) {
+	switch s := Status(raw); s {
+	case StatusActive, StatusDeprecated:
+		return s, nil
+	default:
+		return "", domainerr.New(constant.CodeBenefitStatusInvalid)
+	}
+}
 
 type ValueType string
 

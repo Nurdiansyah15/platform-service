@@ -48,6 +48,217 @@
                 }
             }
         },
+        "/api/v1/addons/{addonId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Add-ons"
+                ],
+                "summary": "Get add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "addonId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.AddonResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "409 bila masih dipakai subscription hidup.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Add-ons"
+                ],
+                "summary": "Archive add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "addonId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Field yang tidak dikirim tidak berubah; code tidak dapat diubah. Subscription berjalan tidak terpengaruh.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Add-ons"
+                ],
+                "summary": "Update add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "addonId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateAddonRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.AddonResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/addons/{addonId}/benefits": {
             "get": {
                 "security": [
@@ -146,6 +357,175 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ReplaceBenefitsRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.AssignedBenefitResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/addons/{addonId}/benefits/{benefitId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Memasang atau mengganti nilai satu benefit. Benefit deprecated tidak dapat dipasang baru.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Add-ons"
+                ],
+                "summary": "Set one add-on benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "addonId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit ID",
+                        "name": "benefitId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SetBenefitValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.AssignedBenefitResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Add-ons"
+                ],
+                "summary": "Remove one add-on benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "addonId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit ID",
+                        "name": "benefitId",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -1773,6 +2153,92 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Hanya benefit manual. code, value_type, dan metering tidak dapat diubah. status deprecated ditolak (409) bila dipakai plan / add-on aktif.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Benefits"
+                ],
+                "summary": "Update benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Benefit ID",
+                        "name": "benefitId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateBenefitRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.BenefitResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
@@ -6010,6 +6476,299 @@
                 }
             }
         },
+        "/api/v1/plans/{planId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Get plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.PlanResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "409 bila masih dipakai subscription hidup atau masih menjadi plan default.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Archive plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Field yang tidak dikirim tidak berubah; code tidak dapat diubah. Subscription berjalan tidak terpengaruh.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Update plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdatePlanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.PlanResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/plans/{planId}/apply": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Menyegarkan snapshot semua subscription hidup plan ini dengan benefit plan saat ini. dry_run melaporkan dampaknya tanpa mengubah apa pun, termasuk company yang haknya berkurang.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Apply plan to live subscriptions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ApplyPlanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.ApplyPlanResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/plans/{planId}/benefits": {
             "get": {
                 "security": [
@@ -6108,6 +6867,175 @@
                         "schema": {
                             "$ref": "#/definitions/dto.ReplaceBenefitsRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.AssignedBenefitResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/plans/{planId}/benefits/{benefitId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Memasang atau mengganti nilai satu benefit. Benefit deprecated tidak dapat dipasang baru.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Set one plan benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit ID",
+                        "name": "benefitId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SetBenefitValueRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.AssignedBenefitResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plans"
+                ],
+                "summary": "Remove one plan benefit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "plan ID",
+                        "name": "planId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Benefit ID",
+                        "name": "benefitId",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -7823,6 +8751,94 @@
                 }
             }
         },
+        "/api/v1/solutions/{solutionId}/benefits/sync": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Dipanggil solution saat deploy. Idempotent per version: benefit baru dibuat, yang ada diperbarui / diaktifkan ulang, yang hilang menjadi deprecated. Benefit manual tidak disentuh; code yang sama ditolak (409), begitu juga perubahan value_type / metering. Nilai per plan tidak ikut sync.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Benefits"
+                ],
+                "summary": "Sync benefit catalog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Katalog lengkap",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncBenefitsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SyncBenefitsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/solutions/{solutionId}/catalog-version": {
             "get": {
                 "security": [
@@ -8522,7 +9538,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Non-admin hanya melihat plan aktif dari solution aktif.",
+                "description": "Non-admin hanya melihat plan aktif dari solution aktif. Plan tidak publik hanya terlihat oleh platform admin dan token service solution pemiliknya.",
                 "produces": [
                     "application/json"
                 ],
@@ -8546,12 +9562,6 @@
                     },
                     {
                         "type": "string",
-                        "description": "monthly | yearly",
-                        "name": "billing_cycle",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
                         "description": "Cari di code / name",
                         "name": "search",
                         "in": "query"
@@ -8570,7 +9580,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "price | code | name | created_at",
+                        "description": "sort_order (default) | code | name | created_at",
                         "name": "sort_by",
                         "in": "query"
                     },
@@ -8632,7 +9642,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "price boleh angka atau string angka (maks 2 desimal); respons selalu string (mis. \"150000.00\").",
+                "description": "Satu plan dapat punya beberapa siklus. price boleh angka atau string angka (maks 2 desimal); respons selalu string (mis. \"150000.00\"). is_default memindahkan tanda default dari plan lain.",
                 "consumes": [
                     "application/json"
                 ],
@@ -10945,6 +11955,75 @@
                 }
             }
         },
+        "dto.ApplyPlanBenefitResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "object"
+                },
+                "to": {
+                    "type": "object"
+                }
+            }
+        },
+        "dto.ApplyPlanReducedResponse": {
+            "type": "object",
+            "properties": {
+                "benefits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ApplyPlanBenefitResponse"
+                    }
+                },
+                "company_id": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "subscription_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ApplyPlanRequest": {
+            "type": "object",
+            "properties": {
+                "dry_run": {
+                    "description": "DryRun — hanya melaporkan dampak, tanpa mengubah apa pun.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "dto.ApplyPlanResponse": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "description": "Changed — subscription yang snapshot-nya berbeda dari plan.",
+                    "type": "integer"
+                },
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "reduced": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ApplyPlanReducedResponse"
+                    }
+                },
+                "reduced_count": {
+                    "description": "ReducedCount — subscription yang haknya berkurang; Reduced memuat paling banyak 200 di antaranya.",
+                    "type": "integer"
+                },
+                "subscriptions": {
+                    "description": "Subscriptions — subscription live yang memakai plan ini.",
+                    "type": "integer"
+                }
+            }
+        },
         "dto.AssignedBenefitResponse": {
             "type": "object",
             "properties": {
@@ -11243,6 +12322,73 @@
                 }
             }
         },
+        "dto.BenefitDefinition": {
+            "type": "object",
+            "required": [
+                "aggregation_strategy",
+                "code",
+                "name",
+                "value_type"
+            ],
+            "properties": {
+                "aggregation_strategy": {
+                    "type": "string",
+                    "enum": [
+                        "sum",
+                        "max",
+                        "min",
+                        "override",
+                        "any_true"
+                    ]
+                },
+                "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "report.export"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "metering": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "counter",
+                        "gauge"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "unit": {
+                    "type": "string",
+                    "maxLength": 50
+                },
+                "usage_reset": {
+                    "type": "string",
+                    "enum": [
+                        "never",
+                        "billing_period",
+                        "monthly"
+                    ]
+                },
+                "value_type": {
+                    "type": "string",
+                    "enum": [
+                        "boolean",
+                        "integer",
+                        "decimal",
+                        "string",
+                        "json"
+                    ]
+                }
+            }
+        },
         "dto.BenefitResponse": {
             "type": "object",
             "properties": {
@@ -11258,6 +12404,9 @@
                 "description": {
                     "type": "string"
                 },
+                "group_name": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -11268,6 +12417,15 @@
                     "type": "string"
                 },
                 "solution_id": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 },
                 "unit": {
@@ -11406,6 +12564,9 @@
         "dto.CatalogVersionResponse": {
             "type": "object",
             "properties": {
+                "benefit_catalog_version": {
+                    "type": "string"
+                },
                 "permission_catalog_version": {
                     "type": "string"
                 },
@@ -11420,6 +12581,12 @@
                 "plan_id"
             ],
             "properties": {
+                "cycle": {
+                    "description": "Cycle — kode siklus plan tujuan. Kosong = siklus aktif terpendek. Plan yang sama dengan siklus lain diperbolehkan.",
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "yearly"
+                },
                 "plan_id": {
                     "type": "string"
                 }
@@ -11644,6 +12811,11 @@
                 "description": {
                     "type": "string"
                 },
+                "group_name": {
+                    "description": "GroupName \u0026 SortOrder hanya untuk tampilan.",
+                    "type": "string",
+                    "maxLength": 100
+                },
                 "metering": {
                     "type": "string",
                     "enum": [
@@ -11655,6 +12827,11 @@
                 "name": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": -1000000
                 },
                 "unit": {
                     "type": "string",
@@ -11851,13 +13028,6 @@
                 "name"
             ],
             "properties": {
-                "billing_cycle": {
-                    "type": "string",
-                    "enum": [
-                        "monthly",
-                        "yearly"
-                    ]
-                },
                 "code": {
                     "type": "string",
                     "maxLength": 100
@@ -11865,20 +13035,58 @@
                 "currency": {
                     "type": "string"
                 },
+                "cycles": {
+                    "description": "Cycles — pilihan masa langganan. Kosong = satu siklus monthly seharga 0.",
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "$ref": "#/definitions/dto.PlanCycleInput"
+                    }
+                },
                 "description": {
                     "type": "string"
                 },
                 "is_active": {
                     "type": "boolean"
                 },
+                "is_default": {
+                    "description": "IsDefault — memindahkan tanda default dari plan lain di solution yang sama.",
+                    "type": "boolean"
+                },
+                "is_featured": {
+                    "type": "boolean"
+                },
+                "is_public": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string",
                     "maxLength": 255
                 },
-                "price": {
-                    "description": "Price — angka JSON atau string angka, maks 2 desimal (mis. 150000 atau \"150000.50\").",
+                "price_model": {
                     "type": "string",
-                    "example": "150000.00"
+                    "enum": [
+                        "flat",
+                        "per_unit",
+                        "custom"
+                    ]
+                },
+                "self_service": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": -1000000
+                },
+                "trial_days": {
+                    "type": "integer",
+                    "maximum": 365,
+                    "minimum": 0
+                },
+                "unit_benefit_id": {
+                    "description": "UnitBenefitID — benefit angka; wajib untuk per_unit dan terlarang untuk lainnya.",
+                    "type": "string"
                 }
             }
         },
@@ -12031,8 +13239,14 @@
             ],
             "properties": {
                 "current_period_start": {
-                    "description": "CurrentPeriodStart — default sekarang. current_period_end dihitung dari billing_cycle plan.",
+                    "description": "CurrentPeriodStart — default sekarang. current_period_end dihitung dari siklus plan.",
                     "type": "string"
+                },
+                "cycle": {
+                    "description": "Cycle — kode siklus plan. Kosong = siklus aktif terpendek.",
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "monthly"
                 },
                 "plan_id": {
                     "type": "string"
@@ -12871,12 +14085,58 @@
                 }
             }
         },
+        "dto.PlanCycleInput": {
+            "type": "object",
+            "required": [
+                "code",
+                "months"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "example": "monthly"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "months": {
+                    "type": "integer",
+                    "maximum": 120,
+                    "minimum": 1,
+                    "example": 1
+                },
+                "price": {
+                    "description": "Price — angka JSON atau string angka, maks 2 desimal (mis. 150000 atau \"150000.50\"). Kosong = 0.",
+                    "type": "string",
+                    "example": "150000.00"
+                }
+            }
+        },
+        "dto.PlanCycleResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "months": {
+                    "type": "integer"
+                },
+                "price": {
+                    "type": "string",
+                    "example": "150000.00"
+                }
+            }
+        },
         "dto.PlanResponse": {
             "type": "object",
             "properties": {
-                "billing_cycle": {
-                    "type": "string"
-                },
                 "code": {
                     "type": "string"
                 },
@@ -12885,6 +14145,13 @@
                 },
                 "currency": {
                     "type": "string"
+                },
+                "cycles": {
+                    "description": "Cycles urut dari yang terpendek. Siklus nonaktif hanya terlihat oleh platform admin.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.PlanCycleResponse"
+                    }
                 },
                 "description": {
                     "type": "string"
@@ -12895,14 +14162,34 @@
                 "is_active": {
                     "type": "boolean"
                 },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "is_featured": {
+                    "type": "boolean"
+                },
+                "is_public": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
-                "price": {
-                    "type": "string",
-                    "example": "150000.00"
+                "price_model": {
+                    "type": "string"
+                },
+                "self_service": {
+                    "type": "boolean"
                 },
                 "solution_id": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                },
+                "trial_days": {
+                    "type": "integer"
+                },
+                "unit_benefit_id": {
                     "type": "string"
                 },
                 "updated_at": {
@@ -13426,6 +14713,17 @@
                 }
             }
         },
+        "dto.SetBenefitValueRequest": {
+            "type": "object",
+            "required": [
+                "value"
+            ],
+            "properties": {
+                "value": {
+                    "type": "object"
+                }
+            }
+        },
         "dto.SolutionClientResponse": {
             "type": "object",
             "properties": {
@@ -13508,6 +14806,9 @@
         "dto.SolutionResponse": {
             "type": "object",
             "properties": {
+                "benefit_catalog_version": {
+                    "type": "string"
+                },
                 "code": {
                     "type": "string"
                 },
@@ -13606,6 +14907,7 @@
             "type": "object",
             "properties": {
                 "billing_cycle": {
+                    "description": "kode siklus plan",
                     "type": "string"
                 },
                 "company_id": {
@@ -13660,6 +14962,54 @@
             ],
             "properties": {
                 "company_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SyncBenefitsRequest": {
+            "type": "object",
+            "required": [
+                "benefits",
+                "version"
+            ],
+            "properties": {
+                "benefits": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                        "$ref": "#/definitions/dto.BenefitDefinition"
+                    }
+                },
+                "version": {
+                    "description": "Version — versi katalog; sama dengan versi tersimpan → tidak ada perubahan.",
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
+        "dto.SyncBenefitsResponse": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "description": "Changed — false bila versi sama dengan versi tersimpan (sync dilewati).",
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "integer"
+                },
+                "deprecated": {
+                    "type": "integer"
+                },
+                "reactivated": {
+                    "type": "integer"
+                },
+                "unchanged": {
+                    "type": "integer"
+                },
+                "updated": {
+                    "type": "integer"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -13858,6 +15208,85 @@
                     "description": "RedirectURI harus sama persis dengan saat authorize.",
                     "type": "string",
                     "maxLength": 2000
+                }
+            }
+        },
+        "dto.UpdateAddonRequest": {
+            "type": "object",
+            "properties": {
+                "billing_cycle": {
+                    "type": "string",
+                    "enum": [
+                        "monthly",
+                        "yearly"
+                    ]
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "price": {
+                    "type": "string",
+                    "example": "25000.00"
+                }
+            }
+        },
+        "dto.UpdateBenefitRequest": {
+            "type": "object",
+            "properties": {
+                "aggregation_strategy": {
+                    "type": "string",
+                    "enum": [
+                        "sum",
+                        "max",
+                        "min",
+                        "override",
+                        "any_true"
+                    ]
+                },
+                "description": {
+                    "type": "string"
+                },
+                "group_name": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": -1000000
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "deprecated"
+                    ]
+                },
+                "unit": {
+                    "type": "string",
+                    "maxLength": 50
+                },
+                "usage_reset": {
+                    "type": "string",
+                    "enum": [
+                        "never",
+                        "billing_period",
+                        "monthly"
+                    ]
                 }
             }
         },
@@ -14085,6 +15514,65 @@
                         "active",
                         "deprecated"
                     ]
+                }
+            }
+        },
+        "dto.UpdatePlanRequest": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "cycles": {
+                    "description": "Cycles — daftar lengkap; siklus yang tidak disebut dinonaktifkan. months siklus yang ada tidak dapat diubah.",
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "$ref": "#/definitions/dto.PlanCycleInput"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "is_featured": {
+                    "type": "boolean"
+                },
+                "is_public": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "price_model": {
+                    "type": "string",
+                    "enum": [
+                        "flat",
+                        "per_unit",
+                        "custom"
+                    ]
+                },
+                "self_service": {
+                    "type": "boolean"
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": -1000000
+                },
+                "trial_days": {
+                    "type": "integer",
+                    "maximum": 365,
+                    "minimum": 0
+                },
+                "unit_benefit_id": {
+                    "type": "string"
                 }
             }
         },

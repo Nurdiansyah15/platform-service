@@ -46,6 +46,7 @@ func toSolutionResponse(s *entity.Solution) dto.SolutionResponse {
 		Status:                   s.Status.String(),
 		PermissionCatalogVersion: s.PermissionCatalogVersion,
 		RoleCatalogVersion:       s.RoleCatalogVersion,
+		BenefitCatalogVersion:    s.BenefitCatalogVersion,
 		LaunchURL:                s.LaunchURL,
 		IconURL:                  s.IconURL,
 		RedirectURIs:             nonNilStrings(s.RedirectURIs),

@@ -16,12 +16,24 @@ const (
 	CodeBenefitAssignmentDuplicate domainerr.Code = "DOMAIN_BENEFIT_ASSIGNMENT_DUPLICATE"
 	CodeBenefitAssignmentUnknown   domainerr.Code = "DOMAIN_BENEFIT_ASSIGNMENT_UNKNOWN"
 	CodeBenefitSolutionMismatch    domainerr.Code = "DOMAIN_BENEFIT_SOLUTION_MISMATCH"
+	CodeBenefitStatusInvalid       domainerr.Code = "DOMAIN_BENEFIT_STATUS_INVALID"
+	CodeBenefitGroupInvalid        domainerr.Code = "DOMAIN_BENEFIT_GROUP_INVALID"
+	CodeBenefitImmutable           domainerr.Code = "DOMAIN_BENEFIT_IMMUTABLE"
+	CodeBenefitSyncManaged         domainerr.Code = "DOMAIN_BENEFIT_SYNC_MANAGED"
+	CodeBenefitSourceConflict      domainerr.Code = "DOMAIN_BENEFIT_SOURCE_CONFLICT"
+	CodeBenefitDefinitionDuplicate domainerr.Code = "DOMAIN_BENEFIT_DEFINITION_DUPLICATE"
+	CodeBenefitInUse               domainerr.Code = "DOMAIN_BENEFIT_IN_USE"
+	CodeBenefitDeprecated          domainerr.Code = "DOMAIN_BENEFIT_DEPRECATED"
+	CodeBenefitSyncForbidden       domainerr.Code = "DOMAIN_BENEFIT_SYNC_FORBIDDEN"
+	CodeBenefitVersionInvalid      domainerr.Code = "DOMAIN_BENEFIT_VERSION_INVALID"
 	CodeBenefitPersistenceFailed   domainerr.Code = "DOMAIN_BENEFIT_PERSISTENCE_FAILED"
 	CodeBenefitQueryFailed         domainerr.Code = "DOMAIN_BENEFIT_QUERY_FAILED"
 )
 
 const (
-	CodeMaxLength = 100
-	NameMaxLength = 255
-	UnitMaxLength = 50
+	CodeMaxLength    = 100
+	NameMaxLength    = 255
+	UnitMaxLength    = 50
+	GroupMaxLength   = 100
+	VersionMaxLength = 50
 )

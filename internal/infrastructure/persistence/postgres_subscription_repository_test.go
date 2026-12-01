@@ -27,13 +27,13 @@ func TestPostgresSubscriptionRepositories(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, persistence.NewPostgresCompanyRepository(testDB).Save(ctx, tn))
 
-		p, err := planentity.NewPlan(planentity.NewPlanParams{SolutionID: solutionID, Code: "basic", Name: "Basic", Price: "1000"}, time.Now())
+		p, err := planentity.NewPlan(planentity.NewPlanParams{SolutionID: solutionID, Code: "basic", Name: "Basic", Cycles: []planentity.CycleParams{{Code: "monthly", Months: 1, Price: "1000"}}}, time.Now())
 		require.NoError(t, err)
 		require.NoError(t, persistence.NewPostgresPlanRepository(testDB).Save(ctx, p))
 
 		subs := persistence.NewPostgresSubscriptionRepository(testDB)
 		snapshots := persistence.NewPostgresSnapshotRepository(testDB)
-		terms := entity.PlanTerms{PlanID: p.ID, SolutionID: solutionID, BillingCycle: p.BillingCycle, Price: p.Price, Currency: p.Currency}
+		terms := entity.PlanTerms{PlanID: p.ID, SolutionID: solutionID, CycleCode: p.Cycles[0].Code, Months: p.Cycles[0].Months, Price: p.Cycles[0].Price, Currency: p.Currency}
 
 		ok, err := subs.HasUsable(ctx, tn.ID, solutionID)
 		require.NoError(t, err)

@@ -31,6 +31,7 @@ func (f fakeBenefits) FindByCode(context.Context, string, string) (*entity.Benef
 func (f fakeBenefits) ListBySolution(context.Context, string) ([]*entity.Benefit, error) {
 	return nil, nil
 }
+func (f fakeBenefits) UsedByActivePlan(context.Context, string) (bool, error) { return false, nil }
 func (f fakeBenefits) FindByIDs(_ context.Context, ids []string) ([]*entity.Benefit, error) {
 	var out []*entity.Benefit
 	for _, id := range ids {

@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -25,12 +26,10 @@ func NewPostgresPlanQuery(db *sql.DB) *PostgresPlanQuery {
 	return &PostgresPlanQuery{db: db}
 }
 
-// Kolom sort di-qualify "plans." karena output price::text bernama "price" dan
-// ORDER BY nama polos akan merujuk kolom output (pengurutan teks, bukan numerik).
-var planSortable = map[string]string{"code": "plans.code", "name": "plans.name", "price": "plans.price", "created_at": "plans.created_at"}
+var planSortable = map[string]string{"sort_order": "plans.sort_order", "code": "plans.code", "name": "plans.name", "created_at": "plans.created_at"}
 
-func (r *PostgresPlanQuery) ListPlans(ctx context.Context, q port.PlanListReadQuery) ([]port.PlanReadItem, dto.Meta, error) {
-	limit, offset, page, sortColumn, sortType := resolvePaginationParams(q.PaginationParams, 20, 100, planSortable, "plans.price", "asc")
+func (r *PostgresPlanQuery) ListPlans(ctx context.Context, q port.PlanListReadQuery) ([]dto.PlanResponse, dto.Meta, error) {
+	limit, offset, page, sortColumn, sortType := resolvePaginationParams(q.PaginationParams, 20, 100, planSortable, "plans.sort_order", "asc")
 
 	var w whereBuilder
 	w.add(`solution_id = $%d`, q.SolutionID)
@@ -38,8 +37,8 @@ func (r *PostgresPlanQuery) ListPlans(ctx context.Context, q port.PlanListReadQu
 	if q.IsActive != nil {
 		w.add(`is_active = $%d`, *q.IsActive)
 	}
-	if q.BillingCycle != nil {
-		w.add(`billing_cycle = $%d`, *q.BillingCycle)
+	if q.PublicOnly {
+		w.add(`is_public`)
 	}
 	if q.Search != nil && strings.TrimSpace(*q.Search) != "" {
 		w.add(`(code ILIKE $%d OR name ILIKE $%d)`, likePattern(*q.Search), likePattern(*q.Search))
@@ -51,19 +50,34 @@ func (r *PostgresPlanQuery) ListPlans(ctx context.Context, q port.PlanListReadQu
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodePlanQueryFailed, err)
 	}
 
+	cycleFilter := ""
+	if q.ActiveCyclesOnly {
+		cycleFilter = " AND c.is_active"
+	}
 	rows, err := exec.QueryContext(ctx, fmt.Sprintf(`
-		SELECT id, solution_id, code, name, description, price::text, currency, billing_cycle, is_active, created_at, updated_at
-		FROM plans %s ORDER BY %s %s, plans.id LIMIT %d OFFSET %d`, w.sql(), sortColumn, sortType, limit, offset), w.args...)
+		SELECT id, solution_id, code, name, description, currency, price_model, unit_benefit_id, trial_days, is_active,
+			is_public, self_service, is_default, is_featured, sort_order, created_at, updated_at,
+			(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'code', c.code, 'months', c.months,
+				'price', c.price::text, 'is_active', c.is_active) ORDER BY c.months, c.code), '[]')
+			FROM plan_cycles c WHERE c.plan_id = plans.id%s)
+		FROM plans %s ORDER BY %s %s, plans.code LIMIT %d OFFSET %d`, cycleFilter, w.sql(), sortColumn, sortType, limit, offset), w.args...)
 	if err != nil {
 		return nil, dto.Meta{}, domainerr.Wrap(constant.CodePlanQueryFailed, err)
 	}
 	defer rows.Close()
 
-	items := make([]port.PlanReadItem, 0, limit)
+	items := make([]dto.PlanResponse, 0, limit)
 	for rows.Next() {
-		var it port.PlanReadItem
-		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Code, &it.Name, &it.Description, &it.Price, &it.Currency,
-			&it.BillingCycle, &it.IsActive, &it.CreatedAt, &it.UpdatedAt); err != nil {
+		var (
+			it     dto.PlanResponse
+			cycles []byte
+		)
+		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Code, &it.Name, &it.Description, &it.Currency, &it.PriceModel,
+			&it.UnitBenefitID, &it.TrialDays, &it.IsActive, &it.IsPublic, &it.SelfService, &it.IsDefault, &it.IsFeatured,
+			&it.SortOrder, &it.CreatedAt, &it.UpdatedAt, &cycles); err != nil {
+			return nil, dto.Meta{}, domainerr.Wrap(constant.CodePlanQueryFailed, err)
+		}
+		if err := json.Unmarshal(cycles, &it.Cycles); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodePlanQueryFailed, err)
 		}
 		items = append(items, it)
@@ -78,7 +92,7 @@ func (r *PostgresPlanQuery) ListPlanBenefits(ctx context.Context, planID string)
 	return listAssignedBenefits(ctx, execFromContext(ctx, r.db), `
 		SELECT b.id, b.code, b.name, b.value_type, b.aggregation_strategy, b.unit, b.metering, pb.value
 		FROM plan_benefits pb JOIN benefits b ON b.id = pb.benefit_id
-		WHERE pb.plan_id = $1 ORDER BY b.code`, planID, constant.CodePlanQueryFailed)
+		WHERE pb.plan_id = $1 ORDER BY b.sort_order, b.code`, planID, constant.CodePlanQueryFailed)
 }
 
 // listAssignedBenefits dipakai bersama plan & add-on.

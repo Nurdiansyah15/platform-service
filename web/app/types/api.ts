@@ -717,3 +717,80 @@ export interface AuditLogResponse {
   request_id: string | null
   created_at: string
 }
+
+export type BenefitValueType = 'boolean' | 'integer' | 'decimal' | 'string' | 'json'
+
+export interface BenefitResponse {
+  id: string
+  solution_id: string
+  code: string
+  name: string
+  description: string | null
+  value_type: BenefitValueType
+  aggregation_strategy: string
+  unit: string | null
+  metering: string
+  usage_reset: string
+  source: 'sync' | 'manual'
+  status: 'active' | 'deprecated'
+  group_name: string | null
+  sort_order: number
+}
+
+export interface AssignedBenefitResponse {
+  benefit_id: string
+  code: string
+  value: unknown
+}
+
+export interface PlanCycleResponse {
+  id: string
+  code: string
+  months: number
+  price: string
+  is_active: boolean
+}
+
+export interface PlanResponse {
+  id: string
+  solution_id: string
+  code: string
+  name: string
+  description: string | null
+  currency: string
+  price_model: 'flat' | 'per_unit' | 'custom'
+  unit_benefit_id: string | null
+  trial_days: number
+  is_active: boolean
+  is_public: boolean
+  self_service: boolean
+  is_default: boolean
+  is_featured: boolean
+  sort_order: number
+  cycles: PlanCycleResponse[]
+}
+
+export interface AddonResponse {
+  id: string
+  solution_id: string
+  code: string
+  name: string
+  description: string | null
+  price: string
+  currency: string
+  billing_cycle: 'monthly' | 'yearly'
+  is_active: boolean
+}
+
+export interface ApplyPlanResponse {
+  dry_run: boolean
+  subscriptions: number
+  changed: number
+  reduced_count: number
+  reduced: {
+    subscription_id: string
+    company_id: string
+    company_name: string
+    benefits: { code: string, from: unknown, to: unknown }[]
+  }[]
+}

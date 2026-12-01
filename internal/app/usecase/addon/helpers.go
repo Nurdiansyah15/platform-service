@@ -21,11 +21,11 @@ func mapAddonDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case constant.CodeAddonNotFound, solutionconstant.CodeSolutionNotFound:
+	case constant.CodeAddonNotFound, constant.CodeAddonBenefitNotFound, solutionconstant.CodeSolutionNotFound:
 		return apperror.NotFound(string(de.Code))
-	case constant.CodeAddonCodeDuplicate:
+	case constant.CodeAddonCodeDuplicate, constant.CodeAddonInUse:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeAddonCodeInvalid, constant.CodeAddonNameInvalid,
+	case constant.CodeAddonCodeInvalid, constant.CodeAddonNameInvalid, benefitconstant.CodeBenefitDeprecated,
 		pricingconstant.CodePriceInvalid, pricingconstant.CodeCurrencyInvalid, pricingconstant.CodeBillingCycleInvalid,
 		benefitconstant.CodeBenefitAssignmentDuplicate, benefitconstant.CodeBenefitAssignmentUnknown,
 		benefitconstant.CodeBenefitSolutionMismatch, benefitconstant.CodeBenefitValueInvalid:
@@ -44,6 +44,12 @@ func toAddonResponse(a *entity.Addon) dto.AddonResponse {
 		ID: a.ID, SolutionID: a.SolutionID, Code: a.Code.Value(), Name: a.Name, Description: a.Description,
 		Price: a.Price.String(), Currency: a.Currency.String(), BillingCycle: a.BillingCycle.String(),
 		IsActive: a.IsActive, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+	}
+}
+
+func auditDetail(a *entity.Addon) map[string]any {
+	return map[string]any{
+		"name": a.Name, "price": a.Price.String(), "currency": a.Currency.String(), "billing_cycle": a.BillingCycle.String(), "is_active": a.IsActive,
 	}
 }
 

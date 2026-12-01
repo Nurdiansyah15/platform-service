@@ -16,6 +16,21 @@ type CreateAddonRequest struct {
 	IsActive     *bool           `json:"is_active"`
 }
 
+// UpdateAddonRequest — field kosong tidak diubah; code tidak dapat diubah.
+type UpdateAddonRequest struct {
+	Name         *string         `json:"name" binding:"omitempty,max=255"`
+	Description  *string         `json:"description"`
+	Price        json.RawMessage `json:"price" swaggertype:"string" example:"25000.00"`
+	Currency     *string         `json:"currency" binding:"omitempty,len=3"`
+	BillingCycle *string         `json:"billing_cycle" binding:"omitempty,oneof=monthly yearly"`
+	IsActive     *bool           `json:"is_active"`
+}
+
+type AddonBenefitParam struct {
+	AddonID   string `uri:"addonId" binding:"required,uuid"`
+	BenefitID string `uri:"benefitId" binding:"required,uuid"`
+}
+
 type ListAddonQuery struct {
 	// IsActive hanya berlaku untuk platform admin; user lain selalu melihat add-on aktif.
 	IsActive     *bool   `form:"is_active"`

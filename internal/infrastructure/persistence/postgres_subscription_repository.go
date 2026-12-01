@@ -40,7 +40,7 @@ func (r *PostgresSubscriptionRepository) Save(ctx context.Context, s *entity.Sub
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
-		s.ID, s.CompanyID, s.SolutionID, s.PlanID, s.Status.String(), s.BillingCycle.String(),
+		s.ID, s.CompanyID, s.SolutionID, s.PlanID, s.Status.String(), s.BillingCycle,
 		s.CurrentPeriodStart, s.CurrentPeriodEnd, s.PriceAtPurchase.String(), s.Currency.String(), s.CreatedAt, s.UpdatedAt,
 	).Scan(&s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
@@ -70,14 +70,14 @@ func (r *PostgresSubscriptionRepository) FindLive(ctx context.Context, companyID
 
 func (r *PostgresSubscriptionRepository) findOne(ctx context.Context, where string, args ...any) (*entity.Subscription, error) {
 	var (
-		s                              entity.Subscription
-		status, cycle, price, currency string
+		s                       entity.Subscription
+		status, price, currency string
 	)
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT id, company_id, solution_id, plan_id, status, billing_cycle, current_period_start, current_period_end,
 			price_at_purchase::text, currency, created_at, updated_at
 		FROM subscriptions `+where, args...,
-	).Scan(&s.ID, &s.CompanyID, &s.SolutionID, &s.PlanID, &status, &cycle, &s.CurrentPeriodStart, &s.CurrentPeriodEnd,
+	).Scan(&s.ID, &s.CompanyID, &s.SolutionID, &s.PlanID, &status, &s.BillingCycle, &s.CurrentPeriodStart, &s.CurrentPeriodEnd,
 		&price, &currency, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -88,9 +88,6 @@ func (r *PostgresSubscriptionRepository) findOne(ctx context.Context, where stri
 	if s.Status, err = valueobject.NewSubscriptionStatus(status); err != nil {
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
-	if s.BillingCycle, err = pricingvo.NewBillingCycle(cycle); err != nil {
-		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
-	}
 	if s.PriceAtPurchase, err = pricingvo.NewPrice(price); err != nil {
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
@@ -98,6 +95,27 @@ func (r *PostgresSubscriptionRepository) findOne(ctx context.Context, where stri
 		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
 	}
 	return &s, nil
+}
+
+func (r *PostgresSubscriptionRepository) ListLiveIDsByPlan(ctx context.Context, planID string) ([]string, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx,
+		`SELECT id FROM subscriptions WHERE plan_id = $1 AND status = ANY($2::text[]) ORDER BY id`, planID, valueobject.LiveStatuses)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+		}
+		out = append(out, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeSubscriptionQueryFailed, err)
+	}
+	return out, nil
 }
 
 func (r *PostgresSubscriptionRepository) HasUsable(ctx context.Context, companyID, solutionID string) (bool, error) {

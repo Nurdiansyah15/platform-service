@@ -224,4 +224,5 @@ type UpdatePermissionRequest struct {
 type CatalogVersionResponse struct {
 	PermissionCatalogVersion *string `json:"permission_catalog_version"`
 	RoleCatalogVersion       *string `json:"role_catalog_version"`
+	BenefitCatalogVersion    *string `json:"benefit_catalog_version"`
 }

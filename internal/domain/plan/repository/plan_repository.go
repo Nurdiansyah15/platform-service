@@ -7,13 +7,28 @@ import (
 )
 
 type PlanRepository interface {
-	// Save insert/update. Code bentrok dalam solution → CodePlanCodeDuplicate.
+	// Save insert/update plan beserta siklusnya (panggil di dalam transaksi). Code bentrok dalam
+	// solution → CodePlanCodeDuplicate; default kedua → CodePlanDefaultConflict.
 	Save(ctx context.Context, p *entity.Plan) error
-	// FindByID mengabaikan plan yang sudah di-soft delete.
+	// FindByID mengabaikan plan yang sudah diarsipkan.
 	FindByID(ctx context.Context, id string) (*entity.Plan, error)
+	// FindByIDForUpdate mengunci plan untuk perubahan (ubah, arsip).
+	FindByIDForUpdate(ctx context.Context, id string) (*entity.Plan, error)
+	// FindByIDForShare menahan perubahan plan selama subscription dibuat / berganti ke plan ini.
+	FindByIDForShare(ctx context.Context, id string) (*entity.Plan, error)
+	// ClearDefault melepas tanda default dari plan lain di solution.
+	ClearDefault(ctx context.Context, solutionID, exceptPlanID string) error
+	// HasLiveSubscription — plan masih dipakai subscription trialing / active / past_due.
+	HasLiveSubscription(ctx context.Context, planID string) (bool, error)
 }
 
 type PlanBenefitRepository interface {
 	// ReplaceAll mengganti seluruh benefit plan dengan items (panggil di dalam transaksi).
 	ReplaceAll(ctx context.Context, planID string, items []entity.PlanBenefit) error
+	// Set memasang / mengganti nilai satu benefit.
+	Set(ctx context.Context, item entity.PlanBenefit) error
+	// Delete melepas satu benefit; tidak terpasang → CodePlanBenefitNotFound.
+	Delete(ctx context.Context, planID, benefitID string) error
+	// BenefitIDs — ID benefit yang terpasang.
+	BenefitIDs(ctx context.Context, planID string) (map[string]bool, error)
 }

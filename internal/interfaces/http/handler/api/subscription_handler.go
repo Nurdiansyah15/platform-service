@@ -198,3 +198,35 @@ func (h *SubscriptionHandler) AddAddon(c *gin.Context) {
 	}
 	respond.Created(c, "subscription add-on added", resp)
 }
+
+// ApplyPlan godoc
+//
+//	@Summary		Apply plan to live subscriptions
+//	@Description	Menyegarkan snapshot semua subscription hidup plan ini dengan benefit plan saat ini. dry_run melaporkan dampaknya tanpa mengubah apa pun, termasuk company yang haknya berkurang.
+//	@Tags			Plans
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			planId	path	string	true	"Plan ID"
+//	@Param			body	body	dto.ApplyPlanRequest	true	"Body"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.ApplyPlanResponse}
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/plans/{planId}/apply [post]
+func (h *SubscriptionHandler) ApplyPlan(c *gin.Context) {
+	var param dto.PlanIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.ApplyPlanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.ApplyPlan(c.Request.Context(), param.PlanID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "plan applied", resp)
+}

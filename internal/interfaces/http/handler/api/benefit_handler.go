@@ -111,3 +111,68 @@ func (h *BenefitHandler) Get(c *gin.Context) {
 	}
 	respond.OK(c, "benefit", resp)
 }
+
+// Update godoc
+//
+//	@Summary		Update benefit
+//	@Description	Hanya benefit manual. code, value_type, dan metering tidak dapat diubah. status deprecated ditolak (409) bila dipakai plan / add-on aktif.
+//	@Tags			Benefits
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			benefitId	path	string	true	"Benefit ID"
+//	@Param			body	body	dto.UpdateBenefitRequest	true	"Body"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.BenefitResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/benefits/{benefitId} [patch]
+func (h *BenefitHandler) Update(c *gin.Context) {
+	var param dto.BenefitIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.UpdateBenefitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.Update(c.Request.Context(), param.BenefitID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "benefit updated", resp)
+}
+
+// Sync godoc
+//
+//	@Summary		Sync benefit catalog
+//	@Description	Dipanggil solution saat deploy. Idempotent per version: benefit baru dibuat, yang ada diperbarui / diaktifkan ulang, yang hilang menjadi deprecated. Benefit manual tidak disentuh; code yang sama ditolak (409), begitu juga perubahan value_type / metering. Nilai per plan tidak ikut sync.
+//	@Tags			Benefits
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			solutionId	path	string	true	"Solution ID"
+//	@Param			body	body	dto.SyncBenefitsRequest	true	"Katalog lengkap"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SyncBenefitsResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/benefits/sync [put]
+func (h *BenefitHandler) Sync(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.SyncBenefitsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Sync(c.Request.Context(), actor, param.SolutionID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "benefit catalog synced", resp)
+}

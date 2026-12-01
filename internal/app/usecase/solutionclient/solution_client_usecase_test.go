@@ -50,6 +50,7 @@ func (r *fakeSolutionRepo) FindByID(_ context.Context, id string) (*solentity.So
 	}
 	return nil, domainerr.New(solconstant.CodeSolutionNotFound)
 }
+func (r *fakeSolutionRepo) LockCatalog(context.Context, string) error { return nil }
 func (r *fakeSolutionRepo) FindByIDForUpdate(ctx context.Context, id string) (*solentity.Solution, error) {
 	return r.FindByID(ctx, id)
 }

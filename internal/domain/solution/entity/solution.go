@@ -23,6 +23,7 @@ type Solution struct {
 	Status                   valueobject.SolutionStatus
 	PermissionCatalogVersion *string
 	RoleCatalogVersion       *string
+	BenefitCatalogVersion    *string
 	// LaunchURL — halaman awal solution yang dibuka dari launcher / menu apps console.
 	LaunchURL *string
 	IconURL   *string
@@ -301,6 +302,17 @@ func validateAppURL(raw string, allowPrivateHTTP bool) error {
 func (s *Solution) SetRoleCatalogVersion(version string, now time.Time) {
 	s.RoleCatalogVersion = &version
 	s.UpdatedAt = now.UTC()
+}
+
+// SetBenefitCatalogVersion mencatat versi katalog benefit yang terakhir di-sync.
+func (s *Solution) SetBenefitCatalogVersion(version string, now time.Time) {
+	s.BenefitCatalogVersion = &version
+	s.UpdatedAt = now.UTC()
+}
+
+// HasBenefitCatalogVersion — katalog benefit versi ini sudah pernah di-sync (sync idempotent).
+func (s *Solution) HasBenefitCatalogVersion(version string) bool {
+	return s.BenefitCatalogVersion != nil && *s.BenefitCatalogVersion == version
 }
 
 // HasRoleCatalogVersion — katalog role versi ini sudah pernah di-sync (sync idempotent).

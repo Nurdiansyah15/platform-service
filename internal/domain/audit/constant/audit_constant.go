@@ -39,6 +39,19 @@ const (
 	ActionWebhookEndpointDeleted = "webhook_endpoint.deleted"
 	ActionWebhookSecretRotated   = "webhook_endpoint.secret_rotated"
 	ActionWebhookDeliveryRetried = "webhook_endpoint.delivery_retried"
+
+	ActionPlanCreated          = "plan.created"
+	ActionPlanUpdated          = "plan.updated"
+	ActionPlanArchived         = "plan.archived"
+	ActionPlanBenefitsChanged  = "plan.benefits_changed"
+	ActionPlanApplied          = "plan.applied"
+	ActionAddonCreated         = "addon.created"
+	ActionAddonUpdated         = "addon.updated"
+	ActionAddonArchived        = "addon.archived"
+	ActionAddonBenefitsChanged = "addon.benefits_changed"
+	ActionBenefitCreated       = "benefit.created"
+	ActionBenefitUpdated       = "benefit.updated"
+	ActionBenefitCatalogSynced = "benefit.catalog_synced"
 )
 
 const (
@@ -50,6 +63,9 @@ const (
 	TargetClient          = "client"
 	TargetSolution        = "solution"
 	TargetWebhookEndpoint = "webhook_endpoint"
+	TargetPlan            = "plan"
+	TargetAddon           = "addon"
+	TargetBenefit         = "benefit"
 	TargetRoute           = "route"
 )
 

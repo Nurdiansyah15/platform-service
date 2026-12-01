@@ -3,11 +3,14 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"platform-service/internal/app/principal"
@@ -242,12 +245,27 @@ func mustCreateBenefit(t *testing.T, solutionID, code, valueType, aggregation st
 	return got.ID
 }
 
-// mustCreatePlan membuat plan via API (admin) dan mengembalikan ID-nya. extra menimpa field default.
+// mustCreatePlan membuat plan satu siklus via API (admin) dan mengembalikan ID-nya. extra menimpa field
+// default; price dan billing_cycle (monthly / yearly) mengatur siklusnya.
 func mustCreatePlan(t *testing.T, solutionID, code string, extra map[string]any) string {
 	t.Helper()
-	body := map[string]any{"code": code, "name": "Plan " + code, "price": "100000"}
+	body := map[string]any{"code": code, "name": "Plan " + code}
+	cycle := map[string]any{"code": "monthly", "months": 1, "price": "100000"}
 	for k, v := range extra {
-		body[k] = v
+		switch k {
+		case "price":
+			cycle["price"] = v
+		case "billing_cycle":
+			cycle["code"] = v
+			if v == "yearly" {
+				cycle["months"] = 12
+			}
+		default:
+			body[k] = v
+		}
+	}
+	if body["cycles"] == nil {
+		body["cycles"] = []any{cycle}
 	}
 	w := testSrv.POST("/api/v1/solutions/"+solutionID+"/plans", body, adminHeader())
 	require.Equal(t, 201, w.Code, "mustCreatePlan body=%s", w.Body.String())
@@ -324,4 +342,19 @@ func assignBody(roleID, scopeType, scopeID string) map[string]any {
 		body["scope_values"] = map[string]string{scopeType: scopeID}
 	}
 	return body
+}
+
+// assertErrorKey memeriksa pesan error respons sama dengan terjemahan (en) message key.
+func assertErrorKey(t *testing.T, w *httptest.ResponseRecorder, key string) {
+	t.Helper()
+	raw, err := os.ReadFile("../../../../../locales/en.json")
+	require.NoError(t, err)
+	var locale map[string]string
+	require.NoError(t, json.Unmarshal(raw, &locale))
+	require.NotEmpty(t, locale[key], key)
+	var body struct {
+		Errors any `json:"errors"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, locale[key], body.Errors)
 }

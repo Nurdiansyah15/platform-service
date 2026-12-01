@@ -1,7 +1,9 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -173,4 +175,120 @@ func TestAddonBenefits_List_InactiveAddonHiddenFromNonAdmin(t *testing.T) {
 	addonID := mustCreateAddon(t, mustCreateSolution(t, testhelper.UniqueCode("ad")), "old", map[string]any{"is_active": false})
 	assert.Equal(t, 404, testSrv.GET(addonBenefitsPath(addonID), userHeader()).Code)
 	assert.Equal(t, 200, testSrv.GET(addonBenefitsPath(addonID), adminHeader()).Code)
+}
+
+// ── Detail, ubah, arsip ──────────────────────────────────────────────────────
+
+func addonPath(addonID string) string { return "/api/v1/addons/" + addonID }
+
+func TestAddonCatalog_Unauthenticated(t *testing.T) {
+	id, b := uuid.NewString(), uuid.NewString()
+	assert.Equal(t, 401, testSrv.GET(addonPath(id)).Code)
+	assert.Equal(t, 401, testSrv.PATCH(addonPath(id), map[string]any{}).Code)
+	assert.Equal(t, 401, testSrv.DELETE(addonPath(id)).Code)
+	assert.Equal(t, 401, testSrv.PUT(addonBenefitsPath(id)+"/"+b, map[string]any{"value": 1}).Code)
+	assert.Equal(t, 401, testSrv.DELETE(addonBenefitsPath(id)+"/"+b).Code)
+}
+
+func TestAddonCatalog_ForbiddenAndNotFound(t *testing.T) {
+	addonID := mustCreateAddon(t, mustCreateSolution(t, testhelper.UniqueCode("ad")), "payroll", nil)
+	b := uuid.NewString()
+	for _, tt := range []struct {
+		h      map[string]string
+		onPrem bool
+		id     string
+		want   int
+	}{
+		{userHeader(), false, addonID, 403}, {adminHeader(), true, addonID, 403}, {adminHeader(), false, uuid.NewString(), 404},
+	} {
+		s := srv(tt.onPrem)
+		assert.Equal(t, tt.want, s.PATCH(addonPath(tt.id), map[string]any{"name": "X"}, tt.h).Code)
+		assert.Equal(t, tt.want, s.DELETE(addonPath(tt.id), tt.h).Code)
+		assert.Equal(t, tt.want, s.PUT(addonBenefitsPath(tt.id)+"/"+b, map[string]any{"value": 1}, tt.h).Code)
+		assert.Equal(t, tt.want, s.DELETE(addonBenefitsPath(tt.id)+"/"+b, tt.h).Code)
+	}
+	assert.Equal(t, 404, testSrv.GET(addonPath(uuid.NewString()), adminHeader()).Code)
+}
+
+func TestAddon_GetAndUpdate(t *testing.T) {
+	addonID := mustCreateAddon(t, mustCreateSolution(t, testhelper.UniqueCode("ad")), "payroll", nil)
+	for name, body := range map[string]map[string]any{
+		"nama kosong": {"name": " "}, "harga": {"price": "-1"}, "siklus": {"billing_cycle": "weekly"}, "currency": {"currency": "1DR"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, 422, testSrv.PATCH(addonPath(addonID), body, adminHeader()).Code)
+		})
+	}
+	require.Equal(t, 200, testSrv.PATCH(addonPath(addonID), map[string]any{"name": "Payroll Plus"}, adminHeader()).Code)
+	w := testSrv.GET(addonPath(addonID), userHeader())
+	require.Equal(t, 200, w.Code)
+	var got planData
+	testhelper.DecodeBody(t, w, &got)
+	assert.Equal(t, "Payroll Plus", got.Name)
+	assert.Equal(t, "25000.00", got.Price, "harga tidak dikirim → tetap")
+
+	require.Equal(t, 200, testSrv.PATCH(addonPath(addonID), map[string]any{"price": 30000, "is_active": false}, adminHeader()).Code)
+	assert.Equal(t, 404, testSrv.GET(addonPath(addonID), userHeader()).Code, "nonaktif disembunyikan dari non-admin")
+	testhelper.DecodeBody(t, testSrv.GET(addonPath(addonID), adminHeader()), &got)
+	assert.Equal(t, "30000.00", got.Price)
+	assert.Equal(t, 1, auditCount(t, "addon.created", addonID))
+	assert.Equal(t, 2, auditCount(t, "addon.updated", addonID))
+}
+
+func TestAddon_Archive(t *testing.T) {
+	f := newSubFixture(t)
+	addonID := addonFixture(t, f)
+	subID := mustSubscribe(t, f.companyID, f.basicPlan)
+	require.Equal(t, 201, testSrv.POST(subscriptionPath(subID, "addons"), map[string]any{"addon_id": addonID, "quantity": 1}, adminHeader()).Code)
+	w := testSrv.DELETE(addonPath(addonID), adminHeader())
+	require.Equal(t, 409, w.Code)
+	assertErrorKey(t, w, "DOMAIN_ADDON_IN_USE")
+
+	require.Equal(t, 200, testSrv.POST(subscriptionPath(subID, "cancel"), nil, adminHeader()).Code)
+	require.Equal(t, 200, testSrv.DELETE(addonPath(addonID), adminHeader()).Code)
+	assert.Equal(t, 404, testSrv.GET(addonPath(addonID), adminHeader()).Code)
+	assert.Equal(t, 1, auditCount(t, "addon.archived", addonID))
+}
+
+// Arsip dan pemasangan bersamaan: add-on terarsip tidak boleh terpasang di subscription hidup.
+func TestAddon_Archive_ConcurrentAttach(t *testing.T) {
+	f := newSubFixture(t)
+	subID := mustSubscribe(t, f.companyID, f.basicPlan)
+	for i := 0; i < 30; i++ {
+		addonID := mustCreateAddon(t, f.solutionID, "ad", nil)
+		var (
+			wg           sync.WaitGroup
+			arch, attach int
+		)
+		wg.Add(2)
+		go func() { defer wg.Done(); arch = testSrv.DELETE(addonPath(addonID), adminHeader()).Code }()
+		go func() {
+			defer wg.Done()
+			attach = testSrv.POST(subscriptionPath(subID, "addons"), map[string]any{"addon_id": addonID}, adminHeader()).Code
+		}()
+		wg.Wait()
+		assert.Contains(t, [][2]int{{200, 422}, {409, 201}}, [2]int{arch, attach})
+		_, err := testSrv.DB.ExecContext(context.Background(), `UPDATE subscription_addons SET status = 'canceled' WHERE addon_id = $1`, addonID)
+		require.NoError(t, err)
+		if arch == 409 {
+			require.Equal(t, 200, testSrv.DELETE(addonPath(addonID), adminHeader()).Code)
+		}
+	}
+}
+
+func TestAddonBenefit_SetAndRemove(t *testing.T) {
+	f := newSubFixture(t)
+	addonID := mustCreateAddon(t, f.solutionID, "extra", nil)
+	one := addonBenefitsPath(addonID) + "/" + f.maxEmp
+	for _, v := range []string{"5", "9"} {
+		w := testSrv.PUT(one, map[string]any{"value": json.RawMessage(v)}, adminHeader())
+		require.Equal(t, 200, w.Code, w.Body.String())
+		got := decodeAssigned(t, w.Body.Bytes())
+		require.Len(t, got, 1)
+		assert.JSONEq(t, v, string(got[0].Value))
+	}
+	assert.Equal(t, 422, testSrv.PUT(one, map[string]any{"value": true}, adminHeader()).Code)
+	assert.Equal(t, 200, testSrv.DELETE(one, adminHeader()).Code)
+	assert.Equal(t, 404, testSrv.DELETE(one, adminHeader()).Code)
+	assert.Equal(t, 3, auditCount(t, "addon.benefits_changed", addonID))
 }

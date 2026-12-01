@@ -1,6 +1,6 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S2 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
 Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
@@ -128,17 +128,19 @@ Tanpa migrasi.
 
 ### S2 — Katalog
 
-- [ ] **Siklus plan.** Tabel `plan_cycles` (`plan_id`, `code`, `months`, `price`, `is_active`). Satu plan dapat bulanan, triwulanan, dan tahunan. `plans.price`/`billing_cycle` dipindah ke siklus; migrasi menyalin data lama. Siklus yang dilepas hanya dinonaktifkan, karena masih dirujuk subscription.
-- [ ] **Atribut plan:** `price_model` (`flat`, `per_unit`, `custom`), `unit_benefit_id` (untuk `per_unit`), `trial_days`, `is_public`, `self_service`, `is_default` (maks. satu per solution, partial unique), `sort_order`, `is_featured`.
-- [ ] `GET/PATCH/DELETE /plans/{id}` dan `/addons/{id}`; hapus = arsip, ditolak 409 bila masih dipakai subscription live, atau masih menjadi plan default.
-- [ ] `PUT/DELETE /plans/{id}/benefits/{benefitId}`, sama untuk add-on.
-- [ ] `PATCH /benefits/{id}`; `code`, `value_type`, dan `metering` tidak dapat diubah. Nonaktif = `deprecated`, ditolak bila dipakai plan aktif.
-- [ ] **Kode benefit berjenjang**: pola `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`. Pola lama tetap sah.
-- [ ] **Grup dan urutan benefit** (`group_name`, `sort_order`), hanya tampilan.
-- [ ] **`PUT /solutions/{id}/benefits/sync`** (`catalog:sync`): replace-all, idempotent per `version`, `source` `sync|manual`, yang hilang menjadi `deprecated`. Aturannya sama dengan permission sync. Nilai per plan **tidak** ikut sync; itu keputusan bisnis.
-- [ ] **Benefit baru pada langganan berjalan**: `POST /plans/{id}/apply` menyegarkan snapshot semua subscription live plan itu, dengan `dry_run` yang melaporkan siapa yang haknya berkurang.
-- [ ] **Audit** untuk seluruh perubahan katalog (belum tercatat sejak C1).
-- [ ] **UI console (platform admin):** tab Plan, Add-on, dan Benefit di halaman solution, dengan matriks plan × benefit.
+Selesai 2026-12-01.
+
+- [x] **Siklus plan.** Tabel `plan_cycles` (`plan_id`, `code`, `months`, `price`, `is_active`). Satu plan dapat bulanan, triwulanan, dan tahunan. `plans.price`/`billing_cycle` dipindah ke siklus; migrasi menyalin data lama. Siklus yang dilepas hanya dinonaktifkan, karena masih dirujuk subscription.
+- [x] **Atribut plan:** `price_model` (`flat`, `per_unit`, `custom`), `unit_benefit_id` (untuk `per_unit`), `trial_days`, `is_public`, `self_service`, `is_default` (maks. satu per solution, partial unique), `sort_order`, `is_featured`.
+- [x] `GET/PATCH/DELETE /plans/{id}` dan `/addons/{id}`; hapus = arsip, ditolak 409 bila masih dipakai subscription live, atau masih menjadi plan default.
+- [x] `PUT/DELETE /plans/{id}/benefits/{benefitId}`, sama untuk add-on.
+- [x] `PATCH /benefits/{id}`; `code`, `value_type`, dan `metering` tidak dapat diubah. Nonaktif = `deprecated`, ditolak bila dipakai plan aktif.
+- [x] **Kode benefit berjenjang**: pola `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`. Pola lama tetap sah.
+- [x] **Grup dan urutan benefit** (`group_name`, `sort_order`), hanya tampilan.
+- [x] **`PUT /solutions/{id}/benefits/sync`** (`catalog:sync`): replace-all, idempotent per `version`, `source` `sync|manual`, yang hilang menjadi `deprecated`. Aturannya sama dengan permission sync. Nilai per plan **tidak** ikut sync; itu keputusan bisnis.
+- [x] **Benefit baru pada langganan berjalan**: `POST /plans/{id}/apply` menyegarkan snapshot semua subscription live plan itu, dengan `dry_run` yang melaporkan siapa yang haknya berkurang.
+- [x] **Audit** untuk seluruh perubahan katalog (belum tercatat sejak C1).
+- [x] **UI console (platform admin):** tab Plan, Add-on, dan Benefit di halaman solution, dengan matriks plan × benefit.
 
 Migrasi: `create_plan_cycles`, `add_plan_attributes`, `add_benefit_source`.
 

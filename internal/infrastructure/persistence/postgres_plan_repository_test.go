@@ -47,13 +47,13 @@ func TestPostgresPlanRepositories(t *testing.T) {
 		planBenefits := persistence.NewPostgresPlanBenefitRepository(testDB)
 		query := persistence.NewPostgresPlanQuery(testDB)
 
-		p, err := entity.NewPlan(entity.NewPlanParams{SolutionID: solA, Code: "pro", Name: "Pro", Price: "99999.99"}, time.Now())
+		p, err := entity.NewPlan(entity.NewPlanParams{SolutionID: solA, Code: "pro", Name: "Pro", Cycles: []entity.CycleParams{{Code: "monthly", Months: 1, Price: "99999.99"}}}, time.Now())
 		require.NoError(t, err)
 		require.NoError(t, plans.Save(ctx, p))
 
 		got, err := plans.FindByID(ctx, p.ID)
 		require.NoError(t, err)
-		assert.Equal(t, "99999.99", got.Price.String(), "NUMERIC round trip tanpa float")
+		assert.Equal(t, "99999.99", got.Cycles[0].Price.String(), "NUMERIC round trip tanpa float")
 
 		_, err = plans.FindByID(ctx, uuid.NewString())
 		testhelper.AssertDomainError(t, err, constant.CodePlanNotFound)

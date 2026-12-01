@@ -21,7 +21,7 @@ func NewPostgresBenefitQuery(db *sql.DB) *PostgresBenefitQuery {
 	return &PostgresBenefitQuery{db: db}
 }
 
-var benefitSortable = map[string]string{"code": "code", "name": "name", "created_at": "created_at"}
+var benefitSortable = map[string]string{"code": "code", "sort_order": "sort_order", "name": "name", "created_at": "created_at"}
 
 func (r *PostgresBenefitQuery) List(ctx context.Context, q port.BenefitListReadQuery) ([]dto.BenefitResponse, dto.Meta, error) {
 	limit, offset, page, sortColumn, sortType := resolvePaginationParams(q.PaginationParams, 50, 200, benefitSortable, "code", "asc")
@@ -33,6 +33,12 @@ func (r *PostgresBenefitQuery) List(ctx context.Context, q port.BenefitListReadQ
 	}
 	if q.Metering != nil {
 		w.add(`metering = $%d`, *q.Metering)
+	}
+	if q.Status != nil {
+		w.add(`status = $%d`, *q.Status)
+	}
+	if q.Source != nil {
+		w.add(`source = $%d`, *q.Source)
 	}
 	if q.Search != nil && strings.TrimSpace(*q.Search) != "" {
 		w.add(`(code ILIKE $%d OR name ILIKE $%d)`, likePattern(*q.Search), likePattern(*q.Search))
@@ -55,7 +61,8 @@ func (r *PostgresBenefitQuery) List(ctx context.Context, q port.BenefitListReadQ
 	for rows.Next() {
 		var it dto.BenefitResponse
 		if err := rows.Scan(&it.ID, &it.SolutionID, &it.Code, &it.Name, &it.Description, &it.ValueType,
-			&it.AggregationStrategy, &it.Unit, &it.Metering, &it.UsageReset, &it.CreatedAt, &it.UpdatedAt); err != nil {
+			&it.AggregationStrategy, &it.Unit, &it.Metering, &it.UsageReset, &it.CreatedAt, &it.UpdatedAt,
+			&it.Source, &it.Status, &it.GroupName, &it.SortOrder); err != nil {
 			return nil, dto.Meta{}, domainerr.Wrap(constant.CodeBenefitQueryFailed, err)
 		}
 		items = append(items, it)

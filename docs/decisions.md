@@ -52,6 +52,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | 12 | `override`: add-on terakhir dipasang menang | Hasil deterministik |
 | S1 | Akses langganan dihitung saat dibaca, bukan dari status saja (2026-12-01) | Proses latar yang terlambat tidak memberi akses berlebih |
 | S1 | `past_due` mendapat masa tenggang lalu baca saja (2026-12-01) | Sebelumnya hak langsung kosong, sehingga solution tidak dapat menyediakan mode baca |
+| S2 | Siklus dan harga terpisah dari plan; siklus hanya dinonaktifkan, masanya tidak dapat diubah (2026-12-01) | Periode langganan dihitung dari siklus; satu plan cukup untuk beberapa masa |
+| S2 | Sync benefit boleh men-deprecate benefit yang masih dipakai plan; admin tidak (2026-12-01) | Deploy solution tidak tertahan; hak langganan berjalan tetap dari snapshot |
+| S2 | Benefit plan baru sampai ke langganan berjalan hanya lewat `apply`, dengan `dry_run` (2026-12-01) | Pengurangan hak selalu disengaja dan terlihat dampaknya |
 | — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
 
 ## Otorisasi

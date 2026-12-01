@@ -14,11 +14,13 @@ import (
 
 // PlanTerms adalah data plan yang dibekukan ke subscription saat pembelian / ganti plan.
 type PlanTerms struct {
-	PlanID       string
-	SolutionID   string
-	BillingCycle pricingvo.BillingCycle
-	Price        pricingvo.Price
-	Currency     pricingvo.Currency
+	PlanID     string
+	SolutionID string
+	// CycleCode & Months — siklus plan yang dipilih.
+	CycleCode string
+	Months    int
+	Price     pricingvo.Price
+	Currency  pricingvo.Currency
 }
 
 type Subscription struct {
@@ -27,7 +29,7 @@ type Subscription struct {
 	SolutionID         string
 	PlanID             string
 	Status             valueobject.SubscriptionStatus
-	BillingCycle       pricingvo.BillingCycle
+	BillingCycle       string // kode siklus plan
 	CurrentPeriodStart *time.Time
 	CurrentPeriodEnd   *time.Time
 	PriceAtPurchase    pricingvo.Price
@@ -61,12 +63,12 @@ func NewSubscription(companyID string, plan PlanTerms, status string, periodStar
 	return s, nil
 }
 
-// ChangePlan mengganti plan subscription live; periode baru dimulai sekarang.
+// ChangePlan mengganti plan dan/atau siklus subscription live; periode baru dimulai sekarang.
 func (s *Subscription) ChangePlan(plan PlanTerms, now time.Time) error {
 	if !s.Status.IsLive() {
 		return domainerr.New(constant.CodeSubscriptionNotLive)
 	}
-	if plan.PlanID == s.PlanID {
+	if plan.PlanID == s.PlanID && plan.CycleCode == s.BillingCycle {
 		return domainerr.New(constant.CodeSubscriptionSamePlan)
 	}
 	if plan.SolutionID != s.SolutionID {
@@ -90,19 +92,12 @@ func (s *Subscription) Cancel(now time.Time) error {
 func (s *Subscription) applyPlan(plan PlanTerms, periodStart time.Time) {
 	s.PlanID = plan.PlanID
 	s.SolutionID = plan.SolutionID
-	s.BillingCycle = plan.BillingCycle
+	s.BillingCycle = plan.CycleCode
 	s.PriceAtPurchase = plan.Price
 	s.Currency = plan.Currency
-	end := periodEnd(periodStart, plan.BillingCycle)
+	end := addMonthsClamped(periodStart, plan.Months)
 	s.CurrentPeriodStart = &periodStart
 	s.CurrentPeriodEnd = &end
-}
-
-func periodEnd(start time.Time, cycle pricingvo.BillingCycle) time.Time {
-	if cycle == pricingvo.BillingCycleYearly {
-		return addMonthsClamped(start, 12)
-	}
-	return addMonthsClamped(start, 1)
 }
 
 // addMonthsClamped menambah bulan dan menjepit tanggal ke akhir bulan tujuan

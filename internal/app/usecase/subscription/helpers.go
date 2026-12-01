@@ -11,6 +11,7 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
+	planconstant "platform-service/internal/domain/plan/constant"
 	"platform-service/internal/domain/subscription/constant"
 	"platform-service/internal/domain/subscription/entity"
 	"platform-service/internal/domain/subscription/event"
@@ -22,7 +23,7 @@ func mapSubscriptionDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case constant.CodeSubscriptionNotFound, constant.CodeSubscriptionAddonNotFound, orgconstant.CodeCompanyNotFound:
+	case planconstant.CodePlanNotFound, constant.CodeSubscriptionNotFound, constant.CodeSubscriptionAddonNotFound, orgconstant.CodeCompanyNotFound:
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
@@ -30,7 +31,7 @@ func mapSubscriptionDomainError(err error) error {
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionAddonAlreadyActive:
 		return apperror.Conflict(string(de.Code), err)
-	case constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable,
+	case constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
 		constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionAddonUnavailable, constant.CodeSubscriptionAddonQuantity:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:

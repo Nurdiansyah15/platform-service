@@ -21,6 +21,7 @@ type SolutionReadItem struct {
 	Status                   string
 	PermissionCatalogVersion *string
 	RoleCatalogVersion       *string
+	BenefitCatalogVersion    *string
 	LaunchURL                *string
 	IconURL                  *string
 	RedirectURIs             []string

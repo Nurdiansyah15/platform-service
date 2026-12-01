@@ -283,7 +283,7 @@ func (uc *PermissionUseCase) CatalogVersion(ctx context.Context, actor *principa
 	if !sol.IsActive() && !isPlatformAdmin(actor) {
 		return nil, mapPermissionDomainError(domainerr.New(solutionconstant.CodeSolutionNotFound))
 	}
-	return &dto.CatalogVersionResponse{PermissionCatalogVersion: sol.PermissionCatalogVersion, RoleCatalogVersion: sol.RoleCatalogVersion}, nil
+	return &dto.CatalogVersionResponse{PermissionCatalogVersion: sol.PermissionCatalogVersion, RoleCatalogVersion: sol.RoleCatalogVersion, BenefitCatalogVersion: sol.BenefitCatalogVersion}, nil
 }
 
 // ensureSolutionVisible — solution harus ada; solution inactive disembunyikan dari non-admin.

@@ -21,25 +21,29 @@ func NewPostgresBenefitRepository(db *sql.DB) *PostgresBenefitRepository {
 }
 
 const benefitColumns = `id, solution_id, code, name, description, value_type, aggregation_strategy,
-	unit, metering, usage_reset, created_at, updated_at`
+	unit, metering, usage_reset, created_at, updated_at, source, status, group_name, sort_order`
 
 func (r *PostgresBenefitRepository) Save(ctx context.Context, b *entity.Benefit) error {
 	const q = `
 		INSERT INTO benefits (id, solution_id, code, name, description, value_type, aggregation_strategy,
-			unit, metering, usage_reset, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			unit, metering, usage_reset, created_at, updated_at, source, status, group_name, sort_order)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			description = EXCLUDED.description,
 			aggregation_strategy = EXCLUDED.aggregation_strategy,
 			unit = EXCLUDED.unit,
 			metering = EXCLUDED.metering,
-			usage_reset = EXCLUDED.usage_reset
+			usage_reset = EXCLUDED.usage_reset,
+			status = EXCLUDED.status,
+			group_name = EXCLUDED.group_name,
+			sort_order = EXCLUDED.sort_order
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		b.ID, b.SolutionID, b.Code.Value(), b.Name, b.Description, string(b.ValueType), string(b.AggregationStrategy),
 		b.Unit, string(b.Metering), string(b.UsageReset), b.CreatedAt, b.UpdatedAt,
+		string(b.Source), string(b.Status), b.GroupName, b.SortOrder,
 	).Scan(&b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -85,6 +89,19 @@ func (r *PostgresBenefitRepository) ListBySolution(ctx context.Context, solution
 	return r.list(ctx, `SELECT `+benefitColumns+` FROM benefits WHERE solution_id = $1 ORDER BY code`, solutionID)
 }
 
+func (r *PostgresBenefitRepository) UsedByActivePlan(ctx context.Context, benefitID string) (bool, error) {
+	var ok bool
+	if err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM plan_benefits pb JOIN plans p ON p.id = pb.plan_id
+				WHERE pb.benefit_id = $1 AND p.is_active AND p.deleted_at IS NULL)
+			OR EXISTS (SELECT 1 FROM addon_benefits ab JOIN addons a ON a.id = ab.addon_id
+				WHERE ab.benefit_id = $1 AND a.is_active AND a.deleted_at IS NULL)
+			OR EXISTS (SELECT 1 FROM plans WHERE unit_benefit_id = $1 AND is_active AND deleted_at IS NULL)`, benefitID).Scan(&ok); err != nil {
+		return false, domainerr.Wrap(constant.CodeBenefitQueryFailed, err)
+	}
+	return ok, nil
+}
+
 func (r *PostgresBenefitRepository) list(ctx context.Context, q string, arg any) ([]*entity.Benefit, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, q, arg)
 	if err != nil {
@@ -112,7 +129,7 @@ func scanBenefit(row interface{ Scan(dest ...any) error }) (*entity.Benefit, err
 		code, valueType, aggregation, metering, reset string
 	)
 	if err := row.Scan(&b.ID, &b.SolutionID, &code, &b.Name, &b.Description, &valueType, &aggregation,
-		&b.Unit, &metering, &reset, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		&b.Unit, &metering, &reset, &b.CreatedAt, &b.UpdatedAt, &b.Source, &b.Status, &b.GroupName, &b.SortOrder); err != nil {
 		return nil, err
 	}
 	var err error

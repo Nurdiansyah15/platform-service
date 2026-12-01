@@ -269,8 +269,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	companyUC := organization.NewCompanyUseCase(orgDeps)
 	memberUC := organization.NewCompanyMemberUseCase(orgDeps)
 	branchUC := organization.NewBranchUseCase(orgDeps)
-	benefitUC := benefit.NewBenefitUseCase(benefit.BenefitDeps{Repo: benefitRepo, Query: benefitQuery, Solutions: solutionRepo})
+	benefitUC := benefit.NewBenefitUseCase(benefit.BenefitDeps{Tx: transactor, Audit: auditLog, Repo: benefitRepo, Query: benefitQuery, Solutions: solutionRepo})
 	planUC := plan.NewPlanUseCase(plan.PlanDeps{
+		Audit:        auditLog,
 		Tx:           transactor,
 		Plans:        planRepo,
 		PlanBenefits: planBenefitRepo,
@@ -279,6 +280,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Query:        planQuery,
 	})
 	addonUC := addon.NewAddonUseCase(addon.AddonDeps{
+		Audit:         auditLog,
 		Tx:            transactor,
 		Addons:        addonRepo,
 		AddonBenefits: addonBenefitRepo,
@@ -287,6 +289,9 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Query:         addonQuery,
 	})
 	subscriptionUC := subscription.NewSubscriptionUseCase(subscription.SubscriptionDeps{
+		Audit:              auditLog,
+		Benefits:           benefitRepo,
+		EffectiveSnapshots: snapshotReader,
 		CompanyAdmin:       companyAdmin,
 		Tx:                 transactor,
 		Outbox:             outbox,

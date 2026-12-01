@@ -16,6 +16,8 @@ type SubscriptionRepository interface {
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Subscription, error)
 	// FindLive mengembalikan subscription trialing / active / past_due company untuk solution.
 	FindLive(ctx context.Context, companyID, solutionID string) (*entity.Subscription, error)
+	// ListLiveIDsByPlan — ID subscription live yang memakai plan.
+	ListLiveIDsByPlan(ctx context.Context, planID string) ([]string, error)
 }
 
 type SubscriptionAddonRepository interface {

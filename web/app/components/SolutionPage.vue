@@ -10,6 +10,9 @@ const navItems = computed(() => [
   { label: 'Ringkasan', icon: 'i-lucide-info', to: base.value, exact: true },
   { label: 'Permission', icon: 'i-lucide-key-round', to: `${base.value}/permissions` },
   { label: 'Role global', icon: 'i-lucide-shield', to: `${base.value}/roles` },
+  { label: 'Plan', icon: 'i-lucide-package', to: `${base.value}/plans` },
+  { label: 'Add-on', icon: 'i-lucide-package-plus', to: `${base.value}/addons` },
+  { label: 'Benefit', icon: 'i-lucide-list-checks', to: `${base.value}/benefits` },
   { label: 'Client', icon: 'i-lucide-plug', to: `${base.value}/clients` },
   { label: 'Webhook', icon: 'i-lucide-webhook', to: `${base.value}/webhooks` },
 ])

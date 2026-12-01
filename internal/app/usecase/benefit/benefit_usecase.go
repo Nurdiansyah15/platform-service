@@ -2,20 +2,25 @@ package benefit
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	auditconstant "platform-service/internal/domain/audit/constant"
 	"platform-service/internal/domain/benefit/constant"
 	"platform-service/internal/domain/benefit/entity"
 	benefitrepo "platform-service/internal/domain/benefit/repository"
+	benefitservice "platform-service/internal/domain/benefit/service"
 	domainerr "platform-service/internal/domain/errors"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
 )
 
 type BenefitDeps struct {
+	Tx        port.Transactor
+	Audit     port.AuditLog
 	Repo      benefitrepo.BenefitRepository
 	Query     port.BenefitQueryReadModel
 	Solutions solutionrepo.SolutionRepository
@@ -47,11 +52,19 @@ func (uc *BenefitUseCase) Create(ctx context.Context, solutionID string, req dto
 		Unit:                req.Unit,
 		Metering:            req.Metering,
 		UsageReset:          req.UsageReset,
+		GroupName:           req.GroupName,
+		SortOrder:           req.SortOrder,
 	}, uc.now())
 	if err != nil {
 		return nil, mapBenefitDomainError(err)
 	}
-	if err := uc.deps.Repo.Save(ctx, b); err != nil {
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Repo.Save(ctx, b); err != nil {
+			return err
+		}
+		return uc.audit(ctx, auditconstant.ActionBenefitCreated, b)
+	})
+	if err != nil {
 		return nil, mapBenefitDomainError(err)
 	}
 	resp := toBenefitResponse(b)
@@ -66,7 +79,7 @@ func (uc *BenefitUseCase) List(ctx context.Context, actor *principal.Principal, 
 		return nil, dto.Meta{}, err
 	}
 	items, meta, err := uc.deps.Query.List(ctx, port.BenefitListReadQuery{
-		SolutionID: solutionID, ValueType: req.ValueType, Metering: req.Metering, Search: req.Search,
+		SolutionID: solutionID, ValueType: req.ValueType, Metering: req.Metering, Status: req.Status, Source: req.Source, Search: req.Search,
 		PaginationParams: req.PaginationParams,
 	})
 	if err != nil {
@@ -89,6 +102,129 @@ func (uc *BenefitUseCase) Get(ctx context.Context, actor *principal.Principal, b
 	}
 	resp := toBenefitResponse(b)
 	return &resp, nil
+}
+
+// Update mengubah benefit manual. Men-deprecate benefit yang dipakai plan / add-on aktif ditolak.
+//
+// Required — auth: user (platform admin) | scope: - | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *BenefitUseCase) Update(ctx context.Context, benefitID string, req dto.UpdateBenefitRequest) (*dto.BenefitResponse, error) {
+	found, err := uc.deps.Repo.FindByID(ctx, benefitID)
+	if err != nil {
+		return nil, mapBenefitDomainError(err)
+	}
+	var resp dto.BenefitResponse
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if err := uc.deps.Solutions.LockCatalog(ctx, found.SolutionID); err != nil {
+			return err
+		}
+		b, err := uc.deps.Repo.FindByID(ctx, benefitID)
+		if err != nil {
+			return err
+		}
+		wasActive := b.IsActive()
+		if err := b.Edit(entity.EditBenefitParams{
+			Name: req.Name, Description: req.Description, AggregationStrategy: req.AggregationStrategy, Unit: req.Unit,
+			UsageReset: req.UsageReset, GroupName: req.GroupName, SortOrder: req.SortOrder, Status: req.Status,
+		}, uc.now()); err != nil {
+			return err
+		}
+		if wasActive && !b.IsActive() {
+			used, err := uc.deps.Repo.UsedByActivePlan(ctx, b.ID)
+			if err != nil {
+				return err
+			}
+			if used {
+				return domainerr.New(constant.CodeBenefitInUse)
+			}
+		}
+		if err := uc.deps.Repo.Save(ctx, b); err != nil {
+			return err
+		}
+		resp = toBenefitResponse(b)
+		return uc.audit(ctx, auditconstant.ActionBenefitUpdated, b)
+	})
+	if err != nil {
+		return nil, mapBenefitDomainError(err)
+	}
+	return &resp, nil
+}
+
+// Sync menyelaraskan katalog benefit solution. Idempotent per version; yang hilang menjadi deprecated
+// walaupun masih dipakai plan, agar deploy solution tidak tertahan. Nilai per plan tidak ikut sync.
+//
+// Required — auth: service milik solution atau user platform admin | scope: catalog:sync | deployment: cloud (LICENSE_MANAGED di on_prem)
+func (uc *BenefitUseCase) Sync(ctx context.Context, actor *principal.Principal, solutionID string, req dto.SyncBenefitsRequest) (*dto.SyncBenefitsResponse, error) {
+	if !isPlatformAdmin(actor) && (!actor.IsService() || actor.SolutionID != solutionID) {
+		return nil, mapBenefitDomainError(domainerr.New(constant.CodeBenefitSyncForbidden))
+	}
+	version := strings.TrimSpace(req.Version)
+	if version == "" || len(version) > constant.VersionMaxLength {
+		return nil, mapBenefitDomainError(domainerr.New(constant.CodeBenefitVersionInvalid))
+	}
+	now := uc.now()
+	catalog := make([]*entity.Benefit, 0, len(req.Benefits))
+	for i, d := range req.Benefits {
+		b, err := entity.NewBenefit(entity.NewBenefitParams{
+			SolutionID: solutionID, Code: d.Code, Name: d.Name, Description: d.Description, ValueType: d.ValueType,
+			AggregationStrategy: d.AggregationStrategy, Unit: d.Unit, Metering: d.Metering, UsageReset: d.UsageReset,
+			GroupName: d.Group, SortOrder: i,
+		}, now)
+		if err != nil {
+			return nil, mapBenefitDomainError(err)
+		}
+		catalog = append(catalog, b)
+	}
+
+	resp := &dto.SyncBenefitsResponse{Version: version}
+	err := uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		sol, err := uc.deps.Solutions.FindByIDForUpdate(ctx, solutionID)
+		if err != nil {
+			return err
+		}
+		if sol.HasBenefitCatalogVersion(version) {
+			return nil
+		}
+		existing, err := uc.deps.Repo.ListBySolution(ctx, solutionID)
+		if err != nil {
+			return err
+		}
+		plan, err := benefitservice.PlanCatalogSync(existing, catalog, now)
+		if err != nil {
+			return err
+		}
+		for _, b := range plan.Changed {
+			if err := uc.deps.Repo.Save(ctx, b); err != nil {
+				return err
+			}
+		}
+		sol.SetBenefitCatalogVersion(version, now)
+		if err := uc.deps.Solutions.Save(ctx, sol); err != nil {
+			return err
+		}
+		resp.Changed = true
+		resp.SyncCounts = dto.SyncCounts{
+			Created: plan.Created, Updated: plan.Updated, Reactivated: plan.Reactivated, Deprecated: plan.Deprecated, Unchanged: plan.Unchanged,
+		}
+		return uc.deps.Audit.Record(ctx, port.AuditEntry{
+			Action: auditconstant.ActionBenefitCatalogSynced, SolutionID: &solutionID,
+			TargetType: auditconstant.TargetSolution, TargetID: solutionID,
+			Metadata: map[string]any{"version": version, "created": plan.Created, "updated": plan.Updated, "reactivated": plan.Reactivated, "deprecated": plan.Deprecated},
+		})
+	})
+	if err != nil {
+		return nil, mapBenefitDomainError(err)
+	}
+	return resp, nil
+}
+
+func (uc *BenefitUseCase) audit(ctx context.Context, action string, b *entity.Benefit) error {
+	return uc.deps.Audit.Record(ctx, port.AuditEntry{
+		Action: action, SolutionID: &b.SolutionID, TargetType: auditconstant.TargetBenefit, TargetID: b.ID,
+		Metadata: map[string]any{
+			"code": b.Code.Value(), "name": b.Name, "aggregation_strategy": string(b.AggregationStrategy),
+			"usage_reset": string(b.UsageReset), "status": string(b.Status),
+		},
+	})
 }
 
 // ensureSolutionVisible — solution harus ada; solution inactive disembunyikan dari non-admin.

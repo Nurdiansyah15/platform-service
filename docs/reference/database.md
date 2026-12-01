@@ -39,7 +39,10 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 | `company_members.status` | `invited`, `active`, `suspended`, `inactive` |
 | `branches.status` | `active`, `inactive` |
 | `solutions.status` | `active`, `inactive` |
-| `plans.billing_cycle`, `addons.billing_cycle`, `subscriptions.billing_cycle` | `monthly`, `yearly` |
+| `addons.billing_cycle` | `monthly`, `yearly` |
+| `plans.price_model` | `flat`, `per_unit`, `custom` |
+| `benefits.status` | `active`, `deprecated` |
+| `benefits.source` | `sync`, `manual` |
 | `benefits.value_type` | `boolean`, `integer`, `decimal`, `string`, `json` |
 | `benefits.aggregation_strategy` | `sum`, `max`, `min`, `override`, `any_true` |
 | `subscriptions.status` | `trialing`, `active`, `past_due`, `canceled`, `expired` |
@@ -63,7 +66,8 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 |---|---|---|
 | Solution, plan, add-on, slug company | `^[a-z0-9]+(-[a-z0-9]+)*$` | 100 |
 | Branch (dinormalisasi huruf besar) | `^[A-Z0-9][A-Z0-9._-]*$` | 100 |
-| Benefit | `^[a-z][a-z0-9_]*$` | 100 |
+| Benefit | `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` | 100 |
+| Siklus plan, `subscriptions.billing_cycle` | `^[a-z][a-z0-9_-]*$` | 30 |
 | Role, permission group | `^[a-z][a-z0-9_-]*$` | 100 |
 | Permission | `^[a-z][a-z0-9_-]*([.:][a-z0-9_-]+)*$` | 150 |
 | Scope type custom | `^[a-z][a-z0-9_]*$`, bukan `company`/`branch` | 30 |
@@ -98,6 +102,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `permission_catalog_version` | `VARCHAR(50)` | NULL |
 | `role_catalog_version` | `VARCHAR(50)` | NULL |
+| `benefit_catalog_version` | `VARCHAR(50)` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `launch_url` | `TEXT` | NULL |
@@ -368,6 +373,10 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `unit` | `VARCHAR(50)` | NULL |
 | `metering` | `VARCHAR(30)` | NOT NULL DEFAULT 'none' |
 | `usage_reset` | `VARCHAR(30)` | NOT NULL DEFAULT 'never' |
+| `source` | `VARCHAR(20)` | NOT NULL DEFAULT 'manual' |
+| `status` | `VARCHAR(20)` | NOT NULL DEFAULT 'active' |
+| `group_name` | `VARCHAR(100)` | NULL |
+| `sort_order` | `INTEGER` | NOT NULL DEFAULT 0 |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 
@@ -377,6 +386,8 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_benefits_aggregation_strategy`: `CHECK (aggregation_strategy IN ('sum', 'max', 'min', 'override', 'any_true'))`
 - `ck_benefits_metering`: `CHECK (metering IN ('none', 'counter', 'gauge'))`
 - `ck_benefits_usage_reset`: `CHECK (usage_reset IN ('never', 'billing_period', 'monthly'))`
+- `ck_benefits_source`: `CHECK (source IN ('sync', 'manual'))`
+- `ck_benefits_status`: `CHECK (status IN ('active', 'deprecated'))`
 - index `idx_benefits_solution_id`: `(solution_id)`
 
 ### `plans`
@@ -388,19 +399,50 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `code` | `VARCHAR(100)` | NOT NULL |
 | `name` | `VARCHAR(255)` | NOT NULL |
 | `description` | `TEXT` | NULL |
-| `price` | `NUMERIC(18,2)` | NOT NULL DEFAULT 0 |
 | `currency` | `VARCHAR(3)` | NOT NULL DEFAULT 'IDR' |
-| `billing_cycle` | `VARCHAR(30)` | NOT NULL DEFAULT 'monthly' |
+| `price_model` | `VARCHAR(20)` | NOT NULL DEFAULT 'flat' |
+| `unit_benefit_id` | `UUID` | NULL |
+| `trial_days` | `INTEGER` | NOT NULL DEFAULT 0 |
+| `is_public` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
+| `self_service` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `is_default` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `is_featured` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
+| `sort_order` | `INTEGER` | NOT NULL DEFAULT 0 |
 | `is_active` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `deleted_at` | `TIMESTAMPTZ` | NULL |
 
 - `uq_plans_id_solution`: `UNIQUE (id, solution_id)`
-- `ck_plans_billing_cycle`: `CHECK (billing_cycle IN ('monthly', 'yearly'))`
-- `ck_plans_price`: `CHECK (price >= 0)`
+- `ck_plans_price_model`: `CHECK (price_model IN ('flat', 'per_unit', 'custom'))`
+- `ck_plans_unit_benefit`: `CHECK ((price_model = 'per_unit') = (unit_benefit_id IS NOT NULL))`
+- `ck_plans_trial_days`: `CHECK (trial_days BETWEEN 0 AND 365)`
+- `ck_plans_self_service`: `CHECK (is_public OR NOT self_service)`
+- `ck_plans_default`: `CHECK (NOT is_default OR (is_active AND deleted_at IS NULL))`
+- `fk_plans_unit_benefit`: `FOREIGN KEY (unit_benefit_id, solution_id) REFERENCES benefits (id, solution_id)`
+- unique index `uq_plans_default`: `(solution_id) WHERE is_default`
+- index `idx_plans_unit_benefit_id`: `(unit_benefit_id) WHERE unit_benefit_id IS NOT NULL`
 - unique index `uq_plans_solution_code`: `(solution_id, code) WHERE deleted_at IS NULL`
 - index `idx_plans_solution_id`: `(solution_id)`
+
+### `plan_cycles`
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT gen_random_uuid() |
+| `plan_id` | `UUID` | NOT NULL REFERENCES plans (id) |
+| `code` | `VARCHAR(30)` | NOT NULL |
+| `months` | `INTEGER` | NOT NULL |
+| `price` | `NUMERIC(18,2)` | NOT NULL DEFAULT 0 |
+| `is_active` | `BOOLEAN` | NOT NULL DEFAULT TRUE |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `uq_plan_cycles_plan_code`: `UNIQUE (plan_id, code)`
+- `uq_plan_cycles_id_plan`: `UNIQUE (id, plan_id)`
+- `ck_plan_cycles_code`: `CHECK (code ~ '^[a-z][a-z0-9_-]*$')`
+- `ck_plan_cycles_months`: `CHECK (months BETWEEN 1 AND 120)`
+- `ck_plan_cycles_price`: `CHECK (price >= 0)`
 
 ### `plan_benefits`
 
@@ -473,10 +515,11 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `uq_subscriptions_id_solution`: `UNIQUE (id, solution_id)`
 - `fk_subscriptions_plan`: `FOREIGN KEY (plan_id, solution_id) REFERENCES plans (id, solution_id)`
 - `ck_subscriptions_status`: `CHECK (status IN ('trialing', 'active', 'past_due', 'canceled', 'expired'))`
-- `ck_subscriptions_billing_cycle`: `CHECK (billing_cycle IN ('monthly', 'yearly'))`
+- `ck_subscriptions_billing_cycle`: `CHECK (billing_cycle ~ '^[a-z][a-z0-9_-]*$')`
 - unique index `uq_subscriptions_live_company_solution`: `(company_id, solution_id) WHERE status IN ('trialing', 'active', 'past_due')`
 - index `idx_subscriptions_company_id`: `(company_id)`
 - index `idx_subscriptions_solution_id`: `(solution_id)`
+- index `idx_subscriptions_plan_id`: `(plan_id)`
 
 ### `subscription_addons`
 
