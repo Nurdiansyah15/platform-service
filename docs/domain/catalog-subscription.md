@@ -58,6 +58,8 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 
 **Nonaktif sementara.** Syarat "company berlangganan solution" di-comment di kode, sehingga semua company aktif dapat memakai semua solution. Cari `GATE-SUBSCRIPTION` untuk menemukan seluruh titiknya, termasuk test.
 
+> **Jangan dinyalakan dengan membuka komentar.** Console ikut dianggap wajib dilanggan, sehingga user tidak dapat memilih company. Rencana penggantinya ada di [plan subscription](../plan/subscription.md).
+
 | Titik | Perilaku saat diaktifkan |
 |---|---|
 | `AccessPolicy` (token service), termasuk laporan usage | Hanya company yang berlangganan solution client |

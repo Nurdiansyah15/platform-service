@@ -49,6 +49,8 @@ Keputusan desain di luar spec:
 ## Bug diketahui
 
 - [ ] Laporan usage untuk benefit `usage_reset = billing_period` menghasilkan 500 bila company tidak memiliki subscription usable. Penyebabnya `DOMAIN_SUBSCRIPTION_NOT_FOUND` tidak dipetakan di usecase usage; baru dapat terjadi sejak GATE-SUBSCRIPTION dinonaktifkan.
+- [ ] `cancel` dan `change-plan` bersamaan: keduanya 200, tetapi subscription aktif lagi ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
+- [ ] Subscription yang periodenya sudah lewat tetap `active` dan memberi hak penuh ([plan S1](plan/subscription.md#s1--perbaikan-dasar)).
 
 ---
 
@@ -497,7 +499,7 @@ Pola sama: usecase + handler + handler test wajib.
 ## Item Terbuka
 
 - ~~Policy akses endpoint company-scoped untuk user~~ — diputuskan di Fase 15: tetap "platform admin atau member aktif"; pembatasan administrasi company dilakukan solution/console lewat `authz/check`.
-- [GATE-SUBSCRIPTION](domain/catalog-subscription.md#gate-subscription): kapan diaktifkan kembali.
+- [GATE-SUBSCRIPTION](domain/catalog-subscription.md#gate-subscription): **jangan** dinyalakan dengan membuka komentar; itu mengunci user dari console. Diganti gate per solution, lihat [plan subscription](plan/subscription.md).
 - **Implementasi `KeyStore` produksi** (KMS / Vault) — dev & test memakai file lokal / fake.
 
 ### Endpoint pembantu UI console (bukan spec)
