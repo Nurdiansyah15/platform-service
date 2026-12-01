@@ -37,8 +37,5 @@ func (s SubscriptionStatus) IsUsable() bool {
 	return s == StatusTrialing || s == StatusActive
 }
 
-// UsableStatuses dipakai query yang memfilter subscription "aktif" (spec §2.6 / §2.7).
-var UsableStatuses = []string{string(StatusTrialing), string(StatusActive)}
-
 // LiveStatuses — lihat IsLive.
 var LiveStatuses = []string{string(StatusTrialing), string(StatusActive), string(StatusPastDue)}

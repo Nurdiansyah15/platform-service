@@ -18,7 +18,6 @@ const (
 	// CodeRoleCompanyAdminGrantInvalid — grant_to_company_admin lebih dari satu role, atau role-nya
 	// memuat permission selain scope company.
 	CodeRoleCompanyAdminGrantInvalid domainerr.Code = "DOMAIN_ROLE_COMPANY_ADMIN_GRANT_INVALID"
-	CodeRoleCompanyNotSubscribed     domainerr.Code = "DOMAIN_ROLE_COMPANY_NOT_SUBSCRIBED"
 	CodeRolePermissionUnknown        domainerr.Code = "DOMAIN_ROLE_PERMISSION_UNKNOWN"
 	CodeRolePermissionDuplicate      domainerr.Code = "DOMAIN_ROLE_PERMISSION_DUPLICATE"
 	CodeRolePermissionDeprecated     domainerr.Code = "DOMAIN_ROLE_PERMISSION_DEPRECATED"

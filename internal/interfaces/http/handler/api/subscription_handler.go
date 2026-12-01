@@ -438,3 +438,92 @@ func (h *SubscriptionHandler) ListAll(c *gin.Context) {
 	}
 	respond.SuccessWithMeta(c, 200, "subscriptions", items, meta)
 }
+
+// GatePreview godoc
+//
+//	@Summary		Preview subscription gate
+//	@Description	Company yang memakai solution tetapi tidak akan punya akses bila langganan diwajibkan.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			solutionId	path	string	true	"Solution ID"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.GatePreviewResponse}
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/gate-preview [get]
+func (h *SubscriptionHandler) GatePreview(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.GatePreview(c.Request.Context(), param.SolutionID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "gate preview", resp)
+}
+
+// SetAccessMode godoc
+//
+//	@Summary		Set solution access mode
+//	@Description	Mewajibkan langganan (subscription) atau tidak (open). 409 bila masih ada company yang akan kehilangan akses dan confirm bukan true; 422 bila belum ada plan default aktif atau solution console.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			solutionId	path	string	true	"Solution ID"
+//	@Param			body	body	dto.SetAccessModeRequest	true	"Isi"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.GatePreviewResponse}
+//	@Failure		401,403,404,409,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/access-mode [put]
+func (h *SubscriptionHandler) SetAccessMode(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.SetAccessModeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.SetAccessMode(c.Request.Context(), param.SolutionID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "access mode updated", resp)
+}
+
+// Enroll godoc
+//
+//	@Summary		Enroll existing companies
+//	@Description	Membuat langganan bagi company aktif yang memakai solution (ada role atau sesi) tetapi belum pernah berlangganan. dry_run hanya melaporkan.
+//	@Tags			Subscriptions
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			solutionId	path	string	true	"Solution ID"
+//	@Param			body	body	dto.EnrollRequest	true	"Isi"
+//	@Success		200	{object}	respond.SuccessBody{data=dto.EnrollResponse}
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/enroll [post]
+func (h *SubscriptionHandler) Enroll(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	var req dto.EnrollRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	resp, err := h.useCase.Enroll(c.Request.Context(), param.SolutionID, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "companies enrolled", resp)
+}

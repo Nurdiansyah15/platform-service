@@ -21,7 +21,7 @@ func NewPostgresSolutionRepository(db *sql.DB) *PostgresSolutionRepository {
 }
 
 const solutionColumns = `id, code, name, description, status, permission_catalog_version,
-	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version, benefit_catalog_version, auto_subscribe`
+	launch_url, icon_url, to_jsonb(redirect_uris), created_at, updated_at, role_catalog_version, benefit_catalog_version, auto_subscribe, access_mode`
 
 func (r *PostgresSolutionRepository) Save(ctx context.Context, s *entity.Solution) error {
 	const q = `
@@ -68,6 +68,13 @@ func (r *PostgresSolutionRepository) FindByCode(ctx context.Context, code string
 
 func (r *PostgresSolutionRepository) FindByIDForUpdate(ctx context.Context, id string) (*entity.Solution, error) {
 	return r.findOne(ctx, `SELECT `+solutionColumns+` FROM solutions WHERE id = $1 FOR UPDATE`, id)
+}
+
+func (r *PostgresSolutionRepository) SetAccessMode(ctx context.Context, id string, mode valueobject.AccessMode) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, `UPDATE solutions SET access_mode = $2 WHERE id = $1`, id, string(mode)); err != nil {
+		return domainerr.Wrap(constant.CodeSolutionPersistenceFailed, err)
+	}
+	return nil
 }
 
 func (r *PostgresSolutionRepository) LockCatalog(ctx context.Context, id string) error {
@@ -128,7 +135,7 @@ func (r *PostgresSolutionRepository) scanSolution(row interface{ Scan(dest ...an
 		code, status string
 	)
 	if err := row.Scan(&s.ID, &code, &s.Name, &s.Description, &status, &s.PermissionCatalogVersion,
-		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion, &s.BenefitCatalogVersion, &s.AutoSubscribe); err != nil {
+		&s.LaunchURL, &s.IconURL, jsonStrings{&s.RedirectURIs}, &s.CreatedAt, &s.UpdatedAt, &s.RoleCatalogVersion, &s.BenefitCatalogVersion, &s.AutoSubscribe, &s.AccessMode); err != nil {
 		return nil, err
 	}
 	var err error

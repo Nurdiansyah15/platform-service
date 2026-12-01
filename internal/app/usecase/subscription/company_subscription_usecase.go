@@ -304,7 +304,7 @@ func (uc *CompanySubscriptionUseCase) publicPlan(ctx context.Context, solutionID
 }
 
 func (uc *CompanySubscriptionUseCase) ensureReadable(ctx context.Context, actor *principal.Principal, companyID, solutionID string) error {
-	if err := uc.sub.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.sub.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), companyID); err != nil {
 		return err
 	}
 	if _, err := uc.sub.deps.Companies.FindByID(ctx, companyID); err != nil {

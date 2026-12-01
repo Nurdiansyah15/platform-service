@@ -20,22 +20,24 @@ import (
 	orgrepo "platform-service/internal/domain/organization/repository"
 	solutionentity "platform-service/internal/domain/solution/entity"
 	solutionrepo "platform-service/internal/domain/solution/repository"
-	subrepo "platform-service/internal/domain/subscription/repository"
+	subconstant "platform-service/internal/domain/subscription/constant"
+	subservice "platform-service/internal/domain/subscription/service"
 	userentity "platform-service/internal/domain/user/entity"
 	userrepo "platform-service/internal/domain/user/repository"
 	userservice "platform-service/internal/domain/user/service"
 )
 
 type AuthDeps struct {
-	Identifiers     userservice.Identifiers
-	Tx              port.Transactor
-	Users           userrepo.UserRepository
-	Solutions       solutionrepo.SolutionRepository
-	Sessions        sessionrepo.AuthSessionRepository
-	Codes           sessionrepo.AuthorizationCodeRepository
-	Companies       orgrepo.CompanyRepository
-	Members         orgrepo.CompanyMemberRepository
-	Subscriptions   subrepo.SubscriptionRepository
+	Identifiers userservice.Identifiers
+	Tx          port.Transactor
+	Users       userrepo.UserRepository
+	Solutions   solutionrepo.SolutionRepository
+	Sessions    sessionrepo.AuthSessionRepository
+	Codes       sessionrepo.AuthorizationCodeRepository
+	Companies   orgrepo.CompanyRepository
+	Members     orgrepo.CompanyMemberRepository
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate            *subservice.Gate
 	Selectable      port.SubscriptionQueryReadModel
 	Hasher          port.PasswordHasher
 	Tokens          port.TokenIssuer
@@ -71,6 +73,47 @@ func (uc *AuthUseCase) autoSubscribe(ctx context.Context, companyID, solutionID 
 		return mapAuthDomainError(err)
 	}
 	return nil
+}
+
+// blocked — solution mewajibkan langganan dan company tidak punya akses. Solution open dan console
+// tidak menambah query.
+func (uc *AuthUseCase) blocked(ctx context.Context, companyID string, sol *solutionentity.Solution) (bool, error) {
+	if !sol.RequiresSubscription() {
+		return false, nil
+	}
+	ok, err := uc.deps.Gate.Allowed(ctx, companyID, sol.ID)
+	return err == nil && !ok, err
+}
+
+// openSolution memasang plan default bila perlu, lalu menolak company yang tidak boleh memakai solution.
+func (uc *AuthUseCase) openSolution(ctx context.Context, companyID string, sol *solutionentity.Solution) error {
+	if err := uc.autoSubscribe(ctx, companyID, sol.ID); err != nil {
+		return err
+	}
+	blocked, err := uc.blocked(ctx, companyID, sol)
+	if err == nil && blocked {
+		err = domainerr.New(subconstant.CodeSubscriptionRequired)
+	}
+	if err != nil {
+		return mapAuthDomainError(err)
+	}
+	return nil
+}
+
+// needsSubscription — pasangan yang ditandai subscription_required. Company yang akan dipasangi plan
+// default saat membuka solution tidak ditandai.
+func (uc *AuthUseCase) needsSubscription(ctx context.Context, companyIDs, solutionIDs []string) (map[subservice.BlockedPair]bool, error) {
+	blocked, err := uc.deps.Gate.Blocked(ctx, companyIDs, solutionIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := map[subservice.BlockedPair]bool{}
+	for _, b := range blocked {
+		if !b.AutoSubscribe || uc.deps.AutoSubscriber == nil {
+			out[subservice.BlockedPair{CompanyID: b.CompanyID, SolutionID: b.SolutionID}] = true
+		}
+	}
+	return out, nil
 }
 
 // refreshReuseGrace — refresh token lama yang dipakai lagi dalam rentang ini dianggap refresh
@@ -149,9 +192,17 @@ func (uc *AuthUseCase) Login(ctx context.Context, req dto.LoginRequest, client d
 
 	// Spec §2.7: bila user hanya punya satu company yang bisa dipilih untuk solution
 	// ini, company tersebut langsung menjadi company aktif sesi.
-	companyID, err := uc.singleSelectableCompany(ctx, u.ID, sol.ID)
+	companyID, err := uc.singleSelectableCompany(ctx, u.ID)
 	if err != nil {
 		return nil, mapAuthDomainError(err)
+	}
+	if companyID != nil {
+		// Tanpa langganan, login tetap berhasil dengan sesi tanpa company.
+		if err := uc.openSolution(ctx, *companyID, sol); isSubscriptionRequired(err) {
+			companyID = nil
+		} else if err != nil {
+			return nil, err
+		}
 	}
 	var resp *dto.AuthTokenResponse
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
@@ -232,10 +283,9 @@ func (uc *AuthUseCase) startSession(ctx context.Context, p sessionStart) (*dto.A
 	return uc.issueTokens(ctx, session, p.Solution.Code.Value(), refreshToken)
 }
 
-// singleSelectableCompany — company satu-satunya yang bisa dipilih user untuk solution,
-// atau nil bila tidak ada / lebih dari satu.
-func (uc *AuthUseCase) singleSelectableCompany(ctx context.Context, userID, solutionID string) (*string, error) {
-	selectable, err := uc.deps.Selectable.ListSelectableCompanies(ctx, userID, solutionID)
+// singleSelectableCompany — satu-satunya company yang dapat dipilih user, atau nil bila tidak ada / lebih dari satu.
+func (uc *AuthUseCase) singleSelectableCompany(ctx context.Context, userID string) (*string, error) {
+	selectable, err := uc.deps.Selectable.ListSelectableCompanies(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -246,8 +296,8 @@ func (uc *AuthUseCase) singleSelectableCompany(ctx context.Context, userID, solu
 }
 
 // Refresh menukar refresh token dengan pasangan token baru (refresh token di-rotate).
-// Bila membership / company aktif sesi tidak lagi active, sesi dilepas dari company: token
-// baru tanpa cid, agar user dapat memilih company lain.
+// Bila membership / company aktif sesi tidak lagi active, atau langganannya berakhir, sesi
+// dilepas dari company: token baru tanpa cid, agar user dapat memilih company lain.
 //
 // Required — auth: publik (refresh token) | scope: -
 func (uc *AuthUseCase) Refresh(ctx context.Context, req dto.RefreshTokenRequest) (*dto.AuthTokenResponse, error) {
@@ -297,6 +347,13 @@ func (uc *AuthUseCase) refreshOnce(ctx context.Context, req dto.RefreshTokenRequ
 		ok, err := uc.companyStillAccessible(ctx, u.ID, *session.CompanyID)
 		if err != nil {
 			return nil, err
+		}
+		if ok {
+			blocked, err := uc.blocked(ctx, *session.CompanyID, sol)
+			if err != nil {
+				return nil, err
+			}
+			ok = !blocked
 		}
 		if !ok {
 			session.DetachCompany()
@@ -360,9 +417,8 @@ func (uc *AuthUseCase) Me(ctx context.Context, actor *principal.Principal) (*dto
 }
 
 // Companies menampilkan company yang bisa dipilih untuk solution sesi: user member active,
-// company active, dan company subscribe solution (trialing / active). Company yang terakhir dipilih
-// ditandai sebagai saran.
-// GATE-SUBSCRIPTION (nonaktif sementara): syarat subscribe tidak diterapkan.
+// company active. Company yang terakhir dipilih ditandai sebagai saran; company yang wajib berlangganan
+// lebih dulu tetap tampil dengan subscription_required.
 //
 // Required — auth: user (cid boleh kosong) | scope: -
 func (uc *AuthUseCase) Companies(ctx context.Context, actor *principal.Principal) ([]dto.SelectableCompanyResponse, error) {
@@ -370,7 +426,7 @@ func (uc *AuthUseCase) Companies(ctx context.Context, actor *principal.Principal
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
-	items, err := uc.deps.Selectable.ListSelectableCompanies(ctx, actor.UserID, session.SolutionID)
+	items, err := uc.deps.Selectable.ListSelectableCompanies(ctx, actor.UserID)
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
@@ -378,11 +434,20 @@ func (uc *AuthUseCase) Companies(ctx context.Context, actor *principal.Principal
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
+	ids := make([]string, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.ID)
+	}
+	needs, err := uc.needsSubscription(ctx, ids, []string{session.SolutionID})
+	if err != nil {
+		return nil, mapAuthDomainError(err)
+	}
 	out := make([]dto.SelectableCompanyResponse, 0, len(items))
 	for _, it := range items {
 		out = append(out, dto.SelectableCompanyResponse{
 			ID: it.ID, Name: it.Name, Slug: it.Slug, Status: it.Status, IsActive: it.ID == actor.CompanyID,
-			IsLast: last != nil && it.ID == *last,
+			IsLast:               last != nil && it.ID == *last,
+			SubscriptionRequired: needs[subservice.BlockedPair{CompanyID: it.ID, SolutionID: session.SolutionID}],
 		})
 	}
 	return out, nil
@@ -410,17 +475,9 @@ func (uc *AuthUseCase) SwitchCompany(ctx context.Context, actor *principal.Princ
 	if !ok {
 		return nil, notSelectable
 	}
-	if err := uc.autoSubscribe(ctx, req.CompanyID, session.SolutionID); err != nil {
+	if err := uc.openSolution(ctx, req.CompanyID, sol); err != nil {
 		return nil, err
 	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution sesi.
-	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, req.CompanyID, session.SolutionID)
-	// if err != nil {
-	// 	return nil, mapAuthDomainError(err)
-	// }
-	// if !usable {
-	// 	return nil, notSelectable
-	// }
 
 	refreshToken, refreshHash, err := newRefreshToken()
 	if err != nil {
@@ -455,7 +512,8 @@ func (uc *AuthUseCase) companyStillAccessible(ctx context.Context, userID, compa
 // ResolveUserPrincipal memvalidasi principal dari token user terhadap DB dan
 // melengkapinya (IsPlatformAdmin). Dipanggil authenticator di setiap request:
 // token ditolak bila sesi revoked/expired, user tidak active, solution tidak
-// active, member / company aktif (cid) tidak lagi active, atau claim token tidak cocok dengan sesi.
+// active, member / company aktif (cid) tidak lagi active
+// atau tidak lagi punya akses langganan, atau claim token tidak cocok dengan sesi.
 //
 // Required — auth: internal (authenticator) | scope: -
 func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Principal) (*principal.Principal, error) {
@@ -496,6 +554,13 @@ func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Pr
 			return nil, err
 		}
 		if !ok {
+			return nil, invalid
+		}
+		blocked, err := uc.blocked(ctx, p.CompanyID, sol)
+		if err != nil {
+			return nil, err
+		}
+		if blocked {
 			return nil, invalid
 		}
 	}

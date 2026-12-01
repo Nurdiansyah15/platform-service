@@ -34,6 +34,8 @@ const (
 	ActionClientSecretRotated    = "client.secret_rotated"
 	ActionSolutionCreated        = "solution.created"
 	ActionSolutionUpdated        = "solution.updated"
+	ActionSolutionAccessMode     = "solution.access_mode_changed"
+	ActionSolutionEnrolled       = "solution.companies_enrolled"
 	ActionWebhookEndpointCreated = "webhook_endpoint.created"
 	ActionWebhookEndpointUpdated = "webhook_endpoint.updated"
 	ActionWebhookEndpointDeleted = "webhook_endpoint.deleted"

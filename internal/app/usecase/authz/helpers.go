@@ -11,6 +11,7 @@ import (
 	orgconstant "platform-service/internal/domain/organization/constant"
 	orgservice "platform-service/internal/domain/organization/service"
 	solutionconstant "platform-service/internal/domain/solution/constant"
+	subconstant "platform-service/internal/domain/subscription/constant"
 )
 
 func mapAuthzDomainError(err error) error {
@@ -24,11 +25,13 @@ func mapAuthzDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
+	case subconstant.CodeSubscriptionRequired:
+		return apperror.SubscriptionRequired()
 	case orgconstant.CodeCompanyNotFound, constant.CodeAssignmentNotFound, solutionconstant.CodeSolutionNotFound:
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeAssignmentNotSubscribed, constant.CodeAdminPermissionDenied, constant.CodeGrantNotHeld:
+	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeAdminPermissionDenied, constant.CodeGrantNotHeld:
 		return apperror.Forbidden(string(de.Code))
 	case entconstant.CodeSeatLimitReached, constant.CodeAssignmentDuplicate, constant.CodeLastCompanyAdmin:
 		return apperror.Conflict(string(de.Code), err)

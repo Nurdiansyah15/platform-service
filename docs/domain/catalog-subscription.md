@@ -113,7 +113,7 @@ Plan diperiksa ulang di dalam transaksi dengan baris plan ditahan. Plan tidak pu
 
 **Pengajuan** diputuskan platform admin. `approve` memasang plan dalam transaksi yang sama: langganan baru, atau ganti plan. Bila tidak dapat dipasang (mis. pemakaian tidak muat), pengajuan tetap menunggu. `reject` wajib beralasan, dan alasannya terlihat company.
 
-**Plan default otomatis.** `solutions.auto_subscribe` pada solution ber-`access_mode = subscription`: saat `authorize` atau `switch-company`, company yang **belum pernah** berlangganan dipasangi plan default tanpa trial. Berjalan di transaksinya sendiri sebelum sesi diubah, karena urutan kuncinya (role, company) berbeda dari urutan kunci sesi (user).
+**Plan default otomatis.** `solutions.auto_subscribe` pada solution ber-`access_mode = subscription`: saat login dengan satu company, `authorize`, atau `switch-company`, company yang **belum pernah** berlangganan dipasangi plan default tanpa trial. Berjalan di transaksinya sendiri sebelum sesi diubah, karena urutan kuncinya (role, company) berbeda dari urutan kunci sesi (user).
 
 **Role turunan.** Setiap langganan baru, dari jalur mana pun, memberi role `grant_to_company_admin` solution itu ke semua pemegang `company_admin` dalam transaksi yang sama (`GrantForSubscription`). Urutan kunci: role `company_admin`, company, subscription, plan.
 
@@ -144,24 +144,31 @@ Snapshot menyimpan nilai benefit saat pembelian. Entitlement **selalu** dihitung
 
 `POST /plans/{id}/apply` memproses tiap subscription dalam transaksinya sendiri dan melewati yang sudah sama, sehingga aman diulang. Harga, periode, dan add-on tidak berubah. Dengan `dry_run`, hanya melaporkan jumlah yang berubah dan company yang haknya berkurang (`entitlement/service.IsReduced`, dihitung termasuk add-on). Yang berubah menghasilkan `entitlement.changed` dengan `reason = plan_applied`.
 
-## GATE-SUBSCRIPTION
+## Gate langganan
 
-**Nonaktif sementara.** Syarat "company berlangganan solution" di-comment di kode, sehingga semua company aktif dapat memakai semua solution. Cari `GATE-SUBSCRIPTION` untuk menemukan seluruh titiknya, termasuk test.
+`solutions.access_mode` menentukan apakah company wajib berlangganan untuk memakai solution: `open` (default) atau `subscription`. Penentunya satu: `subscription/service.Gate`, yang membaca langganan live dan menghitungnya dengan `AccessRules`. Yang ditolak hanya akses `none`; `full` dan `read_only` lolos. Solution console tidak pernah terkena gate, baik di usecase pengubah mode maupun di `Gate`.
 
-> **Jangan dinyalakan dengan membuka komentar.** Console ikut dianggap wajib dilanggan, sehingga user tidak dapat memilih company. Rencana penggantinya ada di [plan subscription](../plan/subscription.md).
-
-| Titik | Perilaku saat diaktifkan |
+| Titik | Solution ber-gate dan akses `none` |
 |---|---|
-| `AccessPolicy` (token service), termasuk laporan usage | Hanya company yang berlangganan solution client |
-| `ListSelectableCompanies`, `SwitchCompany` | Hanya company dengan subscription usable |
-| `Authorize`, `Apps` (SSO) | Hanya solution yang dilanggan company |
-| `CreateForCompany` (custom role) | Ditolak tanpa subscription usable |
-| `AssignRole` | Ditolak tanpa subscription usable |
-| `effectiveGrants` (authz) | Tidak ada izin tanpa subscription usable |
-| `CompanyAdminGranter` (`GrantLinkedRoles`, `Backfill`) | Role turunan `company_admin` hanya untuk solution yang dilanggan; saat berlangganan, role diberikan `GrantForSubscription` (sudah aktif) |
-| `PermissionHolders` | Kosong tanpa subscription usable |
+| `GET /auth/companies`, `/auth/apps` | Tetap tampil, `subscription_required: true`; kecuali company yang akan dipasangi plan default saat membuka |
+| `switch-company`, `authorize` | 403 `SUBSCRIPTION_REQUIRED` |
+| Login dengan satu company | Berhasil tanpa `cid` |
+| Tukar kode SSO | `INVALID_GRANT`, sama dengan kegagalan lain |
+| Validasi token dan introspeksi | Token ber-`cid` tidak berlaku |
+| Refresh | Berhasil; sesi dilepas dari company |
+| `authz/check`, effective permissions, `permission-holders` | Kosong |
+| Assign, bulk assign, ganti, ubah assignment; membuat dan mengubah custom role | 403 `SUBSCRIPTION_REQUIRED`, termasuk platform admin |
+| Token service (`AccessPolicy`) | 403 (404 untuk resource lewat ID), kecuali `GET` company, langganan, entitlement, dan usage |
+| Mencabut role, mengeluarkan atau menangguhkan member, menghapus custom role | Tetap boleh (`Accessor.WithoutGate`) |
+| Role `grant_to_company_admin` | Dilewati; menyusul saat berlangganan (`GrantForSubscription`) atau saat mode menjadi `open` (`BackfillSolution`) |
 
-Routing event company dan user, entitlement, serta periode usage `billing_period` **tetap** berbasis subscription. Akibatnya company tanpa subscription dapat memakai solution, tetapi event company dan user-nya tidak sampai ke solution itu.
+Validasi token bertambah paling banyak satu query, dan hanya untuk solution ber-gate. Role, sesi, dan langganan tidak diubah oleh gate, sehingga mengembalikan mode ke `open` memulihkan semuanya.
+
+**Menyalakan.** `PUT /solutions/{id}/access-mode` memerlukan plan default, dan `confirm: true` bila `GET /solutions/{id}/gate-preview` masih melaporkan company. Yang dilaporkan: company aktif yang memakai solution (ada role, atau sesi aktif) dan aksesnya `none`. Katalog solution dikunci selama pemeriksaan. Perubahan diaudit (`solution.access_mode_changed`).
+
+**Pendaftaran company lama.** `POST /solutions/{id}/enroll` (`plan_id`, `dry_run`) memasang plan, tanpa trial, pada company pemakai yang **belum pernah** berlangganan. Yang pernah berhenti dilewati karena mungkin disengaja. Tiap company diproses dalam transaksi sendiri, diaudit per company, dan dapat diulang; yang gagal dilaporkan.
+
+Routing event company dan user tetap berbasis langganan live pada semua solution, termasuk `open`. Pada solution ber-gate, langganan yang masa baca sajanya habis masih menerima event sampai worker menandainya `expired`.
 
 ## Catatan tambahan
 

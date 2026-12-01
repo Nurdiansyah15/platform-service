@@ -11,7 +11,7 @@
 | `scope_type`/`scope_id` dan index `(scope_type, scope_id)` di assignment (Fase 15) | `role_permissions.scope_type`, `scope_values` (JSONB), dan index GIN |
 | Scope `company`, `company`, `branch` di `ScopeValidator` (Fase 15) | `company`, `branch`, dan scope custom |
 | Semua member aktif boleh mengelola company dan custom role (Fase 5, 14, 15) | Wajib permission platform |
-| Company wajib subscribe (Fase 10, 11, 14, 15) | GATE-SUBSCRIPTION nonaktif |
+| Company wajib subscribe (Fase 10, 11, 14, 15) | Wajib hanya bila `solutions.access_mode = subscription` (S6) |
 | Spec tidak punya solution console (Fase 3) | Ada: `CONSOLE_SOLUTION_CODE` |
 | Event `company.status_changed` di katalog spec | Tidak ada; perubahan status memakai `company.updated` |
 | Event `company.created` disebut ditulis (Fase 6) | Baru ditulis sejak 2026-11-30 |

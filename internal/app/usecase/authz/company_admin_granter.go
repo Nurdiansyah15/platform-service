@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"platform-service/internal/app/port"
@@ -12,10 +13,10 @@ import (
 	authzservice "platform-service/internal/domain/authz/service"
 	domainerr "platform-service/internal/domain/errors"
 	orgrepo "platform-service/internal/domain/organization/repository"
-	orgservice "platform-service/internal/domain/organization/service"
 	roleconstant "platform-service/internal/domain/role/constant"
 	roleentity "platform-service/internal/domain/role/entity"
 	rolerepo "platform-service/internal/domain/role/repository"
+	subservice "platform-service/internal/domain/subscription/service"
 )
 
 // CompanyAdminGranter memberi role sistem company_admin beserta role solution yang ditandai
@@ -29,14 +30,13 @@ type CompanyAdminGranter struct {
 	assignments authzrepo.RoleAssignmentRepository
 	companies   orgrepo.CompanyRepository
 	console     authzservice.ConsoleSolution
-	// subscriptions dipakai saat GATE-SUBSCRIPTION aktif.
-	subscriptions orgservice.SubscriptionChecker
-	outbox        port.EventOutbox
+	gate        *subservice.Gate
+	outbox      port.EventOutbox
 }
 
 func NewCompanyAdminGranter(roles rolerepo.RoleRepository, assignments authzrepo.RoleAssignmentRepository,
-	companies orgrepo.CompanyRepository, console authzservice.ConsoleSolution, subscriptions orgservice.SubscriptionChecker, outbox port.EventOutbox) *CompanyAdminGranter {
-	return &CompanyAdminGranter{roles: roles, assignments: assignments, companies: companies, console: console, subscriptions: subscriptions, outbox: outbox}
+	companies orgrepo.CompanyRepository, console authzservice.ConsoleSolution, gate *subservice.Gate, outbox port.EventOutbox) *CompanyAdminGranter {
+	return &CompanyAdminGranter{roles: roles, assignments: assignments, companies: companies, console: console, gate: gate, outbox: outbox}
 }
 
 // GrantCompanyAdmin memberi company_admin (scope company) ke user beserta role turunannya.
@@ -92,22 +92,25 @@ func (g *CompanyAdminGranter) IsCompanyAdminRole(ctx context.Context, r *roleent
 // GrantLinkedRoles memberi role bertanda grant_to_company_admin dari semua solution active.
 // Pemanggil sudah mengunci role company_admin.
 //
-// GATE-SUBSCRIPTION (nonaktif sementara): saat aktif, hanya role solution yang dilanggan company;
-// role solution lain menyusul saat company berlangganan (GrantForSubscription).
+// Solution yang tidak boleh dipakai company dilewati; role-nya menyusul saat company berlangganan
+// (GrantForSubscription) atau solution menjadi open (BackfillSolution).
 func (g *CompanyAdminGranter) GrantLinkedRoles(ctx context.Context, companyID, userID string, now time.Time) error {
 	roles, err := g.roles.ListCompanyAdminGrants(ctx)
 	if err != nil {
 		return err
 	}
+	ids := make([]string, 0, len(roles))
 	for _, r := range roles {
-		// GATE-SUBSCRIPTION (nonaktif sementara): lewati solution yang tidak dilanggan company.
-		// usable, err := g.subscriptions.HasUsable(ctx, companyID, r.SolutionID)
-		// if err != nil {
-		// 	return err
-		// }
-		// if !usable {
-		// 	continue
-		// }
+		ids = append(ids, r.SolutionID)
+	}
+	blocked, err := g.gate.Blocked(ctx, []string{companyID}, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if slices.ContainsFunc(blocked, func(b subservice.BlockedPair) bool { return b.SolutionID == r.SolutionID }) {
+			continue
+		}
 		if err := g.create(ctx, companyID, userID, r, now); err != nil {
 			return err
 		}
@@ -141,22 +144,43 @@ func (g *CompanyAdminGranter) Backfill(ctx context.Context, r *roleentity.Role, 
 	if err != nil {
 		return 0, err
 	}
+	companyIDs := make([]string, 0, len(holders))
+	for _, h := range holders {
+		companyIDs = append(companyIDs, h.CompanyID)
+	}
+	allowed, err := g.gate.AllowedCompanies(ctx, companyIDs, r.SolutionID)
+	if err != nil {
+		return 0, err
+	}
 	granted := 0
 	for _, h := range holders {
-		// GATE-SUBSCRIPTION (nonaktif sementara): lewati company yang tidak berlangganan.
-		// usable, err := g.subscriptions.HasUsable(ctx, h.CompanyID, r.SolutionID)
-		// if err != nil {
-		// 	return 0, err
-		// }
-		// if !usable {
-		// 	continue
-		// }
+		if !allowed[h.CompanyID] {
+			continue
+		}
 		if err := g.create(ctx, h.CompanyID, h.UserID, r, now); err != nil {
 			return 0, err
 		}
 		granted++
 	}
 	return granted, nil
+}
+
+// BackfillSolution menjalankan Backfill untuk semua role bertanda grant_to_company_admin milik solution.
+// Dipanggil saat solution menjadi open, setelah LockCompanyAdminRole.
+func (g *CompanyAdminGranter) BackfillSolution(ctx context.Context, solutionID string, now time.Time) error {
+	roles, err := g.roles.ListCompanyAdminGrants(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if r.SolutionID != solutionID {
+			continue
+		}
+		if _, err := g.Backfill(ctx, r, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GrantForSubscription memberi role bertanda grant_to_company_admin milik solution ke semua pemegang

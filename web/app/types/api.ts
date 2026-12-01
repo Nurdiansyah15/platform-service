@@ -94,6 +94,8 @@ export interface SelectableCompany {
   is_active: boolean
   /** Company yang terakhir dipilih user; saran. */
   is_last: boolean
+  /** Solution mewajibkan langganan; company belum dapat dipilih. */
+  subscription_required: boolean
 }
 
 // ── SSO & apps ──────────────────────────────────────────────────────────────
@@ -135,6 +137,7 @@ export interface SolutionResponse {
   permission_catalog_version: string | null
   /** Halaman awal solution di launcher / menu apps. */
   auto_subscribe: boolean
+  access_mode: 'open' | 'subscription'
   launch_url: string | null
   icon_url: string | null
   /** Allowlist redirect_uri SSO (dicocokkan persis). */
@@ -162,6 +165,30 @@ export interface UpdateSolutionRequest {
   icon_url?: string
   redirect_uris?: string[]
   auto_subscribe?: boolean
+}
+
+export interface GateCompanyResponse {
+  id: string
+  name: string
+  slug: string
+  role_users: number
+  sessions: number
+  ever_subscribed: boolean
+}
+
+export interface GatePreviewResponse {
+  access_mode: SolutionResponse['access_mode']
+  default_plan_id: string | null
+  companies_total: number
+  blocked_total: number
+  blocked: GateCompanyResponse[]
+}
+
+export interface EnrollResponse {
+  dry_run: boolean
+  enrolled: number
+  companies: GateCompanyResponse[]
+  failed: { company_id: string; company_name: string; error_code: string }[]
 }
 
 export interface AdminSummary {

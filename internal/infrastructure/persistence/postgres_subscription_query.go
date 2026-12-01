@@ -11,7 +11,6 @@ import (
 	"platform-service/internal/app/port"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/subscription/constant"
-	"platform-service/internal/domain/subscription/valueobject"
 )
 
 // PostgresSubscriptionQuery implements port.SubscriptionQueryReadModel.
@@ -149,12 +148,7 @@ func (r *PostgresSubscriptionQuery) GetSubscriptionAddon(ctx context.Context, id
 	return &it, nil
 }
 
-func (r *PostgresSubscriptionQuery) ListSelectableCompanies(ctx context.Context, userID, solutionID string) ([]port.SelectableCompanyReadItem, error) {
-	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution sesi.
-	// Aktifkan lagi dengan menambah klausa berikut ke WHERE dan argumen solutionID, valueobject.UsableStatuses:
-	//   AND EXISTS (SELECT 1 FROM subscriptions s
-	//               WHERE s.company_id = t.id AND s.solution_id = $2 AND s.status = ANY($3::text[]))
-	_, _ = solutionID, valueobject.UsableStatuses
+func (r *PostgresSubscriptionQuery) ListSelectableCompanies(ctx context.Context, userID string) ([]port.SelectableCompanyReadItem, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT t.id, t.name, t.slug, t.status
 		FROM companies t

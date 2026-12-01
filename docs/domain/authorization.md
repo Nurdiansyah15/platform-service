@@ -120,6 +120,6 @@ Cek level company hanya dipenuhi grant level company. Respons memuat `allowed` d
 
 - Body pemasangan permission role: `permissions: [{code, scope_type}]`.
 - Menghapus branch ikut menghapus assignment yang memakai branch itu.
-- Aturan spec "company wajib subscribe solution" untuk custom role dan assignment mengikuti [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription).
+- Aturan spec "company wajib subscribe solution" untuk custom role dan assignment mengikuti [gate langganan](catalog-subscription.md#gate-langganan).
 - Versi katalog tersimpan di `solutions.permission_catalog_version`. Sync dianjurkan dipanggil saat deploy solution.
 - Filter `group` pada list permission mencakup subgrup.

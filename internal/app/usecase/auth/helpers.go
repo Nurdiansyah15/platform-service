@@ -12,6 +12,7 @@ import (
 	"platform-service/internal/domain/authsession/constant"
 	domainerr "platform-service/internal/domain/errors"
 	solutionconstant "platform-service/internal/domain/solution/constant"
+	subconstant "platform-service/internal/domain/subscription/constant"
 	userconstant "platform-service/internal/domain/user/constant"
 )
 
@@ -35,12 +36,19 @@ func hashRefreshToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func isSubscriptionRequired(err error) bool {
+	var ae *apperror.AppError
+	return errors.As(err, &ae) && ae.Code == apperror.CodeSubscriptionRequired
+}
+
 func mapAuthDomainError(err error) error {
 	var de *domainerr.DomainError
 	if !errors.As(err, &de) {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
+	case subconstant.CodeSubscriptionRequired:
+		return apperror.SubscriptionRequired()
 	case constant.CodeInvalidCredentials, constant.CodeRefreshTokenInvalid:
 		return apperror.Unauthorized(string(de.Code))
 	case constant.CodeUserNotActive, constant.CodeCompanyNotSelectable, constant.CodeAuthorizeConsoleOnly:

@@ -9,6 +9,7 @@ import (
 	"platform-service/internal/app/principal"
 	"platform-service/internal/app/usecase/authz"
 	addonrepo "platform-service/internal/domain/addon/repository"
+	authzservice "platform-service/internal/domain/authz/service"
 	benefitrepo "platform-service/internal/domain/benefit/repository"
 	entrepo "platform-service/internal/domain/entitlement/repository"
 	domainerr "platform-service/internal/domain/errors"
@@ -40,9 +41,13 @@ type SubscriptionDeps struct {
 	Addons             addonrepo.AddonRepository
 	Solutions          solutionrepo.SolutionRepository
 	Query              port.SubscriptionQueryReadModel
-	// CompanyAdmin dipakai saat GATE-SUBSCRIPTION aktif (lihat Create).
+	// CompanyAdmin memberi role turunan company_admin saat langganan dibuat.
 	CompanyAdmin *authz.CompanyAdminGranter
 	Lifecycle    *Lifecycle
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate *subservice.Gate
+	// Console menolak pengaturan gate pada solution console.
+	Console authzservice.ConsoleSolution
 	// Benefits, EffectiveSnapshots, dan Audit dipakai ApplyPlan.
 	Benefits           benefitrepo.BenefitRepository
 	EffectiveSnapshots entrepo.SnapshotReader
@@ -62,7 +67,7 @@ type SubscriptionUseCase struct {
 func NewSubscriptionUseCase(deps SubscriptionDeps) *SubscriptionUseCase {
 	return &SubscriptionUseCase{
 		deps:      deps,
-		access:    orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions),
+		access:    orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate),
 		snapshots: subservice.NewSnapshotBuilder(deps.BenefitValues),
 		now:       time.Now,
 	}
@@ -193,7 +198,7 @@ func (uc *SubscriptionUseCase) ListAll(ctx context.Context, req dto.ListAllSubsc
 //
 // Required — auth: user (platform admin / member dengan tid) atau service | scope: entitlements:read
 func (uc *SubscriptionUseCase) List(ctx context.Context, actor *principal.Principal, companyID string, req dto.ListSubscriptionQuery) ([]dto.SubscriptionResponse, dto.Meta, error) {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), companyID); err != nil {
 		return nil, dto.Meta{}, mapSubscriptionDomainError(err)
 	}
 	if _, err := uc.deps.Companies.FindByID(ctx, companyID); err != nil {
@@ -584,7 +589,7 @@ func (uc *SubscriptionUseCase) accessibleSubscription(ctx context.Context, actor
 	if actor.IsService() && actor.SolutionID != s.SolutionID {
 		return nil, notFound
 	}
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), s.CompanyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), s.CompanyID); err != nil {
 		if isDomainCode(err, orgconstant.CodeCompanyAccessDenied) {
 			return nil, notFound
 		}

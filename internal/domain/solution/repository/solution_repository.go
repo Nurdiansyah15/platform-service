@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"platform-service/internal/domain/solution/entity"
+	"platform-service/internal/domain/solution/valueobject"
 )
 
 type SolutionRepository interface {
@@ -13,6 +14,8 @@ type SolutionRepository interface {
 	// FindByIDForUpdate mengunci baris solution sampai transaksi selesai
 	// (panggil di dalam Transactor.WithTx), mis. untuk serialisasi catalog sync.
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Solution, error)
+	// SetAccessMode mengganti access_mode; Save tidak pernah mengubahnya.
+	SetAccessMode(ctx context.Context, id string, mode valueobject.AccessMode) error
 	// LockCatalog menyerialkan perubahan katalog (plan, add-on, benefit) satu solution tanpa menghalangi
 	// penyimpanan subscription yang merujuk solution ini.
 	LockCatalog(ctx context.Context, id string) error

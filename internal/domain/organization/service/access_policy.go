@@ -17,29 +17,37 @@ type Accessor struct {
 	IsPlatformAdmin bool
 	// ServiceSolutionID terisi bila pemanggil adalah token service (claim sol).
 	ServiceSolutionID string
+	// SkipGate — operasi yang tetap boleh tanpa langganan: membaca entitlement, langganan, dan company
+	// (agar solution tahu alasannya), serta pembersihan (mencabut role, mengeluarkan member).
+	SkipGate bool
 }
 
-// SubscriptionChecker memeriksa apakah company berlangganan solution (trialing / active).
-type SubscriptionChecker interface {
-	HasUsable(ctx context.Context, companyID, solutionID string) (bool, error)
+// WithoutGate — lihat SkipGate.
+func (a Accessor) WithoutGate() Accessor {
+	a.SkipGate = true
+	return a
+}
+
+// SolutionGate menentukan apakah company boleh memakai solution (subscription/service.Gate).
+type SolutionGate interface {
+	Allowed(ctx context.Context, companyID, solutionID string) (bool, error)
 }
 
 // AccessPolicy menentukan apakah user boleh mengakses data company tertentu.
 //
 // Aturan (spec §2.7, §2.8 + keputusan Fase 5 & 10):
 //   - platform admin: selalu boleh
-//   - token service: company harus berlangganan (trialing / active) solution milik client
-//     — GATE-SUBSCRIPTION (nonaktif sementara): saat ini semua company boleh diakses
+//   - token service: company boleh memakai solution milik client (gate langganan), kecuali SkipGate
 //   - user lain: company harus menjadi company aktif di token (cid), user member active,
 //     DAN company berstatus active
 type AccessPolicy struct {
-	members       repository.CompanyMemberRepository
-	companies     repository.CompanyRepository
-	subscriptions SubscriptionChecker
+	members   repository.CompanyMemberRepository
+	companies repository.CompanyRepository
+	gate      SolutionGate
 }
 
-func NewAccessPolicy(members repository.CompanyMemberRepository, companies repository.CompanyRepository, subscriptions SubscriptionChecker) *AccessPolicy {
-	return &AccessPolicy{members: members, companies: companies, subscriptions: subscriptions}
+func NewAccessPolicy(members repository.CompanyMemberRepository, companies repository.CompanyRepository, gate SolutionGate) *AccessPolicy {
+	return &AccessPolicy{members: members, companies: companies, gate: gate}
 }
 
 func (p *AccessPolicy) EnsureCanAccess(ctx context.Context, a Accessor, companyID string) error {
@@ -47,16 +55,14 @@ func (p *AccessPolicy) EnsureCanAccess(ctx context.Context, a Accessor, companyI
 		return nil
 	}
 	if a.ServiceSolutionID != "" {
-		// GATE-SUBSCRIPTION (nonaktif sementara): plan/entitlement belum dipakai sebagai
-		// batasan, jadi token service boleh mengakses company mana pun.
-		// ok, err := p.subscriptions.HasUsable(ctx, companyID, a.ServiceSolutionID)
-		// if err != nil {
-		// 	return err
-		// }
-		// if !ok {
-		// 	return domainerr.New(constant.CodeCompanyAccessDenied)
-		// }
-		return nil
+		if a.SkipGate {
+			return nil
+		}
+		ok, err := p.gate.Allowed(ctx, companyID, a.ServiceSolutionID)
+		if err == nil && !ok {
+			err = domainerr.New(constant.CodeCompanyAccessDenied)
+		}
+		return err
 	}
 	if a.ActiveCompanyID == "" {
 		return domainerr.New(constant.CodeCompanyNotSelected)

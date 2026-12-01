@@ -23,7 +23,7 @@ import (
 	roleservice "platform-service/internal/domain/role/service"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
-	subrepo "platform-service/internal/domain/subscription/repository"
+	subservice "platform-service/internal/domain/subscription/service"
 )
 
 type RoleDeps struct {
@@ -33,12 +33,13 @@ type RoleDeps struct {
 	RolePermissions rolerepo.RolePermissionRepository
 	Permissions     permrepo.PermissionRepository
 	// ScopeTypes — scope type custom solution (validasi scope_type permission role).
-	ScopeTypes    permrepo.ScopeTypeRepository
-	Solutions     solutionrepo.SolutionRepository
-	Companies     orgrepo.CompanyRepository
-	Members       orgrepo.CompanyMemberRepository
-	Subscriptions subrepo.SubscriptionRepository
-	Query         port.RoleQueryReadModel
+	ScopeTypes permrepo.ScopeTypeRepository
+	Solutions  solutionrepo.SolutionRepository
+	Companies  orgrepo.CompanyRepository
+	Members    orgrepo.CompanyMemberRepository
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate  *subservice.Gate
+	Query port.RoleQueryReadModel
 	// Assignments — assignment role ikut dihapus saat role dihapus.
 	Assignments authzrepo.RoleAssignmentRepository
 	// CompanyAdmin memberi role bertanda grant_to_company_admin; Console menolak sync role console.
@@ -55,7 +56,7 @@ type RoleUseCase struct {
 }
 
 func NewRoleUseCase(deps RoleDeps) *RoleUseCase {
-	return &RoleUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &RoleUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // ── Role global (platform) ───────────────────────────────────────────────────
@@ -159,8 +160,8 @@ func (uc *RoleUseCase) ListForCompany(ctx context.Context, actor *principal.Prin
 	return uc.list(ctx, port.RoleListReadQuery{SolutionID: solutionID, CompanyID: &companyID, Search: req.Search, Kind: req.Kind, PaginationParams: req.PaginationParams})
 }
 
-// CreateForCompany membuat custom role milik company. Company wajib subscribe solution
-// (trialing / active) — GATE-SUBSCRIPTION (nonaktif sementara).
+// CreateForCompany membuat custom role milik company. Company harus boleh memakai
+// solution (gate langganan).
 //
 // Required — auth: user (platform admin / member dengan permission role.manage) atau service milik solution | scope: roles:write
 func (uc *RoleUseCase) CreateForCompany(ctx context.Context, actor *principal.Principal, companyID, solutionID string, req dto.CreateRoleRequest) (*dto.RoleResponse, error) {
@@ -170,14 +171,9 @@ func (uc *RoleUseCase) CreateForCompany(ctx context.Context, actor *principal.Pr
 	if err := uc.ensureRoleManage(ctx, actor, companyID, solutionID); err != nil {
 		return nil, err
 	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution.
-	// ok, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, solutionID)
-	// if err != nil {
-	// 	return nil, mapRoleDomainError(err)
-	// }
-	// if !ok {
-	// 	return nil, mapRoleDomainError(domainerr.New(constant.CodeRoleCompanyNotSubscribed))
-	// }
+	if err := uc.deps.Gate.Ensure(ctx, companyID, solutionID); err != nil {
+		return nil, mapRoleDomainError(err)
+	}
 	return uc.create(ctx, entity.NewRoleParams{SolutionID: solutionID, CompanyID: &companyID, Code: req.Code, Name: req.Name, Description: req.Description})
 }
 
@@ -186,7 +182,7 @@ func (uc *RoleUseCase) CreateForCompany(ctx context.Context, actor *principal.Pr
 //
 // Required — auth: user (platform admin / member dengan cid) atau service milik solution | scope: roles:write
 func (uc *RoleUseCase) GetForCompany(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*dto.RoleResponse, error) {
-	r, err := uc.companyVisibleRole(ctx, actor, companyID, roleID)
+	r, err := uc.companyVisibleRole(ctx, actor, accessorOf(actor), companyID, roleID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +193,7 @@ func (uc *RoleUseCase) GetForCompany(ctx context.Context, actor *principal.Princ
 //
 // Required — auth: user (platform admin / member dengan cid) atau service milik solution | scope: roles:write
 func (uc *RoleUseCase) ListHolders(ctx context.Context, actor *principal.Principal, companyID, roleID string) ([]dto.RoleHolderResponse, error) {
-	r, err := uc.companyVisibleRole(ctx, actor, companyID, roleID)
+	r, err := uc.companyVisibleRole(ctx, actor, accessorOf(actor), companyID, roleID)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +209,7 @@ func (uc *RoleUseCase) ListHolders(ctx context.Context, actor *principal.Princip
 //
 // Required — auth: user (platform admin / member dengan cid) atau service milik solution | scope: roles:write
 func (uc *RoleUseCase) ListPermissionsForCompany(ctx context.Context, actor *principal.Principal, companyID, roleID string) ([]dto.RolePermissionResponse, error) {
-	r, err := uc.companyVisibleRole(ctx, actor, companyID, roleID)
+	r, err := uc.companyVisibleRole(ctx, actor, accessorOf(actor), companyID, roleID)
 	if err != nil {
 		return nil, err
 	}
@@ -227,6 +223,9 @@ func (uc *RoleUseCase) UpdateForCompany(ctx context.Context, actor *principal.Pr
 	r, err := uc.manageableRole(ctx, actor, companyID, roleID)
 	if err != nil {
 		return nil, err
+	}
+	if err := uc.deps.Gate.Ensure(ctx, companyID, r.SolutionID); err != nil {
+		return nil, mapRoleDomainError(err)
 	}
 	return uc.update(ctx, r, req, &companyID)
 }
@@ -261,6 +260,9 @@ func (uc *RoleUseCase) ReplaceCompanyRolePermissions(ctx context.Context, actor 
 	if err := uc.ensureRoleManage(ctx, actor, companyID, r.SolutionID); err != nil {
 		return nil, err
 	}
+	if err := uc.deps.Gate.Ensure(ctx, companyID, r.SolutionID); err != nil {
+		return nil, mapRoleDomainError(err)
+	}
 	return uc.replacePermissions(ctx, r, req.Permissions, func(ctx context.Context, added []entity.PermissionGrant) error {
 		return uc.ensureCanGrant(ctx, actor, companyID, r.SolutionID, added)
 	})
@@ -287,8 +289,8 @@ func (uc *RoleUseCase) visibleRole(ctx context.Context, actor *principal.Princip
 }
 
 // companyVisibleRole — role global atau custom milik company, dilihat dari company tersebut.
-func (uc *RoleUseCase) companyVisibleRole(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*entity.Role, error) {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+func (uc *RoleUseCase) companyVisibleRole(ctx context.Context, actor *principal.Principal, a orgservice.Accessor, companyID, roleID string) (*entity.Role, error) {
+	if err := uc.access.EnsureCanAccess(ctx, a, companyID); err != nil {
 		return nil, mapRoleDomainError(err)
 	}
 	r, err := uc.deps.Roles.FindByID(ctx, roleID)
@@ -301,7 +303,8 @@ func (uc *RoleUseCase) companyVisibleRole(ctx context.Context, actor *principal.
 	return r, nil
 }
 
-// manageableRole — ownedRole + permission platform role.manage.
+// manageableRole — ownedRole + permission platform role.manage. Melewati gate di AccessPolicy agar custom
+// role tetap dapat dihapus; perubahan lain memeriksa gate sendiri.
 func (uc *RoleUseCase) manageableRole(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*entity.Role, error) {
 	r, err := uc.ownedRole(ctx, actor, companyID, roleID)
 	if err != nil {
@@ -338,7 +341,7 @@ func (uc *RoleUseCase) ensureCanGrant(ctx context.Context, actor *principal.Prin
 
 // ownedRole — custom role milik company (role global / company lain → 404).
 func (uc *RoleUseCase) ownedRole(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*entity.Role, error) {
-	r, err := uc.companyVisibleRole(ctx, actor, companyID, roleID)
+	r, err := uc.companyVisibleRole(ctx, actor, accessorOf(actor).WithoutGate(), companyID, roleID)
 	if err != nil {
 		return nil, err
 	}

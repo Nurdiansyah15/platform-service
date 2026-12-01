@@ -27,7 +27,7 @@ type CompanyMemberUseCase struct {
 }
 
 func NewCompanyMemberUseCase(deps OrganizationDeps) *CompanyMemberUseCase {
-	return &CompanyMemberUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &CompanyMemberUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // List menampilkan member company beserta data user.
@@ -228,7 +228,11 @@ func (uc *CompanyMemberUseCase) CreateUser(ctx context.Context, actor *principal
 //
 // Required — auth: user (platform admin, atau member dengan permission member.manage) atau service | scope: users:write
 func (uc *CompanyMemberUseCase) Update(ctx context.Context, actor *principal.Principal, companyID, userID string, req dto.UpdateCompanyMemberRequest) (*dto.CompanyMemberResponse, error) {
-	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
+	a := accessorOf(actor)
+	if req.Status != valueobject.MemberStatusActive.String() {
+		a = a.WithoutGate() // menghentikan akses tidak terhalang gate
+	}
+	if err := uc.ensureMemberAdminAs(ctx, actor, a, companyID); err != nil {
 		return nil, err
 	}
 	return uc.changeStatus(ctx, actor, companyID, userID, req.Status)
@@ -239,7 +243,7 @@ func (uc *CompanyMemberUseCase) Update(ctx context.Context, actor *principal.Pri
 //
 // Required — auth: user (platform admin, atau member dengan permission member.manage) atau service | scope: users:write
 func (uc *CompanyMemberUseCase) Remove(ctx context.Context, actor *principal.Principal, companyID, userID string) error {
-	if err := uc.ensureMemberAdmin(ctx, actor, companyID); err != nil {
+	if err := uc.ensureMemberAdminAs(ctx, actor, accessorOf(actor).WithoutGate(), companyID); err != nil {
 		return err
 	}
 	_, err := uc.changeStatus(ctx, actor, companyID, userID, valueobject.MemberStatusInactive.String())
@@ -289,7 +293,11 @@ func (uc *CompanyMemberUseCase) changeStatus(ctx context.Context, actor *princip
 
 // ensureMemberAdmin — ensureCompany + permission platform member.manage.
 func (uc *CompanyMemberUseCase) ensureMemberAdmin(ctx context.Context, actor *principal.Principal, companyID string) error {
-	if err := uc.ensureCompany(ctx, actor, companyID); err != nil {
+	return uc.ensureMemberAdminAs(ctx, actor, accessorOf(actor), companyID)
+}
+
+func (uc *CompanyMemberUseCase) ensureMemberAdminAs(ctx context.Context, actor *principal.Principal, a service.Accessor, companyID string) error {
+	if err := uc.ensureCompanyAs(ctx, a, companyID); err != nil {
 		return err
 	}
 	return ensurePermission(ctx, uc.deps.Admin, actor, companyID, authzconstant.PermMemberManage, authzservice.CompanyScope(companyID))
@@ -297,7 +305,11 @@ func (uc *CompanyMemberUseCase) ensureMemberAdmin(ctx context.Context, actor *pr
 
 // ensureCompany memeriksa hak akses lalu memastikan company ada.
 func (uc *CompanyMemberUseCase) ensureCompany(ctx context.Context, actor *principal.Principal, companyID string) error {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	return uc.ensureCompanyAs(ctx, accessorOf(actor), companyID)
+}
+
+func (uc *CompanyMemberUseCase) ensureCompanyAs(ctx context.Context, a service.Accessor, companyID string) error {
+	if err := uc.access.EnsureCanAccess(ctx, a, companyID); err != nil {
 		return mapCompanyDomainError(err)
 	}
 	if _, err := uc.deps.Companies.FindByID(ctx, companyID); err != nil {

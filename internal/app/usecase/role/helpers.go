@@ -16,6 +16,7 @@ import (
 	"platform-service/internal/domain/role/entity"
 	"platform-service/internal/domain/role/event"
 	solutionconstant "platform-service/internal/domain/solution/constant"
+	subconstant "platform-service/internal/domain/subscription/constant"
 )
 
 func mapRoleDomainError(err error) error {
@@ -24,11 +25,13 @@ func mapRoleDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
+	case subconstant.CodeSubscriptionRequired:
+		return apperror.SubscriptionRequired()
 	case constant.CodeRoleNotFound, solutionconstant.CodeSolutionNotFound, orgconstant.CodeCompanyNotFound:
 		return apperror.NotFound(string(de.Code))
 	case orgconstant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
-	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeRoleSystemImmutable, constant.CodeRoleCompanyNotSubscribed,
+	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, constant.CodeRoleSystemImmutable,
 		authzconstant.CodeAdminPermissionDenied, authzconstant.CodeGrantNotHeld, constant.CodeRoleSyncForbidden:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeRoleCodeDuplicate, constant.CodeRoleScopeInUse, constant.CodeRoleSourceConflict, constant.CodeRoleInUse:

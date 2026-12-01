@@ -38,7 +38,7 @@ Perubahan katalog permission tidak menghasilkan event.
 
 - Event user wajib memuat `user_id` di payload.
 - Aturan ini berada di `eventRoutedToSolution` dan dipakai bersama oleh fan-out dan `GET /events`.
-- Routing tetap berbasis subscription walaupun [GATE-SUBSCRIPTION](catalog-subscription.md#gate-subscription) nonaktif. Event sebelum company berlangganan ikut terkirim setelah ia berlangganan, selama event terjadi setelah endpoint dibuat.
+- Routing tetap berbasis subscription pada semua solution, tidak bergantung pada [gate langganan](catalog-subscription.md#gate-langganan). Event sebelum company berlangganan ikut terkirim setelah ia berlangganan, selama event terjadi setelah endpoint dibuat.
 
 ## Pengiriman
 

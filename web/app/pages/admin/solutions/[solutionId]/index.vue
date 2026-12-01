@@ -209,11 +209,16 @@ async function toggleStatus() {
         </UForm>
       </SectionCard>
 
-      <SectionCard title="Langganan" description="Hanya berlaku bila solution ini mewajibkan langganan.">
+      <SectionCard title="Langganan" description="Apakah company wajib berlangganan untuk memakai solution ini.">
+        <SolutionGateCard
+          class="mb-6"
+          :solution="ctx.solution.value!"
+          @changed="(mode) => ctx.solution.value && ctx.setSolution({ ...ctx.solution.value, access_mode: mode })"
+        />
         <USwitch
           :model-value="ctx.solution.value?.auto_subscribe"
           label="Pasang plan default otomatis"
-          description="Saat company pertama kali membuka solution ini dan belum pernah berlangganan."
+          description="Saat langganan diwajibkan dan company yang belum pernah berlangganan membuka solution ini."
           @update:model-value="setAutoSubscribe"
         />
       </SectionCard>

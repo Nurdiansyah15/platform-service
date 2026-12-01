@@ -455,6 +455,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] Proses otomatis `past_due` dan `expired` (2026-12-01)
 
 - [x] Company berlangganan sendiri, pengajuan plan, daftar lintas company, UI console (2026-12-01, [plan S5](plan/subscription.md#s5--company-berlangganan))
+- [x] Gate per solution, pratinjau, pendaftaran company lama (2026-12-01, [plan S6](plan/subscription.md#s6--gate-per-solution))
 
 ### L5 — Entitlement & Usage (read)
 - [x] (2026-12-01, [plan S4](plan/subscription.md#s4--entitlement--usage)) `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`, override per company, batas pengguna
@@ -502,7 +503,7 @@ Pola sama: usecase + handler + handler test wajib.
 ## Item Terbuka
 
 - ~~Policy akses endpoint company-scoped untuk user~~ — diputuskan di Fase 15: tetap "platform admin atau member aktif"; pembatasan administrasi company dilakukan solution/console lewat `authz/check`.
-- [GATE-SUBSCRIPTION](domain/catalog-subscription.md#gate-subscription): **jangan** dinyalakan dengan membuka komentar; itu mengunci user dari console. Diganti gate per solution, lihat [plan subscription](plan/subscription.md).
+- ~~GATE-SUBSCRIPTION~~ — diganti [gate langganan](domain/catalog-subscription.md#gate-langganan) per solution (2026-12-01, [plan S6](plan/subscription.md#s6--gate-per-solution)).
 - **Implementasi `KeyStore` produksi** (KMS / Vault) — dev & test memakai file lokal / fake.
 
 ### Endpoint pembantu UI console (bukan spec)

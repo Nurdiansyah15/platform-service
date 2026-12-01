@@ -251,19 +251,20 @@ func TestRoleSync_ConcurrentWithCompanyCreate(t *testing.T) {
 	}
 }
 
-// GATE-SUBSCRIPTION (nonaktif sementara): role turunan company_admin hanya untuk company yang
-// berlangganan, dan menyusul saat company berlangganan.
-// func TestRoleSync_GrantToCompanyAdmin_RequiresSubscription(t *testing.T) {
-// 	_, _, company := mustCompanyOwner(t)
-// 	solID, svc := newRoleSyncSolution(t)
-// 	mustSyncRoles(t, solID, svc, roleCatalog("v1", systemRole("admin", true, perm("orders.read", "company"))))
-// 	roleID := roleIDByCode(t, solID, "admin")
-// 	assert.Zero(t, countRoleHolders(t, roleID, company), "backfill tanpa subscription")
-// 	_, _, later := mustCompanyOwner(t)
-// 	assert.Zero(t, countRoleHolders(t, roleID, later), "company baru tanpa subscription")
-//
-// 	mustSubscribe(t, company, mustCreatePlan(t, solID, "basic", nil))
-// 	assert.Equal(t, 1, countRoleHolders(t, roleID, company), "menyusul saat berlangganan")
-// 	assert.Empty(t, listHolders(t, holdersPath(later, "permission", "orders.read"), svc))
-// 	assert.Len(t, listHolders(t, holdersPath(company, "permission", "orders.read"), svc), 1)
-// }
+// Role turunan company_admin pada solution ber-gate hanya untuk company yang boleh memakainya, dan
+// menyusul saat company berlangganan.
+func TestRoleSync_GrantToCompanyAdmin_RequiresSubscription(t *testing.T) {
+	_, _, company := mustCompanyOwner(t)
+	solID, svc := newRoleSyncSolution(t)
+	setGate(t, solID, "subscription")
+	mustSyncRoles(t, solID, svc, roleCatalog("v1", systemRole("admin", true, perm("orders.read", "company"))))
+	roleID := roleIDByCode(t, solID, "admin")
+	assert.Zero(t, countRoleHolders(t, roleID, company), "backfill tanpa subscription")
+	_, _, later := mustCompanyOwner(t)
+	assert.Zero(t, countRoleHolders(t, roleID, later), "company baru tanpa subscription")
+
+	mustSubscribe(t, company, mustCreatePlan(t, solID, "basic", nil))
+	assert.Equal(t, 1, countRoleHolders(t, roleID, company), "menyusul saat berlangganan")
+	assert.Equal(t, 403, testSrv.GET(holdersPath(later, "permission", "orders.read"), svc).Code)
+	assert.Len(t, listHolders(t, holdersPath(company, "permission", "orders.read"), svc), 1)
+}

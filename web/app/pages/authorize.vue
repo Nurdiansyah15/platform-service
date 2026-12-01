@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AuthorizeRequest, AuthorizeResponse } from '~/types/api'
+import type { AppError, AuthorizeRequest, AuthorizeResponse } from '~/types/api'
 
 // SSO console → solution (authorization code + PKCE). Solution mengarahkan user ke sini;
 // console (sudah login) menerbitkan kode sekali pakai lalu mengembalikan user ke
@@ -22,6 +22,8 @@ const params = computed(() => ({
 
 const missing = computed(() => !params.value.solution || !params.value.redirect_uri || !params.value.code_challenge)
 const error = ref('')
+// Company yang wajib berlangganan lebih dulu (SUBSCRIPTION_REQUIRED).
+const unsubscribedId = ref<string | null>(null)
 const busyId = ref<string | null>(null)
 const redirecting = ref(false)
 
@@ -37,6 +39,7 @@ const needsConfirm = ref(false)
 
 async function authorize(companyId?: string) {
   error.value = ''
+  unsubscribedId.value = null
   busyId.value = companyId ?? 'auto'
   const p = params.value
   const body: AuthorizeRequest = {
@@ -53,7 +56,24 @@ async function authorize(companyId?: string) {
     needsConfirm.value = false
     window.location.replace(res.data.redirect_to)
   } catch (err) {
+    if ((err as Partial<AppError>).code === 'SUBSCRIPTION_REQUIRED') {
+      unsubscribedId.value = body.company_id ?? auth.activeCompanyId ?? (auth.companies.length === 1 ? auth.companies[0]!.id : null)
+    }
     error.value = (err as { message?: string }).message || 'Gagal masuk ke aplikasi'
+  } finally {
+    busyId.value = null
+  }
+}
+
+async function openSubscriptions() {
+  const id = unsubscribedId.value!
+  busyId.value = 'subscriptions'
+  try {
+    // Halaman company memerlukan company itu sebagai company aktif console.
+    if (id !== auth.activeCompanyId && !auth.isPlatformAdmin) await auth.switchCompany(id)
+    await navigateTo(`/companies/${id}/subscriptions`)
+  } catch (err) {
+    error.value = (err as { message?: string }).message || 'Gagal membuka langganan'
   } finally {
     busyId.value = null
   }
@@ -128,7 +148,10 @@ onMounted(async () => {
       </div>
 
       <div v-if="missing || error" class="space-y-2">
-        <UButton v-if="error && !missing" block icon="i-lucide-rotate-cw" @click="authorize()">Coba lagi</UButton>
+        <UButton v-if="unsubscribedId" block icon="i-lucide-credit-card" :loading="busyId === 'subscriptions'" @click="openSubscriptions">
+          Lihat langganan
+        </UButton>
+        <UButton v-if="error && !missing" block :variant="unsubscribedId ? 'outline' : 'solid'" icon="i-lucide-rotate-cw" @click="authorize()">Coba lagi</UButton>
         <UButton block color="neutral" variant="ghost" to="/">Kembali ke console</UButton>
       </div>
     </div>

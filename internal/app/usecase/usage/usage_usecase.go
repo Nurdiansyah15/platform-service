@@ -20,6 +20,7 @@ import (
 	clientrepo "platform-service/internal/domain/solutionclient/repository"
 	subconstant "platform-service/internal/domain/subscription/constant"
 	subrepo "platform-service/internal/domain/subscription/repository"
+	subservice "platform-service/internal/domain/subscription/service"
 	"platform-service/internal/domain/usage/constant"
 	"platform-service/internal/domain/usage/entity"
 	usagerepo "platform-service/internal/domain/usage/repository"
@@ -36,8 +37,10 @@ type UsageDeps struct {
 	Benefits      benefitrepo.BenefitRepository
 	Clients       clientrepo.SolutionClientRepository
 	Subscriptions subrepo.SubscriptionRepository
-	Members       orgrepo.CompanyMemberRepository
-	Companies     orgrepo.CompanyRepository
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate      *subservice.Gate
+	Members   orgrepo.CompanyMemberRepository
+	Companies orgrepo.CompanyRepository
 }
 
 type UsageUseCase struct {
@@ -47,7 +50,7 @@ type UsageUseCase struct {
 }
 
 func NewUsageUseCase(deps UsageDeps) *UsageUseCase {
-	return &UsageUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &UsageUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // ReportDelta mencatat pemakaian benefit counter (used = used + quantity).
@@ -201,7 +204,7 @@ func (uc *UsageUseCase) period(ctx context.Context, b *benefitentity.Benefit, co
 		case !isDomainCode(err, subconstant.CodeSubscriptionNotFound):
 			return entity.Period{}, err
 		}
-		// Tidak berlangganan (GATE-SUBSCRIPTION nonaktif): bulan kalender.
+		// Solution open tanpa langganan: bulan kalender.
 	}
 	return usageservice.ResolvePeriod(b.UsageReset, occurredAt, start, end), nil
 }

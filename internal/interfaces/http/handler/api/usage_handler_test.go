@@ -83,9 +83,9 @@ func TestUsage_Report_Forbidden(t *testing.T) {
 	other := newUsageFixture(t)
 	assert.Equal(t, 403, testSrv.POST(usagePath(f.companyID, other.solutionID), body, f.auth).Code, "solution path bukan milik client")
 
-	// GATE-SUBSCRIPTION (nonaktif sementara): AccessPolicy tidak lagi menolak company yang belum subscribe.
-	// unsubscribed := mustCreateCompany(t, adminHeader())
-	// assert.Equal(t, 403, testSrv.POST(usagePath(unsubscribed, f.solutionID), body, f.auth).Code, "company tidak subscribe")
+	unsubscribed := mustCreateCompany(t, adminHeader())
+	setGate(t, f.solutionID, "subscription")
+	assert.Equal(t, 403, testSrv.POST(usagePath(unsubscribed, f.solutionID), body, f.auth).Code, "company tidak berlangganan")
 }
 
 // ── Validasi ─────────────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ func TestUsage_Absolute_Replay(t *testing.T) {
 	assert.True(t, decodeUsage(t, w.Body).Replayed)
 }
 
-// Tanpa subscription (GATE-SUBSCRIPTION nonaktif), benefit billing_period memakai bulan kalender.
+// Solution open tanpa subscription: benefit billing_period memakai bulan kalender.
 func TestUsage_BillingPeriod_WithoutSubscription(t *testing.T) {
 	f := newUsageFixture(t)
 	company := mustCreateCompany(t, adminHeader())

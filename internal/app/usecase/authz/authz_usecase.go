@@ -24,7 +24,7 @@ import (
 	roleentity "platform-service/internal/domain/role/entity"
 	rolerepo "platform-service/internal/domain/role/repository"
 	solutionrepo "platform-service/internal/domain/solution/repository"
-	subrepo "platform-service/internal/domain/subscription/repository"
+	subservice "platform-service/internal/domain/subscription/service"
 )
 
 // SeatReserver memastikan masih ada kursi langganan untuk user (panggil di dalam transaksi, sebelum
@@ -34,19 +34,20 @@ type SeatReserver interface {
 }
 
 type AuthzDeps struct {
-	Console       authzservice.ConsoleSolution
-	Tx            port.Transactor
-	Outbox        port.EventOutbox
-	Assignments   authzrepo.RoleAssignmentRepository
-	Grants        authzrepo.GrantReader
-	Holders       authzrepo.PermissionGrantReader
-	Scopes        *authzservice.ScopeValidator
-	Roles         rolerepo.RoleRepository
-	Members       orgrepo.CompanyMemberRepository
-	Companies     orgrepo.CompanyRepository
-	Subscriptions subrepo.SubscriptionRepository
-	Solutions     solutionrepo.SolutionRepository
-	Query         port.RoleAssignmentQueryReadModel
+	Console     authzservice.ConsoleSolution
+	Tx          port.Transactor
+	Outbox      port.EventOutbox
+	Assignments authzrepo.RoleAssignmentRepository
+	Grants      authzrepo.GrantReader
+	Holders     authzrepo.PermissionGrantReader
+	Scopes      *authzservice.ScopeValidator
+	Roles       rolerepo.RoleRepository
+	Members     orgrepo.CompanyMemberRepository
+	Companies   orgrepo.CompanyRepository
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate      *subservice.Gate
+	Solutions solutionrepo.SolutionRepository
+	Query     port.RoleAssignmentQueryReadModel
 	// RolePermissions — scope_type yang dipakai role (nilai scope wajib saat assign).
 	RolePermissions rolerepo.RolePermissionRepository
 	// Permissions & PermissionGroups — info tampilan (nama, grup) untuk effective permissions.
@@ -67,7 +68,7 @@ type AuthzUseCase struct {
 }
 
 func NewAuthzUseCase(deps AuthzDeps) *AuthzUseCase {
-	return &AuthzUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &AuthzUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // AssignRole memberi role ke user dalam company (spec §2.6): user member active, custom role
@@ -212,7 +213,7 @@ func (uc *AuthzUseCase) Check(ctx context.Context, actor *principal.Principal, r
 }
 
 // CheckBatch memeriksa beberapa permission sekaligus untuk satu user & company.
-// Tidak diizinkan (allowed=false) bila member tidak active atau subscription tidak usable.
+// Tidak diizinkan (allowed=false) bila member tidak active atau company tidak punya akses langganan (solution ber-gate).
 //
 // Required — auth: service (authz:check, solution miliknya) atau user (diri sendiri, tid wajib) | scope: authz:check
 func (uc *AuthzUseCase) CheckBatch(ctx context.Context, actor *principal.Principal, req dto.AuthzCheckBatchRequest) (*dto.AuthzCheckBatchResponse, error) {
@@ -278,17 +279,16 @@ func (uc *AuthzUseCase) resolveTarget(ctx context.Context, actor *principal.Prin
 	return actor.CompanyID, actor.UserID, sol.ID, nil
 }
 
-// effectiveGrants — kosong bila user bukan member active atau company tidak subscribe (usable).
+// effectiveGrants — kosong bila user bukan member active atau company tidak punya akses langganan.
 func (uc *AuthzUseCase) effectiveGrants(ctx context.Context, companyID, userID, solutionID string) ([]entity.Grant, error) {
 	active, err := uc.isActiveMember(ctx, companyID, userID)
 	if err != nil || !active {
 		return nil, err
 	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): grant tidak dikosongkan bila company belum subscribe.
-	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, solutionID)
-	// if err != nil || !usable {
-	// 	return nil, err
-	// }
+	ok, err := uc.deps.Gate.Allowed(ctx, companyID, solutionID)
+	if err != nil || !ok {
+		return nil, err
+	}
 	return uc.deps.Grants.Grants(ctx, companyID, userID, solutionID)
 }
 

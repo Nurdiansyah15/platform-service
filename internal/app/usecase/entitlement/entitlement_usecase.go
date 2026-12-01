@@ -18,19 +18,19 @@ import (
 	orgservice "platform-service/internal/domain/organization/service"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	solutionrepo "platform-service/internal/domain/solution/repository"
-	subrepo "platform-service/internal/domain/subscription/repository"
 	subservice "platform-service/internal/domain/subscription/service"
 	usageservice "platform-service/internal/domain/usage/service"
 )
 
 type EntitlementDeps struct {
-	Benefits      benefitrepo.BenefitRepository
-	Solutions     solutionrepo.SolutionRepository
-	Companies     orgrepo.CompanyRepository
-	Members       orgrepo.CompanyMemberRepository
-	Subscriptions subrepo.SubscriptionRepository
-	Evaluator     *Evaluator
-	Usage         *usageservice.CurrentUsage
+	Benefits  benefitrepo.BenefitRepository
+	Solutions solutionrepo.SolutionRepository
+	Companies orgrepo.CompanyRepository
+	Members   orgrepo.CompanyMemberRepository
+	// Gate menentukan apakah company boleh memakai solution (langganan).
+	Gate      *subservice.Gate
+	Evaluator *Evaluator
+	Usage     *usageservice.CurrentUsage
 }
 
 type EntitlementUseCase struct {
@@ -40,7 +40,7 @@ type EntitlementUseCase struct {
 }
 
 func NewEntitlementUseCase(deps EntitlementDeps) *EntitlementUseCase {
-	return &EntitlementUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &EntitlementUseCase{deps: deps, access: orgservice.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // List menghitung entitlement company atas seluruh benefit solution dari snapshot
@@ -77,7 +77,7 @@ func (uc *EntitlementUseCase) authorize(ctx context.Context, actor *principal.Pr
 	if actor.IsService() && actor.SolutionID != solutionID {
 		return mapEntitlementDomainError(domainerr.New(orgconstant.CodeCompanyAccessDenied))
 	}
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), companyID); err != nil {
 		return mapEntitlementDomainError(err)
 	}
 	if _, err := uc.deps.Companies.FindByID(ctx, companyID); err != nil {

@@ -23,6 +23,9 @@ const (
 	// CodeLicenseManaged — endpoint dinonaktifkan di mode on_prem karena datanya
 	// dikelola lewat license (spec §2.14). Dipetakan ke 403.
 	CodeLicenseManaged Code = "LICENSE_MANAGED"
+
+	// CodeSubscriptionRequired — solution mewajibkan langganan dan company tidak punya akses. 403.
+	CodeSubscriptionRequired Code = "SUBSCRIPTION_REQUIRED"
 )
 
 // Message key lintas domain (key terjemahan di locales/*.json).
@@ -104,6 +107,10 @@ func TooManyRequests(retryAfter time.Duration) *AppError {
 
 func LicenseManaged() *AppError {
 	return New(CodeLicenseManaged, string(CodeLicenseManaged), nil)
+}
+
+func SubscriptionRequired() *AppError {
+	return New(CodeSubscriptionRequired, string(CodeSubscriptionRequired), nil)
 }
 
 func ServiceUnavailable(message string, cause ...error) *AppError {

@@ -75,7 +75,7 @@ func (uc *CompanySubscriptionUseCase) CancelRequest(ctx context.Context, actor *
 	if err != nil {
 		return nil, mapSubscriptionDomainError(err)
 	}
-	if err := uc.sub.access.EnsureCanAccess(ctx, accessorOf(actor), r.CompanyID); err != nil {
+	if err := uc.sub.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), r.CompanyID); err != nil {
 		if isDomainCode(err, orgconstant.CodeCompanyAccessDenied) {
 			err = domainerr.New(constant.CodePlanRequestNotFound)
 		}

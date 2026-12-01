@@ -50,8 +50,8 @@ type OrganizationDeps struct {
 	Sessions sessionrepo.AuthSessionRepository
 	// Lifecycle menyesuaikan subscription saat status company berubah.
 	Lifecycle SubscriptionLifecycle
-	// Subscriptions dipakai AccessPolicy untuk akses token service.
-	Subscriptions service.SubscriptionChecker
+	// Gate dipakai AccessPolicy untuk akses token service.
+	Gate service.SolutionGate
 	// Admin menegakkan permission platform (company.manage, member.manage, branch.manage)
 	// untuk token user pada operasi tulis.
 	Admin *authzservice.CompanyAdminPolicy
@@ -68,7 +68,7 @@ type CompanyUseCase struct {
 }
 
 func NewCompanyUseCase(deps OrganizationDeps) *CompanyUseCase {
-	return &CompanyUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &CompanyUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // Create membuat company baru. Pembuat non-admin otomatis menjadi member active dengan role
@@ -144,7 +144,7 @@ func (uc *CompanyUseCase) List(ctx context.Context, actor *principal.Principal, 
 //
 // Required — auth: user (platform admin, atau member active dengan cid = companyId) | scope: -
 func (uc *CompanyUseCase) Get(ctx context.Context, actor *principal.Principal, companyID string) (*dto.CompanyResponse, error) {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor).WithoutGate(), companyID); err != nil {
 		return nil, mapCompanyDomainError(err)
 	}
 	c, err := uc.deps.Companies.FindByID(ctx, companyID)

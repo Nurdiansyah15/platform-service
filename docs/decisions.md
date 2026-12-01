@@ -66,7 +66,11 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | S5 | Company memakai endpoint sendiri, terpisah dari endpoint platform admin (2026-12-01) | Batasan company (self-service, tanpa force, batal di akhir periode) tidak dapat terlewati lewat field request |
 | S5 | Pengajuan yang gagal dipasang tetap menunggu (2026-12-01) | Admin dapat memperbaiki sebabnya lalu menyetujui lagi |
 | S5 | Plan default otomatis tanpa trial, di transaksi terpisah dari sesi (2026-12-01) | Jatah trial tidak habis tanpa dipilih; urutan kunci sesi tidak terbalik |
-| — | GATE-SUBSCRIPTION dinonaktifkan sementara | Plan belum dipakai sebagai batasan; lihat [detail](domain/catalog-subscription.md#gate-subscription) |
+| S6 | Gate per solution, satu penentu (`Gate`); hanya akses `none` yang ditolak (2026-12-01) | Solution dapat menyediakan mode baca; console tidak pernah terkunci |
+| S6 | Tukar kode SSO yang terkena gate tetap `INVALID_GRANT` (2026-12-01) | Semua kegagalan tukar kode seragam; alasannya sudah terlihat di `authorize` |
+| S6 | Pendaftaran massal melewati company yang pernah berlangganan (2026-12-01) | Pengulangan tidak menghidupkan langganan yang sengaja dihentikan |
+| S6 | Penolakan gate tidak dicatat sebagai `access.denied` (2026-12-01) | Bukan percobaan akses tanpa izin |
+| S6 | Gate tidak membuang role maupun sesi (2026-12-01) | Mematikan gate memulihkan keadaan |
 
 ## Otorisasi
 

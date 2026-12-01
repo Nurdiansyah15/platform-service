@@ -166,7 +166,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	revoker := session.NewRevoker(sessionRepo, outbox)
 	rateLimiter := persistence.NewPostgresRateLimiter(opts.DB)
 	loginGuard := persistence.NewPostgresLoginGuard(opts.DB, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration)
-	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, companyRepo, consoleLocator, subscriptionRepo, outbox)
+	gate := newGate(cfg, opts.DB)
+	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, companyRepo, consoleLocator, gate, outbox)
 
 	webhookCipher, err := crypto.NewAESCipher(cfg.Webhook.SecretKey)
 	if err != nil {
@@ -207,6 +208,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Revoker: revoker, Guard: loginGuard, Passwords: passwords, Tokens: tokenRepo, Identifiers: identifiers, Accounts: recoveryUC, Audit: auditLog,
 	})
 	subscriptionUC := subscription.NewSubscriptionUseCase(subscription.SubscriptionDeps{
+		Console:            consoleLocator,
+		Gate:               gate,
 		Lifecycle:          lifecycle,
 		Trials:             persistence.NewPostgresTrialRepository(opts.DB),
 		Usage:              newCurrentUsage(opts.DB),
@@ -238,6 +241,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		autoSubscriber = subscriptionUC
 	}
 	authUC, err := auth.NewAuthUseCase(auth.AuthDeps{
+		Gate:                gate,
 		AutoSubscriber:      autoSubscriber,
 		Audit:               auditLog,
 		Identifiers:         identifiers,
@@ -255,7 +259,6 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		ConsoleSolutionCode: cfg.Auth.ConsoleSolutionCode,
 		Companies:           companyRepo,
 		Members:             memberRepo,
-		Subscriptions:       subscriptionRepo,
 		Selectable:          subscriptionQuery,
 		Hasher:              hasher,
 		Tokens:              tokenIssuer,
@@ -294,12 +297,11 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		// Member / company tidak lagi active → sesinya dilepas dari company.
 		Sessions:  sessionRepo,
 		Lifecycle: lifecycle,
-		// AccessPolicy: token service hanya untuk company yang subscribe solution-nya
-		// (GATE-SUBSCRIPTION nonaktif sementara).
-		Subscriptions: subscriptionRepo,
-		Admin:         adminPolicy,
-		CompanyAdmin:  companyAdmin,
-		Passwords:     passwords,
+		// AccessPolicy: token service hanya untuk company yang boleh memakai solution-nya.
+		Gate:         gate,
+		Admin:        adminPolicy,
+		CompanyAdmin: companyAdmin,
+		Passwords:    passwords,
 	}
 	companyUC := organization.NewCompanyUseCase(orgDeps)
 	memberUC := organization.NewCompanyMemberUseCase(orgDeps)
@@ -328,6 +330,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Solutions: solutionRepo, Query: permissionQuery,
 	})
 	roleUC := role.NewRoleUseCase(role.RoleDeps{
+		Gate:            gate,
 		CompanyAdmin:    companyAdmin,
 		Console:         consoleLocator,
 		Tx:              transactor,
@@ -339,47 +342,47 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Solutions:       solutionRepo,
 		Companies:       companyRepo,
 		Members:         memberRepo,
-		Subscriptions:   subscriptionRepo,
 		Query:           roleQuery,
 		Assignments:     assignmentRepo,
 		Admin:           adminPolicy,
 	})
 	authzUC := authz.NewAuthzUseCase(authz.AuthzDeps{
-		Seats:         entitlement.NewSeatGuard(benefitRepo, newResolver(cfg, opts.DB), persistence.NewPostgresPlatformUsageRepository(opts.DB)),
-		Console:       consoleLocator,
-		CompanyAdmin:  companyAdmin,
-		Holders:       grantReader,
-		Companies:     companyRepo,
-		Tx:            transactor,
-		Outbox:        outbox,
-		Assignments:   assignmentRepo,
-		Grants:        grantReader,
-		Scopes:        authzservice.NewScopeValidator(branchRepo, scopeTypeRepo),
-		Roles:         roleRepo,
-		Members:       memberRepo,
-		Subscriptions: subscriptionRepo,
-		Solutions:     solutionRepo,
-		Query:         persistence.NewPostgresRoleAssignmentQuery(opts.DB),
-		Admin:         adminPolicy,
+		Gate:         gate,
+		Seats:        entitlement.NewSeatGuard(benefitRepo, newResolver(cfg, opts.DB), persistence.NewPostgresPlatformUsageRepository(opts.DB)),
+		Console:      consoleLocator,
+		CompanyAdmin: companyAdmin,
+		Holders:      grantReader,
+		Companies:    companyRepo,
+		Tx:           transactor,
+		Outbox:       outbox,
+		Assignments:  assignmentRepo,
+		Grants:       grantReader,
+		Scopes:       authzservice.NewScopeValidator(branchRepo, scopeTypeRepo),
+		Roles:        roleRepo,
+		Members:      memberRepo,
+		Solutions:    solutionRepo,
+		Query:        persistence.NewPostgresRoleAssignmentQuery(opts.DB),
+		Admin:        adminPolicy,
 
 		Permissions:      permissionRepo,
 		PermissionGroups: permissionGroupRepo,
 		RolePermissions:  rolePermissionRepo,
 	})
 	entitlementUC := entitlement.NewEntitlementUseCase(entitlement.EntitlementDeps{
-		Benefits:      benefitRepo,
-		Solutions:     solutionRepo,
-		Companies:     companyRepo,
-		Members:       memberRepo,
-		Subscriptions: subscriptionRepo,
-		Evaluator:     newEvaluator(cfg, opts.DB),
-		Usage:         newCurrentUsage(opts.DB),
+		Gate:      gate,
+		Benefits:  benefitRepo,
+		Solutions: solutionRepo,
+		Companies: companyRepo,
+		Members:   memberRepo,
+		Evaluator: newEvaluator(cfg, opts.DB),
+		Usage:     newCurrentUsage(opts.DB),
 	})
 	overrideUC := entitlement.NewOverrideUseCase(entitlement.OverrideDeps{
 		Tx: transactor, Outbox: outbox, Audit: auditLog, Overrides: persistence.NewPostgresOverrideRepository(opts.DB),
 		Benefits: benefitRepo, Companies: companyRepo, Solutions: solutionRepo,
 	})
 	usageUC := usage.NewUsageUseCase(usage.UsageDeps{
+		Gate:          gate,
 		Companies:     companyRepo,
 		Tx:            transactor,
 		Outbox:        outbox,
@@ -453,7 +456,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			Authz:               api.NewAuthzHandler(authzUC),
 			Audit: api.NewAuditHandler(audit.NewAuditUseCase(audit.AuditDeps{
 				Query: persistence.NewPostgresAuditLogQuery(opts.DB), Companies: companyRepo, Admin: adminPolicy,
-				Access: orgservice.NewAccessPolicy(memberRepo, companyRepo, subscriptionRepo),
+				Access: orgservice.NewAccessPolicy(memberRepo, companyRepo, gate),
 			})),
 			Webhook: api.NewWebhookHandler(webhookUC),
 			Dash: api.NewDashboardHandler(dashboard.NewDashboardUseCase(dashboard.DashboardDeps{
@@ -516,7 +519,7 @@ func newRecoveryUseCase(cfg *config.Config, p recoveryParts) *recovery.RecoveryU
 		Mail:               p.Mail,
 		Companies:          companyRepo,
 		Members:            memberRepo,
-		Access:             orgservice.NewAccessPolicy(memberRepo, companyRepo, persistence.NewPostgresSubscriptionRepository(p.DB)),
+		Access:             orgservice.NewAccessPolicy(memberRepo, companyRepo, newGate(cfg, p.DB)),
 		Admin:              authzservice.NewCompanyAdminPolicy(persistence.NewPostgresGrantReader(p.DB), console),
 		Console:            console,
 		Assignments:        persistence.NewPostgresRoleAssignmentRepository(p.DB),
@@ -572,6 +575,10 @@ func NewMailDispatcher(cfg *config.Config, db *sql.DB, logger *slog.Logger, mail
 
 func accessRules(cfg *config.Config) subservice.AccessRules {
 	return subservice.AccessRules{Grace: cfg.Subscription.Grace, ReadOnly: cfg.Subscription.ReadOnly}
+}
+
+func newGate(cfg *config.Config, db *sql.DB) *subservice.Gate {
+	return subservice.NewGate(persistence.NewPostgresSubscriptionRepository(db), accessRules(cfg), cfg.Auth.ConsoleSolutionCode)
 }
 
 func newResolver(cfg *config.Config, db *sql.DB) *entservice.Resolver {

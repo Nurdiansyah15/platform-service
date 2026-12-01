@@ -1406,6 +1406,40 @@ definitions:
       permission:
         type: string
     type: object
+  dto.EnrollFailure:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      error_code:
+        type: string
+    type: object
+  dto.EnrollRequest:
+    properties:
+      dry_run:
+        type: boolean
+      plan_id:
+        type: string
+    required:
+    - plan_id
+    type: object
+  dto.EnrollResponse:
+    properties:
+      companies:
+        description: Companies dibatasi 200 company pertama.
+        items:
+          $ref: '#/definitions/dto.GateCompanyResponse'
+        type: array
+      dry_run:
+        type: boolean
+      enrolled:
+        type: integer
+      failed:
+        items:
+          $ref: '#/definitions/dto.EnrollFailure'
+        type: array
+    type: object
   dto.EntitlementResponse:
     properties:
       aggregation_strategy:
@@ -1525,6 +1559,41 @@ definitions:
         type: string
     required:
     - identifier
+    type: object
+  dto.GateCompanyResponse:
+    properties:
+      ever_subscribed:
+        description: EverSubscribed — pernah berlangganan, sehingga tidak ikut pendaftaran
+          massal.
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role_users:
+        description: RoleUsers — jumlah user yang punya role solution; Sessions —
+          sesi aktif di solution.
+        type: integer
+      sessions:
+        type: integer
+      slug:
+        type: string
+    type: object
+  dto.GatePreviewResponse:
+    properties:
+      access_mode:
+        type: string
+      blocked:
+        description: Blocked dibatasi 200 company pertama.
+        items:
+          $ref: '#/definitions/dto.GateCompanyResponse'
+        type: array
+      blocked_total:
+        type: integer
+      companies_total:
+        type: integer
+      default_plan_id:
+        type: string
     type: object
   dto.HealthResponse:
     properties:
@@ -2425,6 +2494,10 @@ definitions:
         type: string
       status:
         type: string
+      subscription_required:
+        description: SubscriptionRequired — solution mewajibkan langganan; company
+          tidak dapat dipilih sampai berlangganan.
+        type: boolean
     type: object
   dto.SessionResponse:
     properties:
@@ -2438,6 +2511,18 @@ definitions:
         type: string
       solution:
         $ref: '#/definitions/dto.SolutionSummary'
+    type: object
+  dto.SetAccessModeRequest:
+    properties:
+      access_mode:
+        enum:
+        - open
+        - subscription
+        type: string
+      confirm:
+        type: boolean
+    required:
+    - access_mode
     type: object
   dto.SetBenefitValueRequest:
     properties:
@@ -2514,6 +2599,13 @@ definitions:
     type: object
   dto.SolutionResponse:
     properties:
+      access_mode:
+        description: 'AccessMode — open: semua company boleh memakai; subscription:
+          company wajib berlangganan.'
+        enum:
+        - open
+        - subscription
+        type: string
       auto_subscribe:
         description: AutoSubscribe — plan default dipasang otomatis saat company pertama
           membuka solution ber-gate.
@@ -9781,6 +9873,62 @@ paths:
       summary: Update solution
       tags:
       - Solutions
+  /api/v1/solutions/{solutionId}/access-mode:
+    put:
+      consumes:
+      - application/json
+      description: Mewajibkan langganan (subscription) atau tidak (open). 409 bila
+        masih ada company yang akan kehilangan akses dan confirm bukan true; 422 bila
+        belum ada plan default aktif atau solution console.
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Isi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SetAccessModeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GatePreviewResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Set solution access mode
+      tags:
+      - Subscriptions
   /api/v1/solutions/{solutionId}/addons:
     get:
       description: Non-admin hanya melihat add-on aktif dari solution aktif.
@@ -10243,6 +10391,100 @@ paths:
       summary: Create solution client
       tags:
       - Solution Clients
+  /api/v1/solutions/{solutionId}/enroll:
+    post:
+      consumes:
+      - application/json
+      description: Membuat langganan bagi company aktif yang memakai solution (ada
+        role atau sesi) tetapi belum pernah berlangganan. dry_run hanya melaporkan.
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Isi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EnrollRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.EnrollResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Enroll existing companies
+      tags:
+      - Subscriptions
+  /api/v1/solutions/{solutionId}/gate-preview:
+    get:
+      description: Company yang memakai solution tetapi tidak akan punya akses bila
+        langganan diwajibkan.
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GatePreviewResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Preview subscription gate
+      tags:
+      - Subscriptions
   /api/v1/solutions/{solutionId}/permission-groups:
     get:
       parameters:

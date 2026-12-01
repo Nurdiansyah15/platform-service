@@ -128,17 +128,18 @@ func mapError(err error) *httpError {
 }
 
 var statusByCode = map[appErr.Code]int{
-	appErr.CodeBadRequest:          http.StatusBadRequest,
-	appErr.CodeUnprocessable:       http.StatusUnprocessableEntity,
-	appErr.CodeUnauthorized:        http.StatusUnauthorized,
-	appErr.CodeForbidden:           http.StatusForbidden,
-	appErr.CodeLicenseManaged:      http.StatusForbidden,
-	appErr.CodeNotFound:            http.StatusNotFound,
-	appErr.CodeRouteNotFound:       http.StatusNotFound,
-	appErr.CodeConflict:            http.StatusConflict,
-	appErr.CodeTooManyRequests:     http.StatusTooManyRequests,
-	appErr.CodeServiceUnavailable:  http.StatusServiceUnavailable,
-	appErr.CodeUpstreamUnavailable: http.StatusBadGateway,
+	appErr.CodeBadRequest:           http.StatusBadRequest,
+	appErr.CodeUnprocessable:        http.StatusUnprocessableEntity,
+	appErr.CodeUnauthorized:         http.StatusUnauthorized,
+	appErr.CodeForbidden:            http.StatusForbidden,
+	appErr.CodeLicenseManaged:       http.StatusForbidden,
+	appErr.CodeSubscriptionRequired: http.StatusForbidden,
+	appErr.CodeNotFound:             http.StatusNotFound,
+	appErr.CodeRouteNotFound:        http.StatusNotFound,
+	appErr.CodeConflict:             http.StatusConflict,
+	appErr.CodeTooManyRequests:      http.StatusTooManyRequests,
+	appErr.CodeServiceUnavailable:   http.StatusServiceUnavailable,
+	appErr.CodeUpstreamUnavailable:  http.StatusBadGateway,
 }
 
 func mapAppError(err *appErr.AppError) *httpError {

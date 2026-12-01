@@ -46,9 +46,9 @@ func (f fakeCompanies) FindByID(_ context.Context, id string) (*entity.Company, 
 	return nil, domainerr.New(constant.CodeCompanyNotFound)
 }
 
-type fakeSubs map[string]bool
+type fakeGate map[string]bool
 
-func (f fakeSubs) HasUsable(_ context.Context, companyID, solutionID string) (bool, error) {
+func (f fakeGate) Allowed(_ context.Context, companyID, solutionID string) (bool, error) {
 	return f[companyID+"/"+solutionID], nil
 }
 
@@ -58,7 +58,7 @@ func TestAccessPolicy(t *testing.T) {
 		"c1/invited":  {CompanyID: "c1", UserID: "invited", Status: valueobject.MemberStatusInvited, JoinedAt: time.Now()},
 		"c1/inactive": {CompanyID: "c1", UserID: "inactive", Status: valueobject.MemberStatusInactive, JoinedAt: time.Now()},
 	}
-	policy := service.NewAccessPolicy(members, fakeCompanies{"c1": valueobject.CompanyStatusActive}, fakeSubs{"c1/sol-a": true})
+	policy := service.NewAccessPolicy(members, fakeCompanies{"c1": valueobject.CompanyStatusActive}, fakeGate{"c1/sol-a": true})
 
 	tests := []struct {
 		name string
@@ -73,9 +73,9 @@ func TestAccessPolicy(t *testing.T) {
 		{"member inactive", service.Accessor{UserID: "inactive", ActiveCompanyID: "c1"}, constant.CodeCompanyAccessDenied},
 		{"bukan member", service.Accessor{UserID: "stranger", ActiveCompanyID: "c1"}, constant.CodeCompanyAccessDenied},
 		{"service, company subscribe solution", service.Accessor{ServiceSolutionID: "sol-a"}, ""},
-		// GATE-SUBSCRIPTION (nonaktif sementara): token service boleh mengakses company mana pun.
-		// {"service, company tidak subscribe", service.Accessor{ServiceSolutionID: "sol-b"}, constant.CodeCompanyAccessDenied},
-		{"service, company tidak subscribe", service.Accessor{ServiceSolutionID: "sol-b"}, ""},
+		{"service, company tidak punya akses", service.Accessor{ServiceSolutionID: "sol-b"}, constant.CodeCompanyAccessDenied},
+		{"service, gate dilewati", service.Accessor{ServiceSolutionID: "sol-b"}.WithoutGate(), ""},
+		{"user tidak terpengaruh WithoutGate", service.Accessor{UserID: "stranger", ActiveCompanyID: "c1"}.WithoutGate(), constant.CodeCompanyAccessDenied},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestAccessPolicy(t *testing.T) {
 func TestAccessPolicy_CompanyNotActive(t *testing.T) {
 	members := fakeMembers{"c1/active": {CompanyID: "c1", UserID: "active", Status: valueobject.MemberStatusActive}}
 	for _, st := range []valueobject.CompanyStatus{valueobject.CompanyStatusSuspended, valueobject.CompanyStatusClosed} {
-		policy := service.NewAccessPolicy(members, fakeCompanies{"c1": st}, fakeSubs{})
+		policy := service.NewAccessPolicy(members, fakeCompanies{"c1": st}, fakeGate{"c1/sol": true})
 		ensure := func(a service.Accessor) error { return policy.EnsureCanAccess(context.Background(), a, "c1") }
 
 		testhelper.AssertDomainError(t, ensure(service.Accessor{UserID: "active", ActiveCompanyID: "c1"}), constant.CodeCompanyNotActive)

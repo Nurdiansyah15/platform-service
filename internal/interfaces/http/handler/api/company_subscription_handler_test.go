@@ -573,8 +573,8 @@ func TestSubscription_ListAll(t *testing.T) {
 
 type autoFixture struct {
 	companyFixture
-	code string
-	tok  tokenPair
+	code, email string
+	tok         tokenPair
 }
 
 func newAutoFixture(t *testing.T) autoFixture {
@@ -588,8 +588,8 @@ func newAutoFixture(t *testing.T) autoFixture {
 	exec(t, `UPDATE solutions SET access_mode = 'subscription' WHERE id = $1`, f.solutionID)
 	email := testhelper.UniqueEmail("auto")
 	user := mustCreateUser(t, email)
+	f.tok, f.email = mustLogin(t, email, f.code), email // belum menjadi member, sehingga sesi tanpa company
 	require.Equal(t, 201, testSrv.POST(membersPath(f.companyID), map[string]any{"user_id": user}, adminHeader()).Code)
-	f.tok = mustLogin(t, email, f.code)
 	return f
 }
 
@@ -609,7 +609,9 @@ func TestAutoSubscribe_OnSwitchCompany(t *testing.T) {
 
 	// Yang pernah berlangganan tidak dipasang lagi.
 	mustPostSub(t, st.Subscription.ID, "cancel", nil)
-	assert.Equal(t, 200, f.sw(t))
+	f.tok = mustLogin(t, f.email, f.code)
+	assert.Nil(t, f.tok.CompanyID)
+	assert.Equal(t, 403, f.sw(t))
 	assert.Nil(t, f.state(t, f.ownerH).Subscription)
 }
 
@@ -621,7 +623,11 @@ func TestAutoSubscribe_Conditions(t *testing.T) {
 	} {
 		f := newAutoFixture(t)
 		exec(t, q, f.solutionID)
-		assert.Equal(t, 200, f.sw(t), name)
+		want := 403
+		if name == "open" {
+			want = 200
+		}
+		assert.Equal(t, want, f.sw(t), name)
 		assert.Nil(t, f.state(t, f.ownerH).Subscription, name)
 	}
 }
@@ -632,8 +638,8 @@ func TestAutoSubscribe_ConcurrentFirstUsers(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		email := testhelper.UniqueEmail("auto")
 		user := mustCreateUser(t, email)
-		require.Equal(t, 201, testSrv.POST(membersPath(f.companyID), map[string]any{"user_id": user}, adminHeader()).Code)
 		toks = append(toks, mustLogin(t, email, f.code))
+		require.Equal(t, 201, testSrv.POST(membersPath(f.companyID), map[string]any{"user_id": user}, adminHeader()).Code)
 	}
 	var wg sync.WaitGroup
 	for _, tok := range toks {

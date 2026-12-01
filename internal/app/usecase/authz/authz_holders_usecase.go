@@ -38,14 +38,13 @@ func (uc *AuthzUseCase) PermissionHolders(ctx context.Context, actor *principal.
 	if err != nil {
 		return nil, dto.Meta{}, mapAuthzDomainError(err)
 	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): kosong bila company tidak subscribe (= effectiveGrants).
-	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, solutionID)
-	// if err != nil {
-	// 	return nil, dto.Meta{}, mapAuthzDomainError(err)
-	// }
-	// if !usable {
-	// 	return []dto.PermissionHolderResponse{}, dto.NewMeta(1, holdersDefaultLimit, 0), nil
-	// }
+	allowed, err := uc.deps.Gate.Allowed(ctx, companyID, solutionID)
+	if err != nil {
+		return nil, dto.Meta{}, mapAuthzDomainError(err)
+	}
+	if !allowed { // = effectiveGrants
+		return []dto.PermissionHolderResponse{}, dto.NewMeta(1, holdersDefaultLimit, 0), nil
+	}
 
 	// Urut user (nama, ID), sehingga grant satu user selalu berurutan.
 	rows, err := uc.deps.Holders.PermissionGrants(ctx, companyID, solutionID, req.Permission)

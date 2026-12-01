@@ -35,10 +35,6 @@ func TestPostgresSubscriptionRepositories(t *testing.T) {
 		snapshots := persistence.NewPostgresSnapshotRepository(testDB)
 		terms := entity.PlanTerms{PlanID: p.ID, SolutionID: solutionID, CycleID: p.Cycles[0].ID, CycleCode: p.Cycles[0].Code, Months: p.Cycles[0].Months, Price: p.Cycles[0].Price, Currency: p.Currency}
 
-		ok, err := subs.HasUsable(ctx, tn.ID, solutionID)
-		require.NoError(t, err)
-		assert.False(t, ok)
-
 		s, err := entity.NewSubscription(entity.NewSubscriptionParams{CompanyID: tn.ID, Plan: terms}, time.Now())
 		require.NoError(t, err)
 		require.NoError(t, subs.Save(ctx, s))
@@ -46,9 +42,6 @@ func TestPostgresSubscriptionRepositories(t *testing.T) {
 		got, err := subs.FindByID(ctx, s.ID)
 		require.NoError(t, err)
 		assert.Equal(t, "1000.00", got.PriceAtPurchase.String())
-		ok, err = subs.HasUsable(ctx, tn.ID, solutionID)
-		require.NoError(t, err)
-		assert.True(t, ok)
 
 		// Snapshot plan: replace mengganti isi; NULLS NOT DISTINCT menolak duplikat benefit plan.
 		row := entity.BenefitSnapshot{ID: "00000000-0000-0000-0000-00000000000a", SubscriptionID: s.ID, BenefitID: benefit.ID, Value: json.RawMessage(`1`), CreatedAt: time.Now()}

@@ -47,6 +47,8 @@ const ACTIONS: Record<string, string> = {
   'client.secret_rotated': 'Secret client diganti',
   'solution.created': 'Solution dibuat',
   'solution.updated': 'Solution diubah',
+  'solution.access_mode_changed': 'Mode akses solution diubah',
+  'solution.companies_enrolled': 'Company didaftarkan ke plan',
   'webhook_endpoint.created': 'Webhook dibuat',
   'webhook_endpoint.updated': 'Webhook diubah',
   'webhook_endpoint.deleted': 'Webhook dihapus',

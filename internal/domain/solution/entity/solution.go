@@ -26,6 +26,8 @@ type Solution struct {
 	BenefitCatalogVersion    *string
 	// AutoSubscribe — plan default dipasang otomatis saat company pertama membuka solution ber-gate.
 	AutoSubscribe bool
+	// AccessMode — open: langganan tidak diwajibkan; subscription: wajib berlangganan (lihat Gate).
+	AccessMode valueobject.AccessMode
 	// LaunchURL — halaman awal solution yang dibuka dari launcher / menu apps console.
 	LaunchURL *string
 	IconURL   *string
@@ -80,6 +82,7 @@ func NewSolution(p NewSolutionParams) (*Solution, error) {
 		Name:         name,
 		Description:  normalizeOptional(p.Description),
 		Status:       status,
+		AccessMode:   valueobject.AccessModeOpen,
 		RedirectURIs: []string{},
 		CreatedAt:    now,
 		UpdatedAt:    now,
@@ -119,6 +122,11 @@ func (s *Solution) SetAutoSubscribe(v *bool, now time.Time) {
 	if v != nil {
 		s.AutoSubscribe, s.UpdatedAt = *v, now.UTC()
 	}
+}
+
+// RequiresSubscription — solution ber-gate.
+func (s *Solution) RequiresSubscription() bool {
+	return s.AccessMode == valueobject.AccessModeSubscription
 }
 
 // SetLinks memvalidasi lalu mengganti tautan aplikasi solution (lihat AppLinks).

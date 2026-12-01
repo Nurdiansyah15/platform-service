@@ -10015,6 +10015,94 @@
                 }
             }
         },
+        "/api/v1/solutions/{solutionId}/access-mode": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mewajibkan langganan (subscription) atau tidak (open). 409 bila masih ada company yang akan kehilangan akses dan confirm bukan true; 422 bila belum ada plan default aktif atau solution console.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Set solution access mode",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Isi",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SetAccessModeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GatePreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/solutions/{solutionId}/addons": {
             "get": {
                 "security": [
@@ -10720,6 +10808,158 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.SolutionClientWithSecretResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/solutions/{solutionId}/enroll": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Membuat langganan bagi company aktif yang memakai solution (ada role atau sesi) tetapi belum pernah berlangganan. dry_run hanya melaporkan.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Enroll existing companies",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Isi",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.EnrollRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.EnrollResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/solutions/{solutionId}/gate-preview": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Company yang memakai solution tetapi tidak akan punya akses bila langganan diwajibkan.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Subscriptions"
+                ],
+                "summary": "Preview subscription gate",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GatePreviewResponse"
                                         }
                                     }
                                 }
@@ -15956,6 +16196,58 @@
                 }
             }
         },
+        "dto.EnrollFailure": {
+            "type": "object",
+            "properties": {
+                "company_id": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "error_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.EnrollRequest": {
+            "type": "object",
+            "required": [
+                "plan_id"
+            ],
+            "properties": {
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "plan_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.EnrollResponse": {
+            "type": "object",
+            "properties": {
+                "companies": {
+                    "description": "Companies dibatasi 200 company pertama.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GateCompanyResponse"
+                    }
+                },
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "enrolled": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.EnrollFailure"
+                    }
+                }
+            }
+        },
         "dto.EntitlementResponse": {
             "type": "object",
             "properties": {
@@ -16123,6 +16415,55 @@
                     "description": "Solution — code solution asal (opsional): nama di email dan tombol kembali.",
                     "type": "string",
                     "maxLength": 100
+                }
+            }
+        },
+        "dto.GateCompanyResponse": {
+            "type": "object",
+            "properties": {
+                "ever_subscribed": {
+                    "description": "EverSubscribed — pernah berlangganan, sehingga tidak ikut pendaftaran massal.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "role_users": {
+                    "description": "RoleUsers — jumlah user yang punya role solution; Sessions — sesi aktif di solution.",
+                    "type": "integer"
+                },
+                "sessions": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GatePreviewResponse": {
+            "type": "object",
+            "properties": {
+                "access_mode": {
+                    "type": "string"
+                },
+                "blocked": {
+                    "description": "Blocked dibatasi 200 company pertama.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GateCompanyResponse"
+                    }
+                },
+                "blocked_total": {
+                    "type": "integer"
+                },
+                "companies_total": {
+                    "type": "integer"
+                },
+                "default_plan_id": {
+                    "type": "string"
                 }
             }
         },
@@ -17418,6 +17759,10 @@
                 },
                 "status": {
                     "type": "string"
+                },
+                "subscription_required": {
+                    "description": "SubscriptionRequired — solution mewajibkan langganan; company tidak dapat dipilih sampai berlangganan.",
+                    "type": "boolean"
                 }
             }
         },
@@ -17438,6 +17783,24 @@
                 },
                 "solution": {
                     "$ref": "#/definitions/dto.SolutionSummary"
+                }
+            }
+        },
+        "dto.SetAccessModeRequest": {
+            "type": "object",
+            "required": [
+                "access_mode"
+            ],
+            "properties": {
+                "access_mode": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "subscription"
+                    ]
+                },
+                "confirm": {
+                    "type": "boolean"
                 }
             }
         },
@@ -17554,6 +17917,14 @@
         "dto.SolutionResponse": {
             "type": "object",
             "properties": {
+                "access_mode": {
+                    "description": "AccessMode — open: semua company boleh memakai; subscription: company wajib berlangganan.",
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "subscription"
+                    ]
+                },
                 "auto_subscribe": {
                     "description": "AutoSubscribe — plan default dipasang otomatis saat company pertama membuka solution ber-gate.",
                     "type": "boolean"

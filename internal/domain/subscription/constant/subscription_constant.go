@@ -23,6 +23,11 @@ const (
 	CodePlanRequestDecided            domainerr.Code = "DOMAIN_PLAN_REQUEST_DECIDED"
 	CodePlanRequestReasonRequired     domainerr.Code = "DOMAIN_PLAN_REQUEST_REASON_REQUIRED"
 	CodePlanRequestNotNeeded          domainerr.Code = "DOMAIN_PLAN_REQUEST_NOT_NEEDED"
+	// CodeSubscriptionRequired — solution mewajibkan langganan dan akses company none.
+	CodeSubscriptionRequired          domainerr.Code = "DOMAIN_SUBSCRIPTION_REQUIRED"
+	CodeGateConsole                   domainerr.Code = "DOMAIN_GATE_CONSOLE"
+	CodeGateNoDefaultPlan             domainerr.Code = "DOMAIN_GATE_NO_DEFAULT_PLAN"
+	CodeGateConfirmRequired           domainerr.Code = "DOMAIN_GATE_CONFIRM_REQUIRED"
 	CodeSubscriptionCompanyInactive   domainerr.Code = "DOMAIN_SUBSCRIPTION_COMPANY_INACTIVE"
 	CodeSubscriptionPersistenceFailed domainerr.Code = "DOMAIN_SUBSCRIPTION_PERSISTENCE_FAILED"
 	CodeSubscriptionQueryFailed       domainerr.Code = "DOMAIN_SUBSCRIPTION_QUERY_FAILED"

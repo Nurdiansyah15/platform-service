@@ -84,5 +84,5 @@ companies ──< usage_records, company_usage >── benefits
 ## Status saat ini
 
 - Domain identitas, katalog, subscription, entitlement, otorisasi, dan webhook sudah berjalan, dengan sebagian endpoint pengelolaan yang belum ada (lihat [roadmap](roadmap.md)).
-- **Syarat subscription sedang dinonaktifkan.** Semua company aktif dapat memakai semua solution. Lihat [GATE-SUBSCRIPTION](domain/catalog-subscription.md#gate-subscription).
+- **Langganan diwajibkan per solution.** Solution `open` (default) dapat dipakai semua company aktif; solution ber-`access_mode = subscription` hanya oleh company yang berlangganan. Lihat [gate langganan](domain/catalog-subscription.md#gate-langganan).
 - **Mode `on_prem` belum siap dipakai.** Verifikasi lisensi belum diimplementasikan. Lihat [licensing](domain/licensing.md).

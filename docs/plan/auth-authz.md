@@ -81,7 +81,7 @@ Login dan sesi per solution, JWT RS256 + JWKS, refresh ber-rotasi, SSO PKCE, swi
 | K6 | Reset admin menghasilkan **link sekali pakai**, bukan password sementara | Admin tidak pernah tahu password; tidak perlu `must_change_password`. Link dapat diserahkan langsung ke user tanpa email |
 | K7 | Token hanya memuat company aktif, tanpa konteks aplikasi lain (branch, outlet, proyek) | Konteks tampilan milik solution; hak diperiksa lewat scope |
 | K8 | Hash tetap bcrypt | Tidak ada kebutuhan impor hash dari sistem lain |
-| K9 | Routing event tetap berbasis subscription walau GATE-SUBSCRIPTION nonaktif | Aturan spec; data company tidak tersebar ke solution yang tidak dipakai. Company yang memakai solution perlu subscription agar event-nya terkirim |
+| K9 | Routing event tetap berbasis subscription walau solution `open` | Aturan spec; data company tidak tersebar ke solution yang tidak dipakai. Company yang memakai solution perlu subscription agar event-nya terkirim |
 | K10 | Platform tidak memuat kode role/permission solution selain console | Aplikasi baru cukup sync katalog, tanpa perubahan platform |
 | K11 | Kebijakan keamanan (password, lockout, rate limit) berlaku global lewat config | Satu akun dipakai lintas aplikasi; kebijakan terlemah menjadi celah semuanya |
 
@@ -135,7 +135,7 @@ Selesai 2026-11-30.
 - Aturan A1 tentang scope terpakai berlaku; satu pelanggaran menolak seluruh sync.
 - `grant_to_company_admin` **opsional dan dipilih setiap solution** (default `false`). Tanpa penanda itu, admin aplikasi ditunjuk lewat assignment biasa. Role yang ditandai hanya boleh memuat permission level company, dan hanya satu per solution. Solution console ditolak: role-nya dimiliki seeder.
 - **Pemberian otomatis:** saat seseorang menerima `company_admin`, role tersebut dari semua solution aktif ikut diberikan dalam transaksi yang sama. Sync yang pertama kali menandai role juga memberikannya ke semua pemegang `company_admin` yang ada. Sync berikutnya tidak memberi ulang, agar pencabutan manual tidak dibatalkan.
-- Titik pemberian otomatis diberi penanda GATE-SUBSCRIPTION beserta kode siap pakai. Saat gate aktif, role hanya untuk solution yang dilanggan dan menyusul saat company berlangganan.
+- Pada solution ber-gate (subscription S6), role hanya untuk solution yang dilanggan dan menyusul saat company berlangganan.
 
 #### Assignment massal
 

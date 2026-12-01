@@ -19,6 +19,7 @@ import (
 	"platform-service/internal/domain/authz/valueobject"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
+	orgservice "platform-service/internal/domain/organization/service"
 	roleconstant "platform-service/internal/domain/role/constant"
 	roleentity "platform-service/internal/domain/role/entity"
 )
@@ -29,10 +30,15 @@ import (
 //
 // Required — auth: user (platform admin / member dengan permission role.assign di scope tsb) atau service milik solution role | scope: roles:write
 func (uc *AuthzUseCase) BulkAssign(ctx context.Context, actor *principal.Principal, companyID string, req dto.BulkRoleAssignmentRequest) (*dto.BulkRoleAssignmentResponse, error) {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, cleanupAccessor(actor), companyID); err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
-	r, err := uc.roleForAssign(ctx, actor, companyID, req.RoleID)
+	// Mencabut tidak terhalang gate.
+	load := uc.assignableRole
+	if req.Operation == dto.BulkOperationAssign {
+		load = uc.roleForAssign
+	}
+	r, err := load(ctx, actor, companyID, req.RoleID)
 	if err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
@@ -135,7 +141,7 @@ func (uc *AuthzUseCase) bulkOne(ctx context.Context, actor *principal.Principal,
 // Required — auth: user (platform admin / member dengan permission role.assign di scope tsb) atau service | scope: roles:write
 func (uc *AuthzUseCase) ReplaceAssignments(ctx context.Context, actor *principal.Principal, companyID, userID string,
 	q dto.SolutionFilterQuery, req dto.ReplaceRoleAssignmentsRequest) ([]dto.RoleAssignmentDetailResponse, error) {
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), companyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, cleanupAccessor(actor), companyID); err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
 	solutionID, err := uc.targetSolution(ctx, actor, q)
@@ -279,7 +285,7 @@ func (uc *AuthzUseCase) visibleAssignment(ctx context.Context, actor *principal.
 	if err != nil {
 		return nil, mapAuthzDomainError(err)
 	}
-	if err := uc.access.EnsureCanAccess(ctx, accessorOf(actor), a.CompanyID); err != nil {
+	if err := uc.access.EnsureCanAccess(ctx, cleanupAccessor(actor), a.CompanyID); err != nil {
 		if isDomainCode(err, orgconstant.CodeCompanyAccessDenied) {
 			return nil, notFound
 		}
@@ -306,9 +312,27 @@ func toAssignmentResponse(a *entity.RoleAssignment) *dto.RoleAssignmentResponse 
 	}
 }
 
-// roleForAssign memuat role yang boleh diberikan di company: custom role hanya di company
-// pemilik; token service hanya role solution-nya.
+// cleanupAccessor — jalur yang dapat mencabut role melewati gate di AccessPolicy; pemberian tetap
+// terkena gate di roleForAssign.
+func cleanupAccessor(actor *principal.Principal) orgservice.Accessor {
+	return accessorOf(actor).WithoutGate()
+}
+
+// roleForAssign — assignableRole, dan company boleh memakai solution role (gate langganan).
 func (uc *AuthzUseCase) roleForAssign(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*roleentity.Role, error) {
+	r, err := uc.assignableRole(ctx, actor, companyID, roleID)
+	if err != nil {
+		return nil, err
+	}
+	if err := uc.deps.Gate.Ensure(ctx, companyID, r.SolutionID); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// assignableRole memuat role yang boleh diberikan di company: custom role hanya di company
+// pemilik; token service hanya role solution-nya.
+func (uc *AuthzUseCase) assignableRole(ctx context.Context, actor *principal.Principal, companyID, roleID string) (*roleentity.Role, error) {
 	r, err := uc.deps.Roles.FindByID(ctx, roleID)
 	if err != nil {
 		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
@@ -319,14 +343,6 @@ func (uc *AuthzUseCase) roleForAssign(ctx context.Context, actor *principal.Prin
 	if (!r.IsGlobal() && !r.IsOwnedBy(companyID)) || (actor.IsService() && actor.SolutionID != r.SolutionID) {
 		return nil, domainerr.New(constant.CodeAssignmentRoleUnavailable)
 	}
-	// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution role.
-	// usable, err := uc.deps.Subscriptions.HasUsable(ctx, companyID, r.SolutionID)
-	// if err != nil {
-	// 	return nil, err
-	// }
-	// if !usable {
-	// 	return nil, domainerr.New(constant.CodeAssignmentNotSubscribed)
-	// }
 	return r, nil
 }
 

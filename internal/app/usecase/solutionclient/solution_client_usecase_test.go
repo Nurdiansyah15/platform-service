@@ -15,6 +15,7 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	solconstant "platform-service/internal/domain/solution/constant"
 	solentity "platform-service/internal/domain/solution/entity"
+	solvo "platform-service/internal/domain/solution/valueobject"
 	"platform-service/internal/domain/solutionclient/constant"
 	"platform-service/internal/domain/solutionclient/entity"
 )
@@ -49,6 +50,9 @@ func (r *fakeSolutionRepo) FindByID(_ context.Context, id string) (*solentity.So
 		return r.s, nil
 	}
 	return nil, domainerr.New(solconstant.CodeSolutionNotFound)
+}
+func (r *fakeSolutionRepo) SetAccessMode(context.Context, string, solvo.AccessMode) error {
+	return nil
 }
 func (r *fakeSolutionRepo) LockCatalog(context.Context, string) error { return nil }
 func (r *fakeSolutionRepo) FindByIDForUpdate(ctx context.Context, id string) (*solentity.Solution, error) {

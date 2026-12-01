@@ -39,11 +39,11 @@ func mapSubscriptionDomainError(err error) error {
 	case orgconstant.CodeCompanyAccessDenied, orgconstant.CodeCompanyNotActive, authzconstant.CodeAdminPermissionDenied:
 		return apperror.Forbidden(string(de.Code))
 	case constant.CodeSubscriptionAlreadyLive, constant.CodeSubscriptionNotLive, constant.CodeSubscriptionTrialUsed, constant.CodePlanRequestPending, constant.CodePlanRequestDecided,
-		constant.CodeSubscriptionScheduleInvalid, constant.CodeSubscriptionNoScheduledChange, constant.CodeSubscriptionNotReactivatable, constant.CodeSubscriptionAddonAlreadyActive:
+		constant.CodeSubscriptionScheduleInvalid, constant.CodeSubscriptionNoScheduledChange, constant.CodeSubscriptionNotReactivatable, constant.CodeSubscriptionAddonAlreadyActive, constant.CodeGateConfirmRequired:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeSubscriptionPlanNotSelectable, constant.CodePlanRequestReasonRequired, constant.CodePlanRequestNotNeeded,
 		constant.CodeSubscriptionPeriodInvalid, constant.CodeSubscriptionTrialUnavailable, pricingconstant.CodePriceInvalid, constant.CodeSubscriptionStatusInvalid, constant.CodeSubscriptionSamePlan, constant.CodeSubscriptionPlanUnavailable, constant.CodeSubscriptionCycleUnavailable,
-		constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionAddonUnavailable, constant.CodeSubscriptionAddonQuantity:
+		constant.CodeGateConsole, constant.CodeGateNoDefaultPlan, constant.CodeSubscriptionCompanyInactive, constant.CodeSubscriptionAddonUnavailable, constant.CodeSubscriptionAddonQuantity:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)

@@ -76,7 +76,7 @@ type SubscriptionQueryReadModel interface {
 	GetSubscription(ctx context.Context, id string) (*SubscriptionReadItem, error)
 	ListSubscriptionAddons(ctx context.Context, subscriptionID string) ([]SubscriptionAddonReadItem, error)
 	GetSubscriptionAddon(ctx context.Context, id string) (*SubscriptionAddonReadItem, error)
-	ListSelectableCompanies(ctx context.Context, userID, solutionID string) ([]SelectableCompanyReadItem, error)
+	ListSelectableCompanies(ctx context.Context, userID string) ([]SelectableCompanyReadItem, error)
 }
 
 type PlanRequestListReadQuery struct {

@@ -4,14 +4,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	// "github.com/stretchr/testify/require" // dipakai TestServiceAccess_CompanyNotSubscribed (GATE-SUBSCRIPTION)
+	"github.com/stretchr/testify/require"
 
 	"platform-service/internal/testhelper"
 )
 
-// Akses token service ke endpoint company & organisasi (spec §2.8): hanya untuk company
-// yang subscribe solution client, dan sesuai scope.
-// GATE-SUBSCRIPTION (nonaktif sementara): syarat subscribe tidak diterapkan, hanya scope.
+// Akses token service ke endpoint company & organisasi (spec §2.8): sesuai scope, dan
+// bila solution ber-gate hanya untuk company yang boleh memakainya.
 
 func TestServiceAccess_CompanyEndpoints(t *testing.T) {
 	f := newSubFixture(t)
@@ -31,19 +30,19 @@ func TestServiceAccess_CompanyEndpoints(t *testing.T) {
 	assert.Equal(t, 403, testSrv.GET("/api/v1/companies", reader).Code)
 }
 
-// GATE-SUBSCRIPTION (nonaktif sementara): token service boleh mengakses company mana pun.
-// func TestServiceAccess_CompanyNotSubscribed(t *testing.T) {
-// 	f := newSubFixture(t) // company belum subscribe
-// 	reader := testhelper.BearerHeader(mustServiceToken(t, mustCreateClient(t, f.solutionID, "users:read", "org:read"), ""))
-// 	assert.Equal(t, 403, testSrv.GET("/api/v1/companies/"+f.companyID, reader).Code)
-// 	assert.Equal(t, 403, testSrv.GET(branchesPath(f.companyID), reader).Code)
-//
-// 	// Subscription dibatalkan → akses service hilang.
-// 	subID := mustSubscribe(t, f.companyID, f.basicPlan)
-// 	assert.Equal(t, 200, testSrv.GET("/api/v1/companies/"+f.companyID, reader).Code)
-// 	require.Equal(t, 200, testSrv.POST(subscriptionPath(subID, "cancel"), nil, adminHeader()).Code)
-// 	assert.Equal(t, 403, testSrv.GET("/api/v1/companies/"+f.companyID, reader).Code)
-// }
+func TestServiceAccess_CompanyNotSubscribed(t *testing.T) {
+	f := newSubFixture(t) // company belum subscribe
+	setGate(t, f.solutionID, "subscription")
+	reader := testhelper.BearerHeader(mustServiceToken(t, mustCreateClient(t, f.solutionID, "users:read", "org:read"), ""))
+	assert.Equal(t, 403, testSrv.GET(membersPath(f.companyID), reader).Code)
+	assert.Equal(t, 403, testSrv.GET(branchesPath(f.companyID), reader).Code)
+
+	// Subscription dibatalkan → akses service hilang.
+	subID := mustSubscribe(t, f.companyID, f.basicPlan)
+	assert.Equal(t, 200, testSrv.GET(membersPath(f.companyID), reader).Code)
+	require.Equal(t, 200, testSrv.POST(subscriptionPath(subID, "cancel"), nil, adminHeader()).Code)
+	assert.Equal(t, 403, testSrv.GET(membersPath(f.companyID), reader).Code)
+}
 
 func TestServiceAccess_CompanyWithoutSubscription_Success(t *testing.T) {
 	f := newSubFixture(t) // company belum subscribe
@@ -63,9 +62,10 @@ func TestServiceAccess_OrganizationEndpoints(t *testing.T) {
 	// Membuat company tetap khusus token user, bukan token service.
 	assert.Equal(t, 403, testSrv.POST("/api/v1/companies", map[string]any{"name": "X", "slug": "x"}, readerOnly).Code)
 
-	// GATE-SUBSCRIPTION (nonaktif sementara): client solution lain juga bisa melihat company ini.
+	// Solution open: client solution lain juga bisa melihat company ini; solution ber-gate tidak.
 	other := newSubFixture(t)
 	foreign := testhelper.BearerHeader(mustServiceToken(t, mustCreateClient(t, other.solutionID, "org:read"), ""))
-	// assert.Equal(t, 403, testSrv.GET(branchesPath(f.companyID), foreign).Code)
 	assert.Equal(t, 200, testSrv.GET(branchesPath(f.companyID), foreign).Code)
+	setGate(t, other.solutionID, "subscription")
+	assert.Equal(t, 403, testSrv.GET(branchesPath(f.companyID), foreign).Code)
 }

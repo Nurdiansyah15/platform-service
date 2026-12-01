@@ -23,7 +23,7 @@ type BranchUseCase struct {
 }
 
 func NewBranchUseCase(deps OrganizationDeps) *BranchUseCase {
-	return &BranchUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Subscriptions), now: time.Now}
+	return &BranchUseCase{deps: deps, access: service.NewAccessPolicy(deps.Members, deps.Companies, deps.Gate), now: time.Now}
 }
 
 // Create membuat branch di company. Company yang tidak boleh diakses dilaporkan 403/404

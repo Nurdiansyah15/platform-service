@@ -29,19 +29,6 @@ async function onCreated(company: CompanyResponse) {
     await navigateTo(`/companies/${company.id}`)
     return
   }
-  // GATE-SUBSCRIPTION (nonaktif sementara): company baru langsung bisa dipilih tanpa
-  // subscription, jadi fallback "butuh subscription" tidak dipakai.
-  // try {
-  //   await auth.switchCompany(company.id)
-  //   await navigateTo('/')
-  // } catch {
-  //   toast.add({
-  //     title: 'Company dibuat',
-  //     description: 'Company belum bisa diaktifkan (butuh subscription). Hubungi admin platform.',
-  //     color: 'warning',
-  //   })
-  //   await auth.loadCompanies()
-  // }
   await selectCompany(company.id)
 }
 

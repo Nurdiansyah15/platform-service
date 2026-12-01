@@ -12,6 +12,7 @@ import (
 	"platform-service/internal/domain/authsession/constant"
 	"platform-service/internal/domain/authsession/entity"
 	domainerr "platform-service/internal/domain/errors"
+	subservice "platform-service/internal/domain/subscription/service"
 )
 
 // authorizationCodeTTL — kode SSO hanya untuk satu redirect, jadi umurnya pendek.
@@ -34,13 +35,13 @@ func (uc *AuthUseCase) Authorize(ctx context.Context, actor *principal.Principal
 		return nil, mapAuthDomainError(domainerr.New(constant.CodeInvalidRedirectURI))
 	}
 
-	companyID, err := uc.authorizeCompany(ctx, actor, sol.ID, req.CompanyID)
+	companyID, err := uc.authorizeCompany(ctx, actor, req.CompanyID)
 	if err != nil {
 		return nil, err
 	}
 
 	if companyID != nil {
-		if err := uc.autoSubscribe(ctx, *companyID, sol.ID); err != nil {
+		if err := uc.openSolution(ctx, *companyID, sol); err != nil {
 			return nil, err
 		}
 	}
@@ -76,7 +77,7 @@ func (uc *AuthUseCase) Authorize(ctx context.Context, actor *principal.Principal
 
 // authorizeCompany menentukan company aktif sesi solution: company yang diminta (wajib bisa
 // dipilih), lalu company aktif console, lalu satu-satunya company yang bisa dipilih.
-func (uc *AuthUseCase) authorizeCompany(ctx context.Context, actor *principal.Principal, solutionID string, requested *string) (*string, error) {
+func (uc *AuthUseCase) authorizeCompany(ctx context.Context, actor *principal.Principal, requested *string) (*string, error) {
 	if requested != nil {
 		ok, err := uc.companyStillAccessible(ctx, actor.UserID, *requested)
 		if err != nil {
@@ -85,14 +86,6 @@ func (uc *AuthUseCase) authorizeCompany(ctx context.Context, actor *principal.Pr
 		if !ok {
 			return nil, mapAuthDomainError(domainerr.New(constant.CodeCompanyNotSelectable))
 		}
-		// GATE-SUBSCRIPTION (nonaktif sementara): company tidak wajib subscribe solution tujuan.
-		// usable, err := uc.deps.Subscriptions.HasUsable(ctx, *requested, solutionID)
-		// if err != nil {
-		// 	return nil, mapAuthDomainError(err)
-		// }
-		// if !usable {
-		// 	return nil, mapAuthDomainError(domainerr.New(constant.CodeCompanyNotSelectable))
-		// }
 		return requested, nil
 	}
 	if actor.CompanyID != "" {
@@ -100,14 +93,12 @@ func (uc *AuthUseCase) authorizeCompany(ctx context.Context, actor *principal.Pr
 		if err != nil {
 			return nil, mapAuthDomainError(err)
 		}
-		// GATE-SUBSCRIPTION (nonaktif sementara): saat aktif, company console juga wajib
-		// subscribe solution tujuan; bila tidak, jatuh ke pemilihan company di bawah.
 		if ok {
 			cid := actor.CompanyID
 			return &cid, nil
 		}
 	}
-	companyID, err := uc.singleSelectableCompany(ctx, actor.UserID, solutionID)
+	companyID, err := uc.singleSelectableCompany(ctx, actor.UserID)
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
@@ -165,6 +156,13 @@ func (uc *AuthUseCase) ExchangeCode(ctx context.Context, req dto.TokenExchangeRe
 			if !ok {
 				return invalid
 			}
+			blocked, err := uc.blocked(ctx, *ac.CompanyID, sol)
+			if err != nil {
+				return mapAuthDomainError(err)
+			}
+			if blocked {
+				return invalid
+			}
 		}
 
 		parentID := parent.ID
@@ -186,8 +184,7 @@ func (uc *AuthUseCase) ExchangeCode(ctx context.Context, req dto.TokenExchangeRe
 // Apps menampilkan solution yang bisa dibuka user untuk company aktif token: launcher di
 // console dan menu apps di navbar setiap solution. Token dari solution mana pun diterima.
 // Tanpa company aktif hanya platform admin yang melihat daftar.
-// GATE-SUBSCRIPTION (nonaktif sementara): saat aktif, hanya solution yang di-subscribe
-// company (trialing / active) yang ditampilkan.
+// Solution yang wajib dilanggan lebih dulu tetap tampil dengan subscription_required.
 //
 // Required — auth: user | scope: -
 func (uc *AuthUseCase) Apps(ctx context.Context, actor *principal.Principal) ([]dto.AppResponse, error) {
@@ -209,23 +206,17 @@ func (uc *AuthUseCase) Apps(ctx context.Context, actor *principal.Principal) ([]
 	if err != nil {
 		return nil, mapAuthDomainError(err)
 	}
-	needs := map[string]bool{}
+	ids := make([]string, 0, len(items))
+	for _, s := range items {
+		ids = append(ids, s.ID)
+	}
+	needs := map[subservice.BlockedPair]bool{}
 	if actor.CompanyID != "" {
-		if needs, err = uc.deps.Subscriptions.SolutionsNeedingSubscription(ctx, actor.CompanyID); err != nil {
+		if needs, err = uc.needsSubscription(ctx, []string{actor.CompanyID}, ids); err != nil {
 			return nil, mapAuthDomainError(err)
 		}
 	}
 	for _, s := range items {
-		// GATE-SUBSCRIPTION (nonaktif sementara): lewati solution yang tidak di-subscribe company.
-		// if actor.CompanyID != "" && s.Code.Value() != uc.deps.ConsoleSolutionCode {
-		// 	usable, err := uc.deps.Subscriptions.HasUsable(ctx, actor.CompanyID, s.ID)
-		// 	if err != nil {
-		// 		return nil, mapAuthDomainError(err)
-		// 	}
-		// 	if !usable {
-		// 		continue
-		// 	}
-		// }
 		out = append(out, dto.AppResponse{
 			ID:                   s.ID,
 			Code:                 s.Code.Value(),
@@ -234,7 +225,7 @@ func (uc *AuthUseCase) Apps(ctx context.Context, actor *principal.Principal) ([]
 			IconURL:              s.IconURL,
 			LaunchURL:            *s.LaunchURL,
 			IsCurrent:            s.Code.Value() == actor.SolutionCode,
-			SubscriptionRequired: needs[s.ID],
+			SubscriptionRequired: needs[subservice.BlockedPair{CompanyID: actor.CompanyID, SolutionID: s.ID}],
 		})
 	}
 	return out, nil

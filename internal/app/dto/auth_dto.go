@@ -66,6 +66,8 @@ type SelectableCompanyResponse struct {
 	IsActive bool `json:"is_active"`
 	// IsLast — company yang terakhir dipilih user (di solution mana pun); saran untuk pemilih company.
 	IsLast bool `json:"is_last"`
+	// SubscriptionRequired — solution mewajibkan langganan; company tidak dapat dipilih sampai berlangganan.
+	SubscriptionRequired bool `json:"subscription_required"`
 }
 
 // AuthorizeRequest — langkah 1 SSO console → solution (OAuth2 authorization code + PKCE).

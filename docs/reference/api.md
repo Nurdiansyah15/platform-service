@@ -58,12 +58,12 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/auth/email/verify` |  | Publik (token) |  |
 | POST | `/users/me/email/verification` |  | User | Kirim tautan verifikasi |
 | GET | `/auth/me` | ✓ | User | User dan sesi |
-| GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih; `is_last` = terakhir dipilih |
+| GET | `/auth/companies` | ✓ | User | Company yang dapat dipilih; `is_last` = terakhir dipilih, `subscription_required` = wajib berlangganan dulu |
 | GET | `/auth/invitations` |  | User | Undangan yang menunggu jawaban |
 | POST | `/auth/invitations/{companyId}/accept` |  | User | Email wajib terverifikasi (bila ada) |
 | POST | `/auth/invitations/{companyId}/decline` |  | User |  |
-| POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru |
-| POST | `/auth/authorize` |  | User (sesi console) | Terbitkan kode SSO |
+| POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru; 403 `SUBSCRIPTION_REQUIRED` |
+| POST | `/auth/authorize` |  | User (sesi console) | Terbitkan kode SSO; 403 `SUBSCRIPTION_REQUIRED` |
 | GET | `/auth/apps` |  | User | Menu aplikasi |
 
 ## User
@@ -145,6 +145,9 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | PATCH | `/plans/{planId}` |  | Platform admin · LM |  |
 | DELETE | `/plans/{planId}` |  | Platform admin · LM | Arsip; 409 bila dipakai atau default |
 | POST | `/plans/{planId}/apply` |  | Platform admin · LM | Segarkan snapshot langganan; `dry_run` |
+| GET | `/solutions/{solutionId}/gate-preview` |  | Platform admin | Company pemakai tanpa akses langganan |
+| PUT | `/solutions/{solutionId}/access-mode` |  | Platform admin · LM | `open` / `subscription`; `confirm` |
+| POST | `/solutions/{solutionId}/enroll` |  | Platform admin · LM | Daftarkan company lama; `plan_id`, `dry_run` |
 | PUT, DELETE | `/plans/{planId}/benefits/{benefitId}` |  | Platform admin · LM | Satu nilai |
 | GET | `/plans/{planId}/benefits` | ✓ | Token valid |  |
 | PUT | `/plans/{planId}/benefits` | ✓ | Platform admin · LM | Replace-all |

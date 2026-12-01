@@ -1,8 +1,8 @@
 # Plan Subscription & Entitlement
 
-Status: **disetujui 2026-12-01; S1–S5 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
+Status: **disetujui 2026-12-01; S1–S6 selesai** · Disusun 2026-12-01 · Dasar: `feat/auth-authz-platform` `c72fdec`
 
-Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([GATE-SUBSCRIPTION](../domain/catalog-subscription.md#gate-subscription)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
+Menyempurnakan plan, subscription, dan entitlement yang sekarang disembunyikan ([gate langganan](../domain/catalog-subscription.md#gate-langganan)) sampai **company berlangganan plan dan aksesnya mengikuti plan itu**. Berlaku untuk semua solution. Kebutuhan HR-SYSTEM dipakai sebagai penguji kelengkapan; yang khusus HR ada di [catatan integrasi HR](subscription-hr.md).
 
 ## 1. Ringkasan
 
@@ -200,8 +200,10 @@ Migrasi: `create_plan_requests`, `add_solution_auto_subscribe`.
 
 ### S6 — Gate per solution
 
-- [ ] `solutions.access_mode` (K1, K2), diubah platform admin, diaudit, dan ditolak bila solution belum punya plan default aktif.
-- [ ] **Satu pintu** `subscription/service.Gate.Ensure(companyID, solutionID)`. Seluruh komentar `GATE-SUBSCRIPTION` dihapus, beserta test yang dikomentari dihidupkan lagi.
+Selesai 2026-12-01. Berbeda dari rencana: `ExchangeCode` tetap `INVALID_GRANT`; routing webhook tetap berbasis langganan live (selisihnya dengan akses `none` hanya sampai worker memproses); pendaftaran melewati company yang pernah berlangganan.
+
+- [x] `solutions.access_mode` (K1, K2), diubah platform admin, diaudit, dan ditolak bila solution belum punya plan default aktif.
+- [x] **Satu pintu** `subscription/service.Gate.Ensure(companyID, solutionID)`. Seluruh komentar `GATE-SUBSCRIPTION` dihapus, beserta test yang dikomentari dihidupkan lagi.
 
 | Titik | Saat solution ber-gate dan akses `none` |
 |---|---|
@@ -215,10 +217,10 @@ Migrasi: `create_plan_requests`, `add_solution_auto_subscribe`.
 | Mencabut role, mengeluarkan member, menghapus custom role | **Tetap boleh**; pembersihan tidak boleh terhalang |
 | Routing webhook | Solution ber-gate: company dengan akses `full`/`read_only`, ditambah event yang mengakhiri akses. Solution `open`: tidak berubah |
 
-- [ ] **Sesi console tidak pernah terkena gate** (K2), dengan test untuk setiap titik di atas.
-- [ ] **Pendaftaran company lama.** `POST /solutions/{id}/enroll` dengan `plan_id` dan `dry_run`: membuat subscription bagi company aktif yang sudah memakai solution (ada role atau sesi) tetapi belum berlangganan. Idempotent dan dapat diulang.
-- [ ] **Pemeriksaan sebelum menyalakan:** `GET /solutions/{id}/gate-preview` melaporkan company yang akan kehilangan akses. Mengubah ke `subscription` saat masih ada memerlukan `confirm: true`.
-- [ ] Gate membaca satu query berindeks. Validasi token tidak boleh bertambah lebih dari satu query.
+- [x] **Sesi console tidak pernah terkena gate** (K2), dengan test untuk setiap titik di atas.
+- [x] **Pendaftaran company lama.** `POST /solutions/{id}/enroll` dengan `plan_id` dan `dry_run`: membuat subscription bagi company aktif yang sudah memakai solution (ada role atau sesi) tetapi belum berlangganan. Idempotent dan dapat diulang.
+- [x] **Pemeriksaan sebelum menyalakan:** `GET /solutions/{id}/gate-preview` melaporkan company yang akan kehilangan akses. Mengubah ke `subscription` saat masih ada memerlukan `confirm: true`.
+- [x] Gate membaca satu query berindeks. Validasi token tidak boleh bertambah lebih dari satu query.
 
 Kolom `solutions.access_mode` sudah ada sejak S4.
 

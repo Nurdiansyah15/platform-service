@@ -30,8 +30,9 @@ func AuditOrigin() gin.HandlerFunc {
 func AuditDenied(log port.AuditLog, limiter port.RateLimiter) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
+		code := apperror.Code(c.GetString("request_err_code"))
 		if c.Writer.Status() != http.StatusForbidden || c.Request.Method == http.MethodGet ||
-			c.GetString("request_err_code") == string(apperror.CodeLicenseManaged) {
+			code == apperror.CodeLicenseManaged || code == apperror.CodeSubscriptionRequired {
 			return
 		}
 		p, ok := PrincipalFrom(c)

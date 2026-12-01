@@ -17,8 +17,12 @@ func RegisterSubscriptionRoutes(r Routes, h *api.SubscriptionHandler) {
 
 	r.Authenticated.GET("/subscriptions", middleware.RequirePlatformAdmin(), h.ListAll)
 
+	r.Authenticated.GET("/solutions/:solutionId/gate-preview", middleware.RequirePlatformAdmin(), h.GatePreview)
+
 	admin := r.Authenticated.Group("", middleware.RequirePlatformAdmin(), r.Deployment.LicenseManaged())
 	admin.POST("/plans/:planId/apply", h.ApplyPlan)
+	admin.PUT("/solutions/:solutionId/access-mode", h.SetAccessMode)
+	admin.POST("/solutions/:solutionId/enroll", h.Enroll)
 	admin.POST("/companies/:companyId/subscriptions", h.Create)
 	admin.POST("/subscriptions/:subscriptionId/change-plan", h.ChangePlan)
 	admin.POST("/subscriptions/:subscriptionId/cancel", h.Cancel)

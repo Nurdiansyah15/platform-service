@@ -63,7 +63,7 @@ Setiap endpoint per-company melewati `AccessPolicy.EnsureCanAccess`:
 | Pemanggil | Syarat |
 |---|---|
 | Platform admin | Selalu boleh |
-| Token service | Scope client mencukupi. Syarat subscription [sedang nonaktif](catalog-subscription.md#gate-subscription) |
+| Token service | Scope client mencukupi. Pada solution ber-gate, company harus punya akses langganan ([gate langganan](catalog-subscription.md#gate-langganan)) |
 | Token user | `cid` sama dengan `companyId`, user member `active`, **dan** company `active` |
 
 - Token user tanpa `cid` mendapat 403, kecuali di endpoint identitas dan pemilihan company (`/auth/*`, `GET` dan `POST /companies`).

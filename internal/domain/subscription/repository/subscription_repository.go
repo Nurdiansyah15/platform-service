@@ -7,12 +7,19 @@ import (
 	"platform-service/internal/domain/subscription/entity"
 )
 
+// SolutionUser — company yang memakai solution, beserta langganan live-nya (nil = tidak ada; hanya field
+// yang dibaca AccessRules).
+type SolutionUser struct {
+	CompanyID, Name, Slug string
+	RoleUsers, Sessions   int
+	EverSubscribed        bool
+	Subscription          *entity.Subscription
+}
+
 type SubscriptionRepository interface {
 	// Save insert/update. Subscription live kedua untuk company+solution → CodeSubscriptionAlreadyLive.
 	Save(ctx context.Context, s *entity.Subscription) error
 	FindByID(ctx context.Context, id string) (*entity.Subscription, error)
-	// HasUsable — company punya subscription trialing / active untuk solution.
-	HasUsable(ctx context.Context, companyID, solutionID string) (bool, error)
 	// FindByIDForUpdate seperti FindByID dengan kunci baris sampai transaksi selesai.
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Subscription, error)
 	// FindLive mengembalikan subscription trialing / active / past_due company untuk solution.
@@ -28,8 +35,9 @@ type SubscriptionRepository interface {
 	// AutoSubscribePlan — plan default yang perlu dipasang otomatis: solution ber-gate dengan auto_subscribe,
 	// dan company belum pernah berlangganan. "" bila tidak perlu.
 	AutoSubscribePlan(ctx context.Context, companyID, solutionID string) (string, error)
-	// SolutionsNeedingSubscription — solution ber-gate yang tidak punya subscription live company.
-	SolutionsNeedingSubscription(ctx context.Context, companyID string) (map[string]bool, error)
+	// SolutionUsers — company aktif yang memakai solution (ada role atau sesi aktif), urut nama. companyID
+	// membatasi ke satu company.
+	SolutionUsers(ctx context.Context, solutionID string, companyID *string) ([]SolutionUser, error)
 	// ListTrialsEnding — ID subscription trialing yang berakhir di (now, until] dan tidak dijeda / akan batal.
 	ListTrialsEnding(ctx context.Context, now, until time.Time) ([]string, error)
 	// ListLiveIDsByPlan — ID subscription live yang memakai plan.

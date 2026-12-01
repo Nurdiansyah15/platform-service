@@ -49,10 +49,12 @@ type SolutionResponse struct {
 	RoleCatalogVersion       *string `json:"role_catalog_version"`
 	BenefitCatalogVersion    *string `json:"benefit_catalog_version"`
 	// AutoSubscribe — plan default dipasang otomatis saat company pertama membuka solution ber-gate.
-	AutoSubscribe bool      `json:"auto_subscribe"`
-	LaunchURL     *string   `json:"launch_url"`
-	IconURL       *string   `json:"icon_url"`
-	RedirectURIs  []string  `json:"redirect_uris"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	AutoSubscribe bool `json:"auto_subscribe"`
+	// AccessMode — open: semua company boleh memakai; subscription: company wajib berlangganan.
+	AccessMode   string    `json:"access_mode" enums:"open,subscription"`
+	LaunchURL    *string   `json:"launch_url"`
+	IconURL      *string   `json:"icon_url"`
+	RedirectURIs []string  `json:"redirect_uris"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
