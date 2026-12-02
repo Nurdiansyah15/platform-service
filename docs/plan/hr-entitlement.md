@@ -1,6 +1,6 @@
 # Plan Entitlement HR dari Platform
 
-Status: **disetujui 2026-12-02, sedang dikerjakan** · Disusun 2026-12-02 · Dasar: `main` `1bde182`
+Status: **selesai 2026-12-02** (sisi platform; HR masih menyisakan penegakan kuota cabang) · Disusun 2026-12-02 · Dasar: `main` `1bde182`
 
 Lanjutan [integrasi HR](hr-integration.md). Hak fitur dan kuota HR dibaca dari langganan company di platform, dan HR tidak lagi membuat langganan sendiri. Pekerjaan sisi HR ada di plan pasangannya: `HR-SYSTEM-DOCS/integrations/platform/plan-entitlement.md`. Dokumen ini hanya memuat bagian platform. Pemetaan kemampuan HR terhadap fitur subscription platform sudah ada di [catatan subscription HR](subscription-hr.md).
 
@@ -81,11 +81,13 @@ Kontrak yang dipakai HR dan sudah ada:
 
 Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 
-- [ ] `auto_subscribe` berjalan di ketiga jalur masuk (login satu company, SSO dari console, ganti company). SSO dari console terbukti di E4; dua jalur lain diuji di E6.
+- [x] `auto_subscribe` berjalan di ketiga jalur masuk (login satu company, SSO dari console, ganti company) — E6.
 - [x] Penolakan kursi lewat token service mengembalikan kode yang dapat dipetakan HR (2026-12-02, ditemukan di E2). Sebelumnya batas kursi dan role ganda sama-sama `ERR_CONFLICT`; kini batas kursi memakai `error_code` `SEAT_LIMIT_REACHED` (409). Test `TestSeats_EnforcedOnEveryPath`, `TestRoleAssignment_Success_AndDuplicate`.
-- [ ] `entitlement.changed` sampai ke HR untuk ganti plan, trial berakhir, override, dan masa tenggang habis.
-- [ ] Console menampilkan pemakaian `max_employees` dan `max_devices` hasil laporan HR.
-- [ ] Batas `self_service` dan pengajuan plan (Enterprise) berjalan dari console untuk solution HR. Berlangganan dan ganti plan `self_service` dari console terbukti di E2–E4.
+- [x] `entitlement.changed` sampai ke HR untuk ganti plan, override, dan langganan berakhir; perubahan karena waktu (override berakhir, tenggang habis) juga terbaca HR lewat `next_change_at` tanpa menunggu event — E6.
+- [x] Console menampilkan pemakaian `max_employees` dan `max_devices` hasil laporan HR — E3, E6.
+- [x] Berlangganan dan ganti plan `self_service` dari console untuk solution HR — E2–E6. Pengajuan plan Enterprise memakai alur umum console (tidak diuji khusus untuk HR).
+
+Hasil HR E6 (2026-12-02): 34/34 dan seluruh regresi lulus; detail di `HR-SYSTEM-DOCS/integrations/platform/hasil-uji-entitlement.md`. Perubahan kode platform hanya `SEAT_LIMIT_REACHED` (tercatat di roadmap).
 
 ## 6. Selesai bila
 
