@@ -13,6 +13,7 @@ Access token berupa JWT RS256, default berlaku 15 menit (`ACCESS_TOKEN_TTL`). He
 | `aud` | `solutions.code` | `platform` |
 | `typ` | `user` | `service` |
 | `cid` | Company aktif, boleh kosong | — |
+| `bid` | Cabang aktif, boleh kosong (= seluruh company); hanya bersama `cid` | — |
 | `sid` | `auth_sessions.id` | — |
 | `sol` | — | `solutions.id` |
 | `scope` | — | Daftar scope dipisah spasi |
@@ -20,7 +21,7 @@ Access token berupa JWT RS256, default berlaku 15 menit (`ACCESS_TOKEN_TTL`). He
 
 Claim hanya titik awal. **Platform memvalidasi ulang setiap request ke database:**
 
-- Token user: sesi aktif, user dan solution `active`, `cid` sama dengan sesi, serta member dan company pada `cid` masih `active`. Status platform admin selalu dibaca dari database.
+- Token user: sesi aktif, user dan solution `active`, `cid` dan `bid` sama dengan sesi, member dan company pada `cid` masih `active`, serta cabang `bid` masih boleh dipilih user ([cabang aktif](#cabang-aktif)). Status platform admin selalu dibaca dari database.
 - Token service: client dan solution `active`, `sol` cocok, dan scope diiris dengan scope client terkini. Pencabutan client atau pengurangan scope karenanya langsung berlaku.
 
 Solution yang memverifikasi JWT secara lokal lewat JWKS tidak melakukan validasi database ini. Di sana, token yang sudah terbit tetap lolos sampai `exp`.
@@ -31,8 +32,9 @@ Satu baris `auth_sessions` mewakili satu login user pada satu solution.
 
 1. `POST /auth/login` memeriksa kredensial dan membuat sesi. Bila hanya ada satu company yang dapat dipilih, `cid` langsung terisi.
 2. `GET /auth/companies` lalu `POST /auth/switch-company` memilih company. Token baru diterbitkan dan access token lama ditolak platform.
-3. `POST /auth/refresh` merotasi refresh token.
-4. `POST /auth/logout` mencabut sesi beserta sesi turunan SSO-nya.
+3. Opsional: `GET /auth/branches` lalu `POST /auth/switch-branch` mengunci sesi ke satu cabang ([cabang aktif](#cabang-aktif)).
+4. `POST /auth/refresh` merotasi refresh token.
+5. `POST /auth/logout` mencabut sesi beserta sesi turunan SSO-nya.
 
 Aturan keamanan:
 
@@ -118,6 +120,23 @@ Akun baru ada setelah langkah 3. Tautan lama tidak dibatalkan oleh pendaftaran b
 
 `POST /oauth/introspect` (RFC 7662, kredensial client) memeriksa token user langsung ke database: sesi, user, solution, dan membership masih berlaku. Dipakai untuk operasi sensitif yang tidak boleh menunggu `exp`. Token solution lain, token service, dan token tidak sah dijawab `{"active": false}` tanpa alasan. Gangguan database menghasilkan 500, bukan `active: false`.
 
+## Cabang aktif
+
+Sesi dapat membawa satu cabang aktif (`auth_sessions.branch_id`, claim `bid`), sejajar dengan company aktif. Kosong berarti seluruh company, dan selalu boleh. Memilih cabang **mengunci** sesi ke cabang itu: solution mempersempit data ke cabang tersebut. Cabang aktif hanya konteks sesi, bukan hak: `authz/check` dan effective permissions tidak berubah.
+
+| User | Cabang yang boleh dipilih |
+|---|---|
+| Platform admin, pemegang `company_admin`, atau pemegang role solution sesi dengan assignment level company | Semua cabang aktif company |
+| Pemegang role solution sesi dengan assignment ber-scope cabang | Cabang pada `scope_values.branch` assignment-nya |
+| Lainnya | Hanya kosong |
+
+- Aturan di satu tempat: `authsession/service.BranchSelection`, dengan data dari `port.SessionBranchReader`. Dipakai `GET /auth/branches`, `switch-branch`, validasi ulang token, refresh, dan SSO.
+- `POST /auth/switch-branch` (`branch_id` atau `null`) merotasi refresh token di sesi yang sama dan menerbitkan token baru; token lama ditolak. Cabang yang tidak boleh dipilih: 403 `DOMAIN_AUTH_BRANCH_NOT_SELECTABLE`; tanpa company aktif: 403 `AUTH_COMPANY_NOT_SELECTED`.
+- Ganti company dan pelepasan company mengosongkan cabang.
+- Cabang dihapus atau dinonaktifkan, atau hak user di cabang itu dicabut: token ber-`bid` ditolak 401, dan refresh berikutnya melepas sesi dari cabang (token tanpa `bid`).
+- FK komposit `(branch_id, company_id)` ke `branches (id, company_id)` menjamin cabang milik company sesi.
+- Tidak diaudit, sama dengan ganti company.
+
 ## SSO console ke solution
 
 Memakai authorization code dan PKCE (S256).
@@ -142,6 +161,7 @@ sequenceDiagram
 - Saat penukaran, sesi console, user, solution, dan membership diperiksa ulang. Semua kegagalan menghasilkan `INVALID_GRANT` yang sama.
 - Sesi hasil tukar menyimpan `parent_session_id`, sehingga ikut dicabut saat logout console.
 - Company sesi ditentukan berurutan: company yang diminta, company aktif console, lalu satu-satunya company yang dapat dipilih.
+- Cabang aktif console ikut ke solution bila company-nya sama dan cabang itu boleh dipilih di solution tujuan; selain itu sesi solution mulai dari seluruh company.
 - `GET /auth/apps` menyediakan daftar solution untuk menu aplikasi.
 
 Token console tidak boleh diteruskan ke solution lewat URL.

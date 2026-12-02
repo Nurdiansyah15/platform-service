@@ -87,7 +87,7 @@ func toPrincipal(c *parsedClaims) (*principal.Principal, error) {
 
 	switch c.Typ {
 	case typUser:
-		if c.Sid == "" || aud == "" || aud == audiencePlatform {
+		if c.Sid == "" || aud == "" || aud == audiencePlatform || (c.Bid != "" && c.Cid == "") {
 			return nil, errInvalidClaims
 		}
 		return &principal.Principal{
@@ -95,6 +95,7 @@ func toPrincipal(c *parsedClaims) (*principal.Principal, error) {
 			UserID:       c.Subject,
 			SessionID:    c.Sid,
 			CompanyID:    c.Cid,
+			BranchID:     c.Bid,
 			SolutionCode: aud,
 		}, nil
 

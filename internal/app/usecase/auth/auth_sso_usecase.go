@@ -46,6 +46,14 @@ func (uc *AuthUseCase) Authorize(ctx context.Context, actor *principal.Principal
 		}
 	}
 
+	// Cabang aktif console ikut ke solution bila company-nya sama; dipastikan masih boleh
+	// dipilih di solution tujuan saat kode ditukar.
+	var branchID *string
+	if companyID != nil && actor.BranchID != "" && actor.CompanyID == *companyID {
+		bid := actor.BranchID
+		branchID = &bid
+	}
+
 	code, codeHash, err := newRefreshToken()
 	if err != nil {
 		return nil, mapAuthDomainError(err)
@@ -55,6 +63,7 @@ func (uc *AuthUseCase) Authorize(ctx context.Context, actor *principal.Principal
 		UserID:              actor.UserID,
 		SolutionID:          sol.ID,
 		CompanyID:           companyID,
+		BranchID:            branchID,
 		ParentSessionID:     actor.SessionID,
 		RedirectURI:         req.RedirectURI,
 		CodeChallenge:       req.CodeChallenge,
@@ -165,9 +174,21 @@ func (uc *AuthUseCase) ExchangeCode(ctx context.Context, req dto.TokenExchangeRe
 			}
 		}
 
+		// Cabang console dipakai bila tetap boleh dipilih di solution ini; selain itu seluruh company.
+		var branchID *string
+		if ac.CompanyID != nil && ac.BranchID != nil {
+			sel, err := uc.branchSelection(ctx, u.ID, *ac.CompanyID, sol.ID, u.IsPlatformAdmin)
+			if err != nil {
+				return mapAuthDomainError(err)
+			}
+			if sel.Allows(ac.BranchID) {
+				branchID = ac.BranchID
+			}
+		}
+
 		parentID := parent.ID
 		if resp, err = uc.startSession(ctx, sessionStart{
-			UserID: ac.UserID, Solution: sol, CompanyID: ac.CompanyID, ParentSessionID: &parentID, Client: client,
+			UserID: ac.UserID, Solution: sol, CompanyID: ac.CompanyID, BranchID: branchID, ParentSessionID: &parentID, Client: client,
 		}); err != nil {
 			return err
 		}

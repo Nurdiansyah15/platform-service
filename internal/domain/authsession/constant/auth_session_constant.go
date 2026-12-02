@@ -17,6 +17,11 @@ const (
 	CodeSolutionUnavailable  domainerr.Code = "DOMAIN_AUTH_SOLUTION_UNAVAILABLE"
 	CodeRefreshTokenInvalid  domainerr.Code = "DOMAIN_AUTH_REFRESH_TOKEN_INVALID"
 	CodeCompanyNotSelectable domainerr.Code = "DOMAIN_AUTH_COMPANY_NOT_SELECTABLE"
+	// CodeBranchNotSelectable — cabang tidak aktif, bukan milik company sesi, atau user tidak
+	// punya hak di cabang itu.
+	CodeBranchNotSelectable domainerr.Code = "DOMAIN_AUTH_BRANCH_NOT_SELECTABLE"
+	// CodeCompanyNotSelectedForBranch — memilih cabang memerlukan company aktif.
+	CodeCompanyNotSelectedForBranch domainerr.Code = "DOMAIN_AUTH_BRANCH_REQUIRES_COMPANY"
 
 	// Error alur SSO (authorization code + PKCE).
 	// CodeAuthorizeConsoleOnly — authorize hanya boleh dipanggil dengan token sesi console.

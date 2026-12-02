@@ -16,6 +16,9 @@ type AuthSession struct {
 	UserID     string
 	SolutionID string
 	CompanyID  *string // company aktif; nil sebelum user memilih company
+	// BranchID — cabang aktif (claim bid); nil = seluruh company. Hanya terisi bersama CompanyID.
+	// Memilih cabang mengunci sesi ke cabang itu; solution mempersempit data dengannya.
+	BranchID *string
 	// ParentSessionID — sesi console asal bila sesi dibuat lewat SSO; logout sesi induk
 	// ikut mencabut sesi ini.
 	ParentSessionID  *string
@@ -32,6 +35,7 @@ type NewAuthSessionParams struct {
 	UserID           string
 	SolutionID       string
 	CompanyID        *string
+	BranchID         *string
 	ParentSessionID  *string
 	RefreshTokenHash string
 	UserAgent        string
@@ -40,7 +44,8 @@ type NewAuthSessionParams struct {
 }
 
 func NewAuthSession(p NewAuthSessionParams, now time.Time) (*AuthSession, error) {
-	if p.UserID == "" || p.SolutionID == "" || p.RefreshTokenHash == "" || p.TTL <= 0 {
+	if p.UserID == "" || p.SolutionID == "" || p.RefreshTokenHash == "" || p.TTL <= 0 ||
+		(p.BranchID != nil && p.CompanyID == nil) {
 		return nil, domainerr.New(constant.CodeSessionInvalid)
 	}
 	now = now.UTC()
@@ -49,6 +54,7 @@ func NewAuthSession(p NewAuthSessionParams, now time.Time) (*AuthSession, error)
 		UserID:           p.UserID,
 		SolutionID:       p.SolutionID,
 		CompanyID:        p.CompanyID,
+		BranchID:         p.BranchID,
 		ParentSessionID:  p.ParentSessionID,
 		RefreshTokenHash: p.RefreshTokenHash,
 		UserAgent:        optional(p.UserAgent),
@@ -94,12 +100,33 @@ func (s *AuthSession) SwitchCompany(companyID, newHash string, ttl time.Duration
 		return "", err
 	}
 	s.CompanyID = &companyID
+	s.BranchID = nil // cabang milik company lama
 	return previousHash, nil
 }
 
-// DetachCompany melepas sesi dari company aktif (member / company tidak lagi active).
+// SwitchBranch mengganti cabang aktif (nil = seluruh company) pada company aktif. Refresh token
+// ikut di-rotate agar token lama (dengan bid lama) tidak bisa ditukar lagi.
+func (s *AuthSession) SwitchBranch(branchID *string, newHash string, ttl time.Duration, now time.Time) (previousHash string, err error) {
+	if branchID != nil && s.CompanyID == nil {
+		return "", domainerr.New(constant.CodeCompanyNotSelectedForBranch)
+	}
+	previousHash, err = s.Rotate(newHash, ttl, now)
+	if err != nil {
+		return "", err
+	}
+	s.BranchID = branchID
+	return previousHash, nil
+}
+
+// DetachCompany melepas sesi dari company aktif (member / company tidak lagi active), beserta cabangnya.
 func (s *AuthSession) DetachCompany() {
 	s.CompanyID = nil
+	s.BranchID = nil
+}
+
+// DetachBranch melepas sesi dari cabang aktif (cabang dihapus atau tidak lagi boleh dipilih).
+func (s *AuthSession) DetachBranch() {
+	s.BranchID = nil
 }
 
 // Revoke mengakhiri sesi. Idempotent: sesi yang sudah revoked tidak berubah.

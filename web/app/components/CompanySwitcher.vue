@@ -27,12 +27,45 @@ async function select(id: string) {
   }
 }
 
+async function selectBranch(id: string | null) {
+  if (id === auth.activeBranchId) return
+  try {
+    await auth.switchBranch(id)
+    toast.add({ title: id ? 'Cabang aktif diganti' : 'Semua cabang', color: 'success' })
+  } catch (err) {
+    toastError(err, 'Gagal mengganti cabang')
+  }
+}
+
+// Cabang aktif: hanya bila company aktif punya cabang yang boleh dipilih user.
+const branchItems = computed<DropdownMenuItem[]>(() => auth.branches.length === 0
+  ? []
+  : [
+      { type: 'label', label: 'Cabang aktif' },
+      {
+        label: 'Semua cabang',
+        icon: auth.activeBranchId ? 'i-lucide-layers' : 'i-lucide-check',
+        onSelect: () => selectBranch(null),
+      },
+      ...auth.branches.map(b => ({
+        label: b.name,
+        icon: b.id === auth.activeBranchId ? 'i-lucide-check' : 'i-lucide-map-pin',
+        onSelect: () => selectBranch(b.id),
+      })),
+    ])
+
+const subtitle = computed(() => {
+  if (!active.value) return auth.isPlatformAdmin ? 'Platform admin' : 'Pilih company'
+  return auth.activeBranch ? auth.activeBranch.name : (auth.branches.length ? 'Semua cabang' : 'Company aktif')
+})
+
 const items = computed<DropdownMenuItem[][]>(() => [
   auth.companies.map(c => ({
     label: c.name,
     icon: c.id === auth.activeCompanyId ? 'i-lucide-check' : 'i-lucide-building-2',
     onSelect: () => select(c.id),
   })),
+  ...(branchItems.value.length ? [branchItems.value] : []),
   [
     { label: 'Buat company baru', icon: 'i-lucide-plus', to: '/onboarding?create=1' },
     ...(auth.isPlatformAdmin ? [{ label: 'Semua company', icon: 'i-lucide-list', to: '/admin/companies' }] : []),
@@ -54,7 +87,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       <template v-if="!collapsed">
         <span class="min-w-0 flex-1 text-left">
           <span class="block truncate text-sm font-semibold text-highlighted">{{ active?.name ?? 'Platform Console' }}</span>
-          <span class="block truncate text-xs text-muted">{{ active ? 'Company aktif' : auth.isPlatformAdmin ? 'Platform admin' : 'Pilih company' }}</span>
+          <span class="block truncate text-xs text-muted">{{ subtitle }}</span>
         </span>
         <UIcon name="i-lucide-chevrons-up-down" class="size-4 text-dimmed" />
       </template>

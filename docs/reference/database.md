@@ -173,9 +173,13 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `revoked_at` | `TIMESTAMPTZ` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `parent_session_id` | `UUID` | NULL REFERENCES auth_sessions (id) |
+| `branch_id` | `UUID` | NULL; cabang aktif (claim `bid`) |
 
 - `uq_auth_sessions_refresh_token_hash`: `UNIQUE (refresh_token_hash)`
 - `fk_auth_sessions_company`: `FOREIGN KEY (company_id) REFERENCES companies (id)`
+- `fk_auth_sessions_branch_company`: `FOREIGN KEY (branch_id, company_id) REFERENCES branches (id, company_id)`
+- `ck_auth_sessions_branch_company`: `CHECK (branch_id IS NULL OR company_id IS NOT NULL)`
+- index `idx_auth_sessions_branch`: `(branch_id) WHERE branch_id IS NOT NULL`
 - index `idx_auth_sessions_user_id`: `(user_id)`
 - index `idx_auth_sessions_active`: `(user_id, solution_id) WHERE revoked_at IS NULL`
 - index `idx_auth_sessions_parent`: `(parent_session_id) WHERE parent_session_id IS NOT NULL`
@@ -367,6 +371,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `deleted_at` | `TIMESTAMPTZ` | NULL |
 
 - `ck_branches_status`: `CHECK (status IN ('active', 'inactive'))`
+- `uq_branches_id_company`: `UNIQUE (id, company_id)`, target FK komposit cabang aktif sesi
 - unique index `uq_branches_company_code`: `(company_id, code) WHERE deleted_at IS NULL`
 - index `idx_branches_company_id`: `(company_id)`
 
@@ -888,7 +893,10 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `expires_at` | `TIMESTAMPTZ` | NOT NULL |
 | `used_at` | `TIMESTAMPTZ` | NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `branch_id` | `UUID` | NULL; cabang aktif sesi console saat authorize |
 
 - `uq_auth_authorization_codes_code_hash`: `UNIQUE (code_hash)`
+- `fk_auth_authorization_codes_branch_company`: `FOREIGN KEY (branch_id, company_id) REFERENCES branches (id, company_id)`
+- `ck_auth_authorization_codes_branch_company`: `CHECK (branch_id IS NULL OR company_id IS NOT NULL)`
 - `ck_auth_authorization_codes_method`: `CHECK (code_challenge_method IN ('S256'))`
 - index `idx_auth_authorization_codes_expires_at`: `(expires_at)`

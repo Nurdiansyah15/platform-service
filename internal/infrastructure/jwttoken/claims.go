@@ -21,6 +21,7 @@ type payload struct {
 	Jti   string `json:"jti"`
 	Typ   string `json:"typ"`
 	Cid   string `json:"cid,omitempty"`
+	Bid   string `json:"bid,omitempty"`
 	Sid   string `json:"sid,omitempty"`
 	Sol   string `json:"sol,omitempty"`
 	Scope string `json:"scope,omitempty"`
@@ -31,6 +32,7 @@ type parsedClaims struct {
 	jwt.RegisteredClaims
 	Typ   string `json:"typ"`
 	Cid   string `json:"cid"`
+	Bid   string `json:"bid"`
 	Sid   string `json:"sid"`
 	Sol   string `json:"sol"`
 	Scope string `json:"scope"`

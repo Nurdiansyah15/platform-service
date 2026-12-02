@@ -37,8 +37,10 @@ type AuthDeps struct {
 	Companies   orgrepo.CompanyRepository
 	Members     orgrepo.CompanyMemberRepository
 	// Gate menentukan apakah company boleh memakai solution (langganan).
-	Gate            *subservice.Gate
-	Selectable      port.SubscriptionQueryReadModel
+	Gate       *subservice.Gate
+	Selectable port.SubscriptionQueryReadModel
+	// Branches membaca dasar pemilihan cabang aktif sesi (claim bid).
+	Branches        port.SessionBranchReader
 	Hasher          port.PasswordHasher
 	Tokens          port.TokenIssuer
 	RefreshTokenTTL time.Duration
@@ -254,6 +256,7 @@ type sessionStart struct {
 	UserID          string
 	Solution        *solutionentity.Solution
 	CompanyID       *string
+	BranchID        *string
 	ParentSessionID *string
 	Client          dto.ClientInfo
 }
@@ -268,6 +271,7 @@ func (uc *AuthUseCase) startSession(ctx context.Context, p sessionStart) (*dto.A
 		UserID:           p.UserID,
 		SolutionID:       p.Solution.ID,
 		CompanyID:        p.CompanyID,
+		BranchID:         p.BranchID,
 		ParentSessionID:  p.ParentSessionID,
 		RefreshTokenHash: refreshHash,
 		UserAgent:        p.Client.UserAgent,
@@ -359,6 +363,15 @@ func (uc *AuthUseCase) refreshOnce(ctx context.Context, req dto.RefreshTokenRequ
 			session.DetachCompany()
 		}
 	}
+	if session.BranchID != nil {
+		sel, err := uc.branchSelection(ctx, u.ID, *session.CompanyID, sol.ID, u.IsPlatformAdmin)
+		if err != nil {
+			return nil, err
+		}
+		if !sel.Allows(session.BranchID) {
+			session.DetachBranch()
+		}
+	}
 
 	refreshToken, refreshHash, err := newRefreshToken()
 	if err != nil {
@@ -410,6 +423,7 @@ func (uc *AuthUseCase) Me(ctx context.Context, actor *principal.Principal) (*dto
 			ID:        session.ID,
 			Solution:  dto.SolutionSummary{ID: sol.ID, Code: sol.Code.Value(), Name: sol.Name},
 			CompanyID: session.CompanyID,
+			BranchID:  session.BranchID,
 			ExpiresAt: session.ExpiresAt,
 			CreatedAt: session.CreatedAt,
 		},
@@ -526,7 +540,8 @@ func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Pr
 	if err := session.EnsureUsable(uc.now()); err != nil {
 		return nil, err
 	}
-	if session.UserID != p.UserID || derefString(session.CompanyID) != p.CompanyID {
+	if session.UserID != p.UserID || derefString(session.CompanyID) != p.CompanyID ||
+		derefString(session.BranchID) != p.BranchID {
 		return nil, invalid
 	}
 
@@ -564,6 +579,17 @@ func (uc *AuthUseCase) ResolveUserPrincipal(ctx context.Context, p *principal.Pr
 			return nil, invalid
 		}
 	}
+	// Cabang dihapus / dinonaktifkan, atau hak user di cabang itu dicabut: token ditolak;
+	// refresh berikutnya melepas sesi dari cabang.
+	if p.BranchID != "" {
+		sel, err := uc.branchSelection(ctx, u.ID, p.CompanyID, sol.ID, u.IsPlatformAdmin)
+		if err != nil {
+			return nil, err
+		}
+		if !sel.Allows(&p.BranchID) {
+			return nil, invalid
+		}
+	}
 
 	resolved := *p
 	resolved.IsPlatformAdmin = u.IsPlatformAdmin
@@ -589,6 +615,7 @@ func (uc *AuthUseCase) issueTokens(ctx context.Context, s *entity.AuthSession, s
 		UserID:       s.UserID,
 		SolutionCode: solutionCode,
 		CompanyID:    derefString(s.CompanyID),
+		BranchID:     derefString(s.BranchID),
 		SessionID:    s.ID,
 	})
 	if err != nil {

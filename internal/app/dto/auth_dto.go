@@ -43,8 +43,10 @@ type SessionResponse struct {
 	ID        string          `json:"id"`
 	Solution  SolutionSummary `json:"solution"`
 	CompanyID *string         `json:"company_id"`
-	ExpiresAt time.Time       `json:"expires_at"`
-	CreatedAt time.Time       `json:"created_at"`
+	// BranchID — cabang aktif sesi (claim bid); null = seluruh company.
+	BranchID  *string   `json:"branch_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type SolutionSummary struct {
@@ -91,6 +93,26 @@ type AuthorizeResponse struct {
 	RedirectTo string    `json:"redirect_to"`
 	Code       string    `json:"code"`
 	ExpiresAt  time.Time `json:"expires_at"`
+}
+
+// SwitchBranchRequest — cabang aktif sesi; null = seluruh company.
+type SwitchBranchRequest struct {
+	BranchID *string `json:"branch_id" binding:"omitempty,uuid"`
+}
+
+// SessionBranchesResponse — cabang yang boleh dipilih sebagai cabang aktif sesi.
+type SessionBranchesResponse struct {
+	// AllBranches — user boleh memilih cabang mana pun milik company (hak level company).
+	AllBranches bool `json:"all_branches"`
+	// ActiveBranchID — cabang aktif sesi saat ini; null = seluruh company.
+	ActiveBranchID *string                 `json:"active_branch_id"`
+	Branches       []SessionBranchResponse `json:"branches"`
+}
+
+type SessionBranchResponse struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
 }
 
 // TokenExchangeRequest — langkah 2 SSO: solution menukar code menjadi sesi & token.

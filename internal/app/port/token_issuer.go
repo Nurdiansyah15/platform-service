@@ -10,6 +10,7 @@ type UserTokenClaims struct {
 	UserID       string // sub
 	SolutionCode string // aud
 	CompanyID    string // cid, boleh kosong sebelum pilih company
+	BranchID     string // bid, cabang aktif; kosong = seluruh company
 	SessionID    string // sid
 }
 

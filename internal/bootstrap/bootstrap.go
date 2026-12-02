@@ -260,6 +260,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Companies:           companyRepo,
 		Members:             memberRepo,
 		Selectable:          subscriptionQuery,
+		Branches:            persistence.NewPostgresSessionBranchQuery(opts.DB),
 		Hasher:              hasher,
 		Tokens:              tokenIssuer,
 		RefreshTokenTTL:     cfg.Auth.RefreshTokenTTL,

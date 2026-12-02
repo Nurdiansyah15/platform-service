@@ -16,11 +16,13 @@ import (
 // authorization code + PKCE). Diterbitkan dari sesi console (ParentSessionID) dan
 // ditukar solution menjadi sesi baru pada SolutionID.
 type AuthorizationCode struct {
-	ID                  string
-	CodeHash            string
-	UserID              string
-	SolutionID          string
-	CompanyID           *string
+	ID         string
+	CodeHash   string
+	UserID     string
+	SolutionID string
+	CompanyID  *string
+	// BranchID — cabang aktif sesi console saat authorize (nil = seluruh company).
+	BranchID            *string
 	ParentSessionID     string
 	RedirectURI         string
 	CodeChallenge       string
@@ -35,6 +37,7 @@ type NewAuthorizationCodeParams struct {
 	UserID              string
 	SolutionID          string
 	CompanyID           *string
+	BranchID            *string
 	ParentSessionID     string
 	RedirectURI         string
 	CodeChallenge       string
@@ -47,6 +50,9 @@ func NewAuthorizationCode(p NewAuthorizationCodeParams, now time.Time) (*Authori
 		p.RedirectURI == "" || p.TTL <= 0 {
 		return nil, domainerr.New(constant.CodeSessionInvalid)
 	}
+	if p.BranchID != nil && p.CompanyID == nil {
+		return nil, domainerr.New(constant.CodeSessionInvalid)
+	}
 	if p.CodeChallengeMethod != constant.CodeChallengeMethodS256 || !validCodeChallenge(p.CodeChallenge) {
 		return nil, domainerr.New(constant.CodeAuthCodeChallengeInvalid)
 	}
@@ -57,6 +63,7 @@ func NewAuthorizationCode(p NewAuthorizationCodeParams, now time.Time) (*Authori
 		UserID:              p.UserID,
 		SolutionID:          p.SolutionID,
 		CompanyID:           p.CompanyID,
+		BranchID:            p.BranchID,
 		ParentSessionID:     p.ParentSessionID,
 		RedirectURI:         p.RedirectURI,
 		CodeChallenge:       p.CodeChallenge,

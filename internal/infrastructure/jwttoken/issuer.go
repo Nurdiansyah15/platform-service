@@ -34,6 +34,7 @@ func (i *Issuer) IssueUserToken(ctx context.Context, c port.UserTokenClaims) (po
 		Aud: c.SolutionCode,
 		Typ: typUser,
 		Cid: c.CompanyID,
+		Bid: c.BranchID,
 		Sid: c.SessionID,
 	})
 }

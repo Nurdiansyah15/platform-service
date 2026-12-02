@@ -36,7 +36,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 | [Plan subscription & entitlement](plan/subscription.md) | Rencana mengaktifkan plan dan langganan company, tanpa billing dan payment; S1–S7 selesai. Pemetaan HR: [catatan](plan/subscription-hr.md) |
 | [Plan integrasi solution HR](plan/hr-integration.md) | Mendaftarkan HR-SYSTEM sebagai solution pertama: solution, client, katalog, SSO, uji E2E; selesai |
 | [Plan entitlement HR](plan/hr-entitlement.md) | Hak fitur dan kuota HR dari langganan platform: benefit, plan, gate; selesai |
-| [Plan cabang aktif di sesi](plan/branch-session.md) | Claim `bid` nullable, `switch-branch`, kunci cabang opsional; draf |
+| [Plan cabang aktif di sesi](plan/branch-session.md) | Claim `bid` nullable, `switch-branch`, kunci cabang opsional; selesai |
 | [Riwayat](history.md) | Changelog spec dan daftar catatan lama yang sudah diganti |
 
 ## Sumber kebenaran

@@ -20,6 +20,8 @@ func RegisterAuthRoutes(r Routes, h *api.AuthHandler) {
 	protected.GET("/me", h.Me)
 	protected.GET("/companies", h.Companies)
 	protected.POST("/switch-company", h.SwitchCompany)
+	protected.GET("/branches", h.Branches)
+	protected.POST("/switch-branch", h.SwitchBranch)
 	protected.POST("/authorize", h.Authorize)
 	protected.GET("/apps", h.Apps)
 }

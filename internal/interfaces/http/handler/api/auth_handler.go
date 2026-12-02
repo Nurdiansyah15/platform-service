@@ -153,6 +153,55 @@ func (h *AuthHandler) SwitchCompany(c *gin.Context) {
 	respond.OK(c, "company switched", resp)
 }
 
+// Branches godoc
+//
+//	@Summary		Selectable branches of the active company
+//	@Description	Cabang yang boleh dipilih sebagai cabang aktif sesi (claim bid). all_branches = boleh memilih cabang mana pun.
+//	@Description	Kosong bila sesi belum memilih company.
+//	@Tags			Auth
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Success		200	{object}	respond.SuccessBody{data=dto.SessionBranchesResponse}
+//	@Failure		401	{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/branches [get]
+func (h *AuthHandler) Branches(c *gin.Context) {
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Branches(c.Request.Context(), actor)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "selectable branches", resp)
+}
+
+// SwitchBranch godoc
+//
+//	@Summary		Switch active branch
+//	@Description	Mengganti cabang aktif sesi pada company aktif (branch_id null = seluruh company) dan menerbitkan
+//	@Description	access & refresh token baru; refresh token lama tidak berlaku. Cabang aktif hanya konteks, bukan hak.
+//	@Tags			Auth
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			body			body		dto.SwitchBranchRequest	true	"Cabang tujuan"
+//	@Success		200				{object}	respond.SuccessBody{data=dto.AuthTokenResponse}
+//	@Failure		401,403,422		{object}	respond.ErrorBody
+//	@Router			/api/v1/auth/switch-branch [post]
+func (h *AuthHandler) SwitchBranch(c *gin.Context) {
+	var req dto.SwitchBranchRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.SwitchBranch(c.Request.Context(), actor, req)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "branch switched", resp)
+}
+
 // Authorize godoc
 //
 //	@Summary		SSO: issue authorization code

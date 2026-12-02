@@ -20,17 +20,20 @@ func NewPostgresAuthorizationCodeRepository(db *sql.DB) *PostgresAuthorizationCo
 }
 
 const authorizationCodeColumns = `id, code_hash, user_id, solution_id, company_id, parent_session_id, redirect_uri,
-	code_challenge, code_challenge_method, expires_at, used_at, created_at`
+	code_challenge, code_challenge_method, expires_at, used_at, created_at, branch_id`
 
 func (r *PostgresAuthorizationCodeRepository) Create(ctx context.Context, c *entity.AuthorizationCode) error {
 	const q = `
 		INSERT INTO auth_authorization_codes (` + authorizationCodeColumns + `)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
 
 	_, err := execFromContext(ctx, r.db).ExecContext(ctx, q,
 		c.ID, c.CodeHash, c.UserID, c.SolutionID, c.CompanyID, c.ParentSessionID, c.RedirectURI,
-		c.CodeChallenge, c.CodeChallengeMethod, c.ExpiresAt, c.UsedAt, c.CreatedAt)
+		c.CodeChallenge, c.CodeChallengeMethod, c.ExpiresAt, c.UsedAt, c.CreatedAt, c.BranchID)
 	if err != nil {
+		if isForeignKeyViolation(err) && constraintName(err) == "fk_auth_authorization_codes_branch_company" {
+			return domainerr.New(constant.CodeBranchNotSelectable)
+		}
 		return domainerr.Wrap(constant.CodeAuthCodePersistenceFailed, err)
 	}
 	return nil
@@ -41,7 +44,7 @@ func (r *PostgresAuthorizationCodeRepository) FindByCodeHash(ctx context.Context
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
 		`SELECT `+authorizationCodeColumns+` FROM auth_authorization_codes WHERE code_hash = $1`, hash).Scan(
 		&c.ID, &c.CodeHash, &c.UserID, &c.SolutionID, &c.CompanyID, &c.ParentSessionID, &c.RedirectURI,
-		&c.CodeChallenge, &c.CodeChallengeMethod, &c.ExpiresAt, &c.UsedAt, &c.CreatedAt)
+		&c.CodeChallenge, &c.CodeChallengeMethod, &c.ExpiresAt, &c.UsedAt, &c.CreatedAt, &c.BranchID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domainerr.New(constant.CodeAuthCodeNotFound)

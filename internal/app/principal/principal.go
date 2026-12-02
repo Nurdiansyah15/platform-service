@@ -18,6 +18,7 @@ type Principal struct {
 	UserID          string
 	SessionID       string
 	CompanyID       string // company aktif; kosong sebelum pilih company
+	BranchID        string // cabang aktif (bid); kosong = seluruh company
 	SolutionCode    string // aud
 	IsPlatformAdmin bool
 

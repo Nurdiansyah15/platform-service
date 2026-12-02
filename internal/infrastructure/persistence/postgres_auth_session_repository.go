@@ -20,15 +20,15 @@ func NewPostgresAuthSessionRepository(db *sql.DB) *PostgresAuthSessionRepository
 	return &PostgresAuthSessionRepository{db: db}
 }
 
-const authSessionColumns = `id, user_id, solution_id, company_id, parent_session_id, refresh_token_hash, user_agent,
+const authSessionColumns = `id, user_id, solution_id, company_id, branch_id, parent_session_id, refresh_token_hash, user_agent,
 	host(ip_address), expires_at, last_used_at, revoked_at, created_at`
 
 func (r *PostgresAuthSessionRepository) Create(ctx context.Context, s *entity.AuthSession) error {
 	// NULLIF: c.ClientIP() bisa "" (mis. httptest) dan ''::inet akan error.
 	const q = `
 		INSERT INTO auth_sessions (id, user_id, solution_id, company_id, parent_session_id, refresh_token_hash,
-			user_agent, ip_address, expires_at, last_used_at, revoked_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::inet, $9, $10, $11, $12)`
+			user_agent, ip_address, expires_at, last_used_at, revoked_at, created_at, branch_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::inet, $9, $10, $11, $12, $13)`
 
 	var ip string
 	if s.IPAddress != nil {
@@ -36,8 +36,11 @@ func (r *PostgresAuthSessionRepository) Create(ctx context.Context, s *entity.Au
 	}
 	_, err := execFromContext(ctx, r.db).ExecContext(ctx, q,
 		s.ID, s.UserID, s.SolutionID, s.CompanyID, s.ParentSessionID, s.RefreshTokenHash, s.UserAgent,
-		ip, s.ExpiresAt, s.LastUsedAt, s.RevokedAt, s.CreatedAt)
+		ip, s.ExpiresAt, s.LastUsedAt, s.RevokedAt, s.CreatedAt, s.BranchID)
 	if err != nil {
+		if isForeignKeyViolation(err) && constraintName(err) == "fk_auth_sessions_branch_company" {
+			return domainerr.New(constant.CodeBranchNotSelectable)
+		}
 		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
 	}
 	return nil
@@ -55,15 +58,18 @@ func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *ent
 	const q = `
 		WITH rotated AS (
 			UPDATE auth_sessions
-			SET refresh_token_hash = $2, expires_at = $3, last_used_at = $4, company_id = $6
+			SET refresh_token_hash = $2, expires_at = $3, last_used_at = $4, company_id = $6, branch_id = $8
 			WHERE id = $1 AND refresh_token_hash = $5 AND company_id IS NOT DISTINCT FROM $7::uuid AND revoked_at IS NULL
 			RETURNING id, last_used_at
 		)
 		INSERT INTO auth_refresh_token_history (token_hash, session_id, rotated_at)
 		SELECT $5, id, last_used_at FROM rotated`
 
-	res, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RefreshTokenHash, s.ExpiresAt, s.LastUsedAt, previousHash, s.CompanyID, previousCompanyID)
+	res, err := execFromContext(ctx, r.db).ExecContext(ctx, q, s.ID, s.RefreshTokenHash, s.ExpiresAt, s.LastUsedAt, previousHash, s.CompanyID, previousCompanyID, s.BranchID)
 	if err != nil {
+		if isForeignKeyViolation(err) && constraintName(err) == "fk_auth_sessions_branch_company" {
+			return domainerr.New(constant.CodeBranchNotSelectable)
+		}
 		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
 	}
 	n, err := res.RowsAffected()
@@ -78,7 +84,7 @@ func (r *PostgresAuthSessionRepository) SaveRotation(ctx context.Context, s *ent
 
 func (r *PostgresAuthSessionRepository) DetachCompany(ctx context.Context, companyID string, userID *string) error {
 	const q = `
-		UPDATE auth_sessions SET company_id = NULL
+		UPDATE auth_sessions SET company_id = NULL, branch_id = NULL
 		WHERE company_id = $1 AND ($2::uuid IS NULL OR user_id = $2::uuid) AND revoked_at IS NULL`
 	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, q, companyID, userID); err != nil {
 		return domainerr.Wrap(constant.CodeSessionPersistenceFailed, err)
@@ -160,7 +166,7 @@ func (r *PostgresAuthSessionRepository) revoke(ctx context.Context, q string, ar
 func (r *PostgresAuthSessionRepository) findOne(ctx context.Context, q string, args ...any) (*entity.AuthSession, error) {
 	var s entity.AuthSession
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).Scan(
-		&s.ID, &s.UserID, &s.SolutionID, &s.CompanyID, &s.ParentSessionID, &s.RefreshTokenHash, &s.UserAgent,
+		&s.ID, &s.UserID, &s.SolutionID, &s.CompanyID, &s.BranchID, &s.ParentSessionID, &s.RefreshTokenHash, &s.UserAgent,
 		&s.IPAddress, &s.ExpiresAt, &s.LastUsedAt, &s.RevokedAt, &s.CreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

@@ -63,6 +63,8 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | POST | `/auth/invitations/{companyId}/accept` |  | User | Email wajib terverifikasi (bila ada) |
 | POST | `/auth/invitations/{companyId}/decline` |  | User |  |
 | POST | `/auth/switch-company` | ✓ | User | Menerbitkan token baru; 403 `SUBSCRIPTION_REQUIRED` |
+| GET | `/auth/branches` | ✓ | User | Cabang yang boleh dipilih sebagai cabang aktif; `all_branches`, `active_branch_id` |
+| POST | `/auth/switch-branch` | ✓ | User (company aktif) | `branch_id` atau `null`; token baru dengan `bid`; 403 bila cabang tidak boleh dipilih |
 | POST | `/auth/authorize` |  | User (sesi console) | Terbitkan kode SSO; 403 `SUBSCRIPTION_REQUIRED` |
 | GET | `/auth/apps` |  | User | Menu aplikasi |
 

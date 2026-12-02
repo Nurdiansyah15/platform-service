@@ -429,6 +429,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] Email, lupa/reset password, reset oleh company, verifikasi email, kebijakan & riwayat password (2026-11-30, [plan B2](plan/auth-authz.md#b2--email--reset-password))
 - [x] Trusted proxy, rate limit, lockout, dan pencabutan sesi saat password berubah (2026-11-30, [plan B1](plan/auth-authz.md#b1--keamanan-login--sesi))
 - [x] SSO console → solution (authorization code + PKCE): `POST /auth/authorize` (hanya sesi console), `POST /auth/token-exchange` (sesi baru ber-`parent_session_id`; logout console mencabut sesi turunan), `GET /auth/apps` (launcher / menu apps); solution: `launch_url`, `icon_url`, `redirect_uris`
+- [x] Cabang aktif sesi: claim `bid` nullable, `GET /auth/branches`, `POST /auth/switch-branch`, SSO meneruskan cabang console (2026-12-02, [plan cabang aktif](plan/branch-session.md))
 
 ### L2 — Company & Organization
 - [x] Permission platform (katalog solution console + role sistem `company_admin`, backfill di seeder): `company.manage`, `member.manage`, `branch.manage`, `role.manage`, `role.assign` ditegakkan untuk token user di endpoint tulis; anti eskalasi role console

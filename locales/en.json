@@ -329,5 +329,6 @@
   "MAIL_INVITATION_BODY": "You have been invited to join %s. Sign in to accept or decline the invitation.",
   "MAIL_INVITATION_BUTTON": "View invitation",
   "DOMAIN_AUDIT_PERSISTENCE_FAILED": "Failed to save the audit log.",
-  "DOMAIN_AUDIT_QUERY_FAILED": "Failed to load audit logs."
+  "DOMAIN_AUDIT_QUERY_FAILED": "Failed to load audit logs.",
+  "DOMAIN_AUTH_BRANCH_NOT_SELECTABLE": "This branch cannot be selected: it must be an active branch of your company where you hold access."
 }

@@ -51,8 +51,11 @@ func mapAuthDomainError(err error) error {
 		return apperror.SubscriptionRequired()
 	case constant.CodeInvalidCredentials, constant.CodeRefreshTokenInvalid:
 		return apperror.Unauthorized(string(de.Code))
-	case constant.CodeUserNotActive, constant.CodeCompanyNotSelectable, constant.CodeAuthorizeConsoleOnly:
+	case constant.CodeUserNotActive, constant.CodeCompanyNotSelectable, constant.CodeAuthorizeConsoleOnly,
+		constant.CodeBranchNotSelectable:
 		return apperror.Forbidden(string(de.Code))
+	case constant.CodeCompanyNotSelectedForBranch:
+		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case constant.CodeSolutionUnavailable, constant.CodeInvalidRedirectURI, constant.CodeAuthCodeChallengeInvalid:
 		return apperror.Unprocessable(string(de.Code), nil)
 	case constant.CodeInvalidGrant:

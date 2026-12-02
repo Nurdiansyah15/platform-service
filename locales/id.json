@@ -329,5 +329,6 @@
   "MAIL_INVITATION_BODY": "Kamu diundang bergabung ke %s. Masuk ke akunmu untuk menerima atau menolak undangan.",
   "MAIL_INVITATION_BUTTON": "Lihat undangan",
   "DOMAIN_AUDIT_PERSISTENCE_FAILED": "Gagal menyimpan jejak audit.",
-  "DOMAIN_AUDIT_QUERY_FAILED": "Gagal memuat jejak audit."
+  "DOMAIN_AUDIT_QUERY_FAILED": "Gagal memuat jejak audit.",
+  "DOMAIN_AUTH_BRANCH_NOT_SELECTABLE": "Cabang ini tidak dapat dipilih: harus cabang aktif company Anda tempat Anda memiliki akses."
 }

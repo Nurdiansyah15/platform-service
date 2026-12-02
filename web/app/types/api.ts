@@ -77,8 +77,17 @@ export interface SessionResponse {
   id: string
   solution: SolutionSummary
   company_id: string | null
+  /** Cabang aktif sesi (claim bid); null = seluruh company. */
+  branch_id: string | null
   expires_at: string
   created_at: string
+}
+
+/** GET /auth/branches — cabang yang boleh dipilih sebagai cabang aktif sesi. */
+export interface SessionBranches {
+  all_branches: boolean
+  active_branch_id: string | null
+  branches: { id: string; code: string; name: string }[]
 }
 
 export interface MeResponse {

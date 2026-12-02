@@ -1,6 +1,6 @@
 # Plan Cabang Aktif di Sesi
 
-Status: **draf, menunggu persetujuan** · Disusun 2026-12-02 · Dasar: `main` `16d733d`
+Status: **selesai 2026-12-02** (B1–B4; uji E2E bersama HR C3 lulus) · Disusun 2026-12-02 · Dasar: `main` `16d733d`
 
 Sesi user dapat membawa satu cabang aktif, sejajar dengan company aktif (`cid`). Kosong berarti seluruh company (untuk admin cabang: seluruh cabang miliknya). Memilih cabang tertentu **mengunci** sesi ke cabang itu: solution mempersempit data ke cabang tersebut. Pasangan sisi HR: `HR-SYSTEM-DOCS/integrations/platform/plan-cabang-aktif.md`.
 
@@ -47,10 +47,10 @@ Untuk sesi console, "role solution sesi" adalah role solution console (permissio
 - `POST /auth/switch-branch` (`branch_id` atau `null`) → token baru di sesi yang sama; 403 `BRANCH_NOT_SELECTABLE`.
 - `GET /auth/branches`.
 - `issueTokens` menulis `bid`; `Refresh` mempertahankan cabang.
-- `ResolveUserPrincipal`: `bid` harus sama dengan sesi; bila cabang dihapus atau user kehilangan haknya di cabang itu, sesi dilepas dari cabang (seperti `DetachCompany`) dan token ditolak, sehingga refresh berikutnya kembali ke kosong.
+- `ResolveUserPrincipal`: `bid` harus sama dengan sesi; bila cabang dihapus atau user kehilangan haknya di cabang itu, token ditolak, dan **refresh** berikutnya melepas sesi dari cabang (pola yang sama dengan pelepasan company).
 - `authorize` menyimpan cabang sesi console; `token-exchange` memasangnya pada sesi solution bila tetap boleh dipilih di solution itu (selain itu kosong).
 - Event: `user.sessions_revoked` tidak berubah; tidak ada event baru.
-- Audit `auth.branch_switched`.
+- Tidak diaudit, sama dengan `switch-company` (cabang aktif hanya konteks sesi, bukan perubahan hak).
 
 ### B3 — Console
 - Pemilih cabang di navbar console (di samping company), dengan "Semua cabang".
@@ -58,6 +58,14 @@ Untuk sesi console, "role solution sesi" adalah role solution console (permissio
 
 ### B4 — Uji
 Handler test per endpoint (401, 403, 404, 422, sukses), test validasi ulang token, SSO meneruskan cabang, dan cabang dihapus.
+
+**Hasil (2026-12-02):**
+
+- Migrasi `add_session_branch`: `auth_sessions.branch_id` dan `auth_authorization_codes.branch_id` dengan FK komposit ke `branches (id, company_id)` (constraint baru `uq_branches_id_company`) dan CHECK hanya bersama `company_id`.
+- Aturan pemilihan di `authsession/service.BranchSelection` (test unit), data dari `port.SessionBranchReader` (`PostgresSessionBranchQuery`): assignment tanpa `scope_values.branch` atau `company_admin` = semua cabang; assignment cabang = cabangnya.
+- `GET /auth/branches`, `POST /auth/switch-branch`, claim `bid`, `GET /auth/me` `session.branch_id`, validasi ulang token, refresh melepas cabang yang tidak lagi boleh, SSO meneruskan cabang console. Pelanggaran FK cabang dipetakan ke `DOMAIN_AUTH_BRANCH_NOT_SELECTABLE` (403).
+- Console: pemilih cabang di `CompanySwitcher` (bagian "Cabang aktif", subjudul menampilkan cabang aktif).
+- Handler test (11): unauthenticated, tanpa company, payload salah, cabang tidak boleh / company lain, sukses (bid, refresh mempertahankan, kembali ke null, token lama ditolak), ganti company mengosongkan, cabang dihapus, role dicabut, SSO meneruskan cabang. Seluruh suite platform hijau.
 
 ## 5. Selesai bila
 
