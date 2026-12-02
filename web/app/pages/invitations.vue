@@ -34,7 +34,7 @@ async function accept(inv: InvitationResponse) {
     toast.add({ title: `Kamu bergabung dengan ${inv.company.name}`, color: 'success' })
     await auth.loadCompanies()
     await auth.switchCompany(inv.company.id)
-    await navigateTo(`/companies/${inv.company.id}`)
+    await navigateTo('/')
   } catch (err) {
     toastError(err, 'Gagal menerima undangan')
     await load()

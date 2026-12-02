@@ -71,9 +71,12 @@ func (s ConsoleSolutionSeeder) Run(ctx context.Context, db *sql.DB) error {
 		groupIDs[g.Code] = id
 	}
 
+	// company_admin berisi seluruh permission platform kecuali AdminOnly (mis. docs.read).
 	codes := make([]string, 0, len(authzconstant.PlatformPermissions))
 	for _, p := range authzconstant.PlatformPermissions {
-		codes = append(codes, p.Code)
+		if !p.AdminOnly {
+			codes = append(codes, p.Code)
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO permissions (solution_id, code, name, description, status, group_id)
 			VALUES ($1, $2, $3, $4, 'active', $5)

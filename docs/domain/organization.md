@@ -82,10 +82,12 @@ Member aktif boleh membaca data company. Untuk **menulis**, token user memerluka
 | `role.assign` | Memberi dan mencabut role |
 | `audit.read` | Melihat [jejak audit](audit.md) company |
 | `subscription.manage` | Memilih, mengganti, mengajukan, dan membatalkan [langganan](catalog-subscription.md#langganan-oleh-company) |
+| `docs.read` | Membuka dokumentasi integrasi & API reference di console (`/docs`) — **khusus platform** |
 
 - Platform admin dan token service dibebaskan dari pemeriksaan ini. Untuk token service, izin bisnis user ditegakkan oleh backend solution.
 - `branch.manage` level branch cukup untuk mengubah atau menghapus branch itu; membuat branch membutuhkan level company.
 - **Anti eskalasi:** role milik solution console hanya boleh dikelola atau diberikan oleh pemegang seluruh permission platform pada scope tersebut. Role solution lain mengikuti [anti eskalasi](authorization.md#anti-eskalasi).
+- **Permission khusus platform** (`AdminOnly`, saat ini `docs.read`): bukan hak administrasi company. Tidak masuk `company_admin`, tidak dihitung sebagai "seluruh permission platform", dan hanya dapat dipasang ke role / diberikan oleh pemegangnya — dalam praktik platform admin. Pemeriksaan `/docs` dilakukan di UI; konten docs dan `openapi.json` tetap bagian dari bundle statis.
 - Katalog permission dan role sistem `company_admin` dipasang seeder `console-solution`.
 
 ## Catatan tambahan

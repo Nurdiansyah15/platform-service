@@ -86,3 +86,35 @@ func TestCompanyAdminPolicy_EnsurePlatformRoleControl(t *testing.T) {
 		constant.CodeAdminPermissionDenied)
 	require.NoError(t, p.EnsurePlatformRoleControl(ctx, orgservice.Accessor{ServiceSolutionID: "kasir"}, "C1", "console", service.CompanyScope("C1")))
 }
+
+// Permission platform AdminOnly (docs.read) tidak termasuk "seluruh permission platform":
+// company admin tetap admin tanpanya, tetapi tidak boleh memberikannya.
+func TestCompanyAdminPolicy_AdminOnlyPermission(t *testing.T) {
+	companyAdmin := func() []entity.Grant {
+		var gs []entity.Grant
+		for _, p := range constant.PlatformPermissions {
+			if !p.AdminOnly {
+				gs = append(gs, grant("company_admin", p.Code, vo.ScopeCompany, "C1"))
+			}
+		}
+		return gs
+	}
+	grants := fakeGrants{
+		"admin":    companyAdmin(),
+		"docsUser": append(companyAdmin(), grant("dev", constant.PermDocsRead, vo.ScopeCompany, "C1")),
+	}
+	p := service.NewCompanyAdminPolicy(grants, fixedConsole("console"))
+	ctx := context.Background()
+	scope := service.CompanyScope("C1")
+	docs := []service.PermissionAt{{Code: constant.PermDocsRead, Scope: scope}}
+	manage := []service.PermissionAt{{Code: constant.PermMemberManage, Scope: scope}}
+
+	require.NoError(t, p.EnsurePlatformRoleControl(ctx, orgservice.Accessor{UserID: "admin"}, "C1", "console", scope),
+		"tanpa docs.read tetap pemegang seluruh permission platform")
+	require.NoError(t, p.EnsureCanGrant(ctx, orgservice.Accessor{UserID: "admin"}, "C1", "console", scope, manage))
+	testhelper.AssertDomainError(t,
+		p.EnsureCanGrant(ctx, orgservice.Accessor{UserID: "admin"}, "C1", "console", scope, append(manage, docs...)),
+		constant.CodeGrantNotHeld)
+	require.NoError(t, p.EnsureCanGrant(ctx, orgservice.Accessor{UserID: "docsUser"}, "C1", "console", scope, docs))
+	require.NoError(t, p.EnsureCanGrant(ctx, orgservice.Accessor{UserID: "admin", IsPlatformAdmin: true}, "C1", "console", scope, docs))
+}

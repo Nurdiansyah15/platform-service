@@ -20,7 +20,7 @@ async function select(id: string) {
     if (previous && route.path.startsWith(`/companies/${previous}`)) {
       await navigateTo(route.path.replace(`/companies/${previous}`, `/companies/${id}`).replace(/\/(members|roles)\/[^/]+$/, '/$1'))
     } else if (!auth.isPlatformAdmin) {
-      await navigateTo(`/companies/${id}`)
+      await navigateTo('/')
     }
   } catch (err) {
     toastError(err, 'Gagal mengganti company')

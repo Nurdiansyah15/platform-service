@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import type { AdminSummary } from '~/types/api'
 
-// Admin: ringkasan platform. User lain langsung ke ringkasan company aktif.
+// Beranda. Platform admin: ringkasan platform. User lain: aplikasi yang dilanggan company
+// aktif; administrasi company dibuka lewat menu akun ("Kelola company").
 const auth = useAuthStore()
 const api = useApi()
 const summary = ref<AdminSummary | null>(null)
 const error = ref('')
 
-if (!auth.isPlatformAdmin && auth.activeCompanyId) {
-  await navigateTo(`/companies/${auth.activeCompanyId}`, { replace: true })
-}
+const { apps, loading, launchHref } = useApps()
+const perms = useCompanyPermissions(() => auth.activeCompanyId)
+/** Solution yang bisa dibuka company aktif (console sendiri dan yang belum dilanggan tidak). */
+const subscribed = computed(() => apps.value.filter(a => !a.is_current && !a.subscription_required))
 
 onMounted(async () => {
   if (!auth.isPlatformAdmin) return
@@ -28,7 +30,7 @@ const shortcuts = [
 </script>
 
 <template>
-  <AppPage :title="`Halo, ${auth.user?.name ?? ''}`" description="Ringkasan platform.">
+  <AppPage v-if="auth.isPlatformAdmin" :title="`Halo, ${auth.user?.name ?? ''}`" description="Ringkasan platform.">
     <UAlert v-if="error" color="error" variant="subtle" :title="error" />
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -57,6 +59,45 @@ const shortcuts = [
       icon="i-lucide-building"
       :to="`/companies/${auth.activeCompanyId}`"
       variant="subtle"
+    />
+  </AppPage>
+
+  <AppPage v-else title="Beranda">
+    <div class="space-y-1">
+      <h1 class="text-xl font-semibold text-highlighted">Halo, {{ auth.user?.name }}</h1>
+      <p class="text-sm text-muted">Aplikasi yang dapat kamu buka di {{ auth.activeCompany?.name ?? 'company aktif' }}.</p>
+    </div>
+
+    <div v-if="loading && !subscribed.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <USkeleton v-for="i in 3" :key="i" class="h-28 w-full" />
+    </div>
+
+    <div v-else-if="subscribed.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <a
+        v-for="app in subscribed"
+        :key="app.id"
+        :href="launchHref(app)"
+        class="group flex items-start gap-4 rounded-xl border border-default p-5 transition hover:border-primary hover:bg-primary/5"
+      >
+        <AppIcon :app="app" size="xl" />
+        <span class="min-w-0 flex-1 space-y-1">
+          <span class="block truncate font-semibold text-highlighted">{{ app.name }}</span>
+          <span class="line-clamp-2 text-sm text-muted">{{ app.description ?? app.code }}</span>
+        </span>
+        <UIcon name="i-lucide-arrow-up-right" class="size-4 shrink-0 text-dimmed transition group-hover:text-primary" />
+      </a>
+    </div>
+
+    <UEmpty
+      v-else
+      icon="i-lucide-layout-grid"
+      title="Belum ada aplikasi"
+      :description="perms.can('subscription.manage')
+        ? 'Company ini belum berlangganan aplikasi apa pun. Pilih plan di halaman langganan.'
+        : 'Company ini belum berlangganan aplikasi apa pun. Hubungi Admin company.'"
+      :actions="perms.can('subscription.manage')
+        ? [{ label: 'Lihat langganan', icon: 'i-lucide-package', to: `/companies/${auth.activeCompanyId}/subscriptions` }]
+        : undefined"
     />
   </AppPage>
 </template>

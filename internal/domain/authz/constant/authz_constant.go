@@ -49,12 +49,13 @@ const (
 	PermRoleAssign         = "role.assign"         // beri / cabut role
 	PermAuditRead          = "audit.read"          // lihat jejak audit company
 	PermSubscriptionManage = "subscription.manage" // pilih, ganti, dan batalkan langganan
+	PermDocsRead           = "docs.read"           // buka dokumentasi integrasi & API reference di console (khusus platform)
 
 	// CompanyAdminRoleCode — role global sistem di solution console berisi semua permission
 	// platform. Diberikan otomatis ke pembuat company.
 	CompanyAdminRoleCode = "company_admin"
 	// PlatformCatalogVersion — versi katalog permission platform di solution console.
-	PlatformCatalogVersion = "platform-2026.12.02"
+	PlatformCatalogVersion = "platform-2026.12.02.2"
 )
 
 // PlatformPermissionGroup — satu group tampilan katalog permission platform.
@@ -67,27 +68,45 @@ const (
 	PlatformGroupOrganization = "organization"
 	PlatformGroupAccess       = "access"
 	PlatformGroupSubscription = "subscription"
+	PlatformGroupDeveloper    = "developer"
 )
 
 var PlatformPermissionGroups = []PlatformPermissionGroup{
 	{Code: PlatformGroupOrganization, Name: "Organisasi", Description: "Info company, anggota, dan cabang."},
 	{Code: PlatformGroupAccess, Name: "Role & akses", Description: "Role custom dan penugasan role."},
 	{Code: PlatformGroupSubscription, Name: "Langganan", Description: "Langganan company ke aplikasi."},
+	{Code: PlatformGroupDeveloper, Name: "Developer", Description: "Dokumentasi integrasi dan API reference."},
 }
 
 // PlatformPermission — satu entri katalog permission platform. Scope tidak dibatasi
 // (berlaku di company & branch).
+//
+// AdminOnly: bukan hak administrasi company. Tidak masuk role company_admin, tidak dihitung
+// dalam "pemegang seluruh permission platform", dan hanya boleh diberikan oleh pemegangnya
+// (platform admin selalu boleh).
 type PlatformPermission struct {
 	Code, Name, Description, Group string
+	AdminOnly                      bool
 }
 
 // PlatformPermissions — katalog permission platform (urut tampilan).
 var PlatformPermissions = []PlatformPermission{
-	{PermCompanyManage, "Kelola info company", "Mengubah nama dan slug company.", PlatformGroupOrganization},
-	{PermMemberManage, "Kelola anggota", "Membuat akun user, menambah, mengubah status, dan mengeluarkan anggota.", PlatformGroupOrganization},
-	{PermBranchManage, "Kelola cabang", "Menambah, mengubah, dan menghapus cabang.", PlatformGroupOrganization},
-	{PermRoleManage, "Kelola role custom", "Membuat, mengubah, dan menghapus role custom beserta permission-nya.", PlatformGroupAccess},
-	{PermRoleAssign, "Beri & cabut role", "Memberi dan mencabut role anggota pada scope yang dimiliki.", PlatformGroupAccess},
-	{PermAuditRead, "Lihat audit", "Melihat jejak audit company.", PlatformGroupAccess},
-	{PermSubscriptionManage, "Kelola langganan", "Memilih, mengganti, mengajukan, dan membatalkan plan langganan.", PlatformGroupSubscription},
+	{PermCompanyManage, "Kelola info company", "Mengubah nama dan slug company.", PlatformGroupOrganization, false},
+	{PermMemberManage, "Kelola anggota", "Membuat akun user, menambah, mengubah status, dan mengeluarkan anggota.", PlatformGroupOrganization, false},
+	{PermBranchManage, "Kelola cabang", "Menambah, mengubah, dan menghapus cabang.", PlatformGroupOrganization, false},
+	{PermRoleManage, "Kelola role custom", "Membuat, mengubah, dan menghapus role custom beserta permission-nya.", PlatformGroupAccess, false},
+	{PermRoleAssign, "Beri & cabut role", "Memberi dan mencabut role anggota pada scope yang dimiliki.", PlatformGroupAccess, false},
+	{PermAuditRead, "Lihat audit", "Melihat jejak audit company.", PlatformGroupAccess, false},
+	{PermSubscriptionManage, "Kelola langganan", "Memilih, mengganti, mengajukan, dan membatalkan plan langganan.", PlatformGroupSubscription, false},
+	{PermDocsRead, "Buka dokumentasi", "Membuka dokumentasi integrasi solution dan API reference di console.", PlatformGroupDeveloper, true},
+}
+
+// IsAdminOnlyPlatformPermission — permission katalog platform bertanda AdminOnly.
+func IsAdminOnlyPlatformPermission(code string) bool {
+	for _, p := range PlatformPermissions {
+		if p.Code == code {
+			return p.AdminOnly
+		}
+	}
+	return false
 }

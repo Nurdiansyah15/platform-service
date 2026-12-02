@@ -29,7 +29,8 @@ func AssignmentScope(companyID, scopeType string, values map[string]string) enti
 
 // EnsureCanGrant mencegah eskalasi hak: token user hanya boleh memberikan permission solution
 // yang juga ia pegang pada scope yang mencakup. Dikecualikan: platform admin, token service,
-// dan pemegang seluruh permission platform pada adminScope. Melanggar → CodeGrantNotHeld.
+// dan pemegang seluruh permission platform pada adminScope — kecuali permission platform
+// AdminOnly, yang tetap wajib dipegang pemberi. Melanggar → CodeGrantNotHeld.
 func (p *CompanyAdminPolicy) EnsureCanGrant(ctx context.Context, a orgservice.Accessor, companyID, solutionID string,
 	adminScope entity.CheckScope, perms []PermissionAt) error {
 	if a.IsPlatformAdmin || a.ServiceSolutionID != "" || len(perms) == 0 {
@@ -40,8 +41,22 @@ func (p *CompanyAdminPolicy) EnsureCanGrant(ctx context.Context, a orgservice.Ac
 		return err
 	}
 	full, err := p.holdsAllPlatformPermissions(ctx, a.UserID, companyID, consoleID, adminScope)
-	if err != nil || full {
+	if err != nil {
 		return err
+	}
+	if full {
+		if solutionID != consoleID {
+			return nil
+		}
+		var adminOnly []PermissionAt
+		for _, need := range perms {
+			if constant.IsAdminOnlyPlatformPermission(need.Code) {
+				adminOnly = append(adminOnly, need)
+			}
+		}
+		if perms = adminOnly; len(perms) == 0 {
+			return nil
+		}
 	}
 	grants, err := p.grants.Grants(ctx, companyID, a.UserID, solutionID)
 	if err != nil {
@@ -82,6 +97,9 @@ func (p *CompanyAdminPolicy) holdsAllPlatformPermissions(ctx context.Context, us
 		return false, err
 	}
 	for _, perm := range constant.PlatformPermissions {
+		if perm.AdminOnly {
+			continue
+		}
 		if ok, _ := Evaluate(grants, perm.Code, scope); !ok {
 			return false, nil
 		}

@@ -59,10 +59,14 @@ func assertGrantDenied(t *testing.T, w *httptest.ResponseRecorder, msg string) {
 	assert.Contains(t, w.Body.String(), "tidak memegang", msg)
 }
 
+// allPlatformPermissions — permission platform yang menjadikan pemegangnya admin company
+// (tanpa AdminOnly seperti docs.read).
 func allPlatformPermissions() []string {
 	out := []string{}
 	for _, p := range authzconstant.PlatformPermissions {
-		out = append(out, p.Code)
+		if !p.AdminOnly {
+			out = append(out, p.Code)
+		}
 	}
 	return out
 }
@@ -156,6 +160,26 @@ func TestRoleGrant_Assign_AlmostAllPlatformPermissionsNotExempt(t *testing.T) {
 	perms := allPlatformPermissions()
 	f.console(t, "almost", "company", "", perms[:len(perms)-1]...)
 	assertGrantDenied(t, f.give(f.staffH, map[string]any{"role_id": f.hrAdmin}), "kurang satu")
+}
+
+// docs.read (AdminOnly) tidak dimiliki company_admin, sehingga company admin tidak dapat
+// memasangnya ke role; platform admin dapat.
+func TestRoleGrant_SetPermissions_AdminOnlyPermission(t *testing.T) {
+	f := newGrantFixture(t)
+	f.ownerH["Accept-Language"] = "id"
+	path := companyRolesPath(f.companyID, mustSolutionID(t, testConsoleSolution))
+	id := mustCreateRole(t, path, "docs_reader", f.ownerH)
+
+	w := testSrv.PUT(companyRolePermissionsPath(f.companyID, id), scopedPermsBody("company", authzconstant.PermDocsRead), f.ownerH)
+	assertGrantDenied(t, w, "company_admin tanpa docs.read")
+
+	w = testSrv.PUT(companyRolePermissionsPath(f.companyID, id), scopedPermsBody("company", authzconstant.PermDocsRead), adminHeader())
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var n int
+	require.NoError(t, testSrv.DB.QueryRow(`
+		SELECT COUNT(*) FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+		WHERE rp.role_id = $1 AND p.code = $2`, id, authzconstant.PermDocsRead).Scan(&n))
+	assert.Equal(t, 1, n)
 }
 
 func TestRoleGrant_Bulk(t *testing.T) {

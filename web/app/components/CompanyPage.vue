@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
 
-// Kerangka halaman di dalam company: judul section, tab navigasi company, breadcrumb,
-// dan penjaga akses (member wajib mengaktifkan company dulu).
+// Kerangka halaman kelola company: breadcrumb (navigasi section ada di sidebar) dan
+// penjaga akses (member wajib mengaktifkan company dulu).
 const props = defineProps<{
   title: string
   /** Breadcrumb tambahan setelah nama company & section. */
@@ -19,15 +19,6 @@ const { toastError } = useApiError()
 const switching = ref(false)
 
 const base = computed(() => `/companies/${ctx.companyId.value}`)
-const navItems = computed(() => [
-  { label: 'Ringkasan', icon: 'i-lucide-layout-dashboard', to: base.value, exact: true },
-  { label: 'Anggota', icon: 'i-lucide-users', to: `${base.value}/members` },
-  { label: 'Cabang', icon: 'i-lucide-git-branch', to: `${base.value}/branches` },
-  { label: 'Role', icon: 'i-lucide-shield', to: `${base.value}/roles` },
-  { label: 'Langganan', icon: 'i-lucide-package', to: `${base.value}/subscriptions` },
-  ...(perms.can('audit.read') ? [{ label: 'Audit', icon: 'i-lucide-scroll-text', to: `${base.value}/audit` }] : []),
-  { label: 'Pengaturan', icon: 'i-lucide-settings', to: `${base.value}/settings` },
-])
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
@@ -55,18 +46,17 @@ watch(ctx.canAccess, v => v && ctx.load())
 </script>
 
 <template>
-  <AppPage :title="title" :breadcrumbs="ctx.canAccess.value && breadcrumbs.length > 1 ? breadcrumbs : undefined" :narrow="narrow">
+  <AppPage :title="title" :breadcrumbs="ctx.canAccess.value ? breadcrumbs : undefined" :narrow="narrow">
     <template #actions>
-      <slot v-if="ctx.canAccess.value" name="actions" />
-    </template>
-    <template v-if="ctx.canAccess.value" #toolbar>
-      <UNavigationMenu :items="navItems" highlight class="-mx-1 flex-1" />
-      <UTooltip
-        v-if="perms.readOnly.value"
-        text="Kamu tidak punya izin mengelola company ini. Minta Admin company memberimu role."
-      >
-        <UBadge color="neutral" variant="subtle" icon="i-lucide-eye" class="shrink-0">Hanya lihat</UBadge>
-      </UTooltip>
+      <template v-if="ctx.canAccess.value">
+        <UTooltip
+          v-if="perms.readOnly.value"
+          text="Kamu tidak punya izin mengelola company ini. Minta Admin company memberimu role."
+        >
+          <UBadge color="neutral" variant="subtle" icon="i-lucide-eye" class="shrink-0">Hanya lihat</UBadge>
+        </UTooltip>
+        <slot name="actions" />
+      </template>
     </template>
 
     <UEmpty

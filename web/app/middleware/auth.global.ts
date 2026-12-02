@@ -6,7 +6,7 @@ const LINK_ROUTES = ['/reset-password', '/verify-email', '/register/complete']
 function legacyRedirect(path: string, query: Record<string, unknown>, isAdmin: boolean, companyId: string | null) {
   if (path === '/request-access') return '/login'
   if (path === '/authorization/check') return '/'
-  if (path === '/companies') return isAdmin ? '/admin/companies' : companyId ? `/companies/${companyId}` : '/onboarding'
+  if (path === '/companies') return isAdmin ? '/admin/companies' : companyId ? '/' : '/onboarding'
   if (path.startsWith('/solutions')) return `/admin${path}`
   const m = path.match(/^\/roles\/([^/]+)\/permissions$/)
   if (m) {
@@ -23,9 +23,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!auth.ready) {
     await auth.bootstrap()
   }
-
-  // Dokumentasi integrasi terbuka untuk siapa pun, login atau tidak.
-  if (to.path === '/docs' || to.path.startsWith('/docs/')) return
 
   if (LINK_ROUTES.includes(to.path)) return
 

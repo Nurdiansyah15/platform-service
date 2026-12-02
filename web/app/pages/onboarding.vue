@@ -15,7 +15,7 @@ async function selectCompany(id: string) {
   busyId.value = id
   try {
     await auth.switchCompany(id)
-    await navigateTo(`/companies/${id}`)
+    await navigateTo('/')
   } catch (err) {
     toastError(err, 'Gagal memilih company')
   } finally {

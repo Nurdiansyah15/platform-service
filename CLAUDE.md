@@ -4,7 +4,7 @@ Panduan ini dibaca otomatis oleh Claude Code setiap sesi. Isinya arsitektur, kon
 
 - Dokumentasi teknis: `docs/README.md` (indeks; domain di `docs/domain/`, API & database di `docs/reference/`, keputusan di `docs/decisions.md`). Rujukan `spec §x` di kode dipetakan di `docs/README.md`.
 - Roadmap: `docs/roadmap.md` (semua fase; yang selesai tetap dicatat dan ditandai `[x]`)
-- Panduan integrasi solution (publik di console `/docs`): `web/content/docs/*.md`; API reference dari `web/public/openapi.json` (disalin `make dev-swagger`). Mengubah perilaku endpoint yang dipakai solution (auth, company/member/branch, role, permission, authz) → perbarui halaman docs terkait di perubahan yang sama.
+- Panduan integrasi solution (console `/docs`, khusus platform admin / permission `docs.read`): `web/content/docs/*.md`; API reference dari `web/public/openapi.json` (disalin `make dev-swagger`). Mengubah perilaku endpoint yang dipakai solution (auth, company/member/branch, role, permission, authz) → perbarui halaman docs terkait di perubahan yang sama.
 
 ---
 
@@ -49,14 +49,16 @@ internal/
     router/                  # router.go + <ctx>_routes.go (RegisterXxxRoutes)
 locales/{en,id}.json
 web/app/                   # UI Nuxt 4 (SPA), Nuxt UI v4 Dashboard
-  layouts/default.vue      #   shell: UDashboardSidebar (switcher company, nav Company & Platform, menu user)
+  layouts/default.vue      #   shell: UDashboardSidebar (switcher company, nav; grup kelola company hanya di /companies/**)
+                           #   AppPage: navbar = tombol sidebar, breadcrumb (diawali Beranda), aksi, AppsMenu, UserMenu (avatar)
+  pages/index.vue          #   beranda member: aplikasi yang dilanggan company aktif; admin: ringkasan platform
   components/              #   AppPage, CompanyPage, SolutionPage, SectionCard, StatusBadge, ConfirmModal,
                            #   SecretModal, UserPicker, SolutionSelect, PermissionPicker, RolePermissionsEditor, ...
   composables/             #   useApi, useListQuery (pagination+search+filter ↔ URL), useConfirm, useApiError,
                            #   useCompanyContext, useSolutionContext
-  pages/companies/[cid]/   #   workspace company: ringkasan, members, branches, roles, settings
+  pages/companies/[cid]/   #   kelola company (masuk lewat menu avatar "Kelola company"): ringkasan, members, branches, roles, settings
   pages/admin/             #   khusus platform admin (middleware admin): companies, solutions, users
-  pages/docs/              #   dokumentasi integrasi publik (layout docs, @nuxt/content) + api-reference (Scalar)
+  pages/docs/              #   dokumentasi integrasi (platform admin / docs.read; layout docs, @nuxt/content) + api-reference (Scalar)
 web/content/docs/          # markdown panduan integrasi solution (urut via prefix 01., 02., ...)
 ```
 
@@ -255,7 +257,7 @@ Setiap perubahan yang ada di katalog event (`docs/domain/events-webhooks.md`) me
 - Token user: `typ=user`, `aud = solutions.code`, `cid` boleh kosong. Token service: `typ=service`, `aud=platform`, `sol`, `scope`.
 - Endpoint per-company (path `/companies/{companyId}/...`) wajib lewat domain service `organization/service.AccessPolicy.EnsureCanAccess` di usecase: platform admin bebas; token service hanya untuk company yang boleh memakai solution client-nya (gate langganan); user lain wajib `cid` = companyId, member `active`, dan company `active`. Route-nya memakai `RequireUserOrService(scope)` (users:*, org:*, entitlements:read). Endpoint identitas & pemilihan company (`/auth/*`, `GET/POST /companies`) boleh tanpa `cid`.
 - Resource anak company yang diakses lewat ID-nya sendiri (mis. `/branches/{branchId}`): muat resource, cek `AccessPolicy` terhadap company pemiliknya, dan laporkan **404** bila akses ditolak (jangan bocorkan keberadaan data company lain). `cid` kosong tetap 403.
-- **Permission platform** (administrasi company): `company.manage`, `member.manage`, `branch.manage`, `role.manage`, `role.assign`, `audit.read`, `subscription.manage` (`authz/constant.Perm*`) adalah katalog solution console (`CONSOLE_SOLUTION_CODE`), dipasang `seeders.ConsoleSolutionSeeder` beserta role sistem `company_admin`. Operasi tulis company/member/branch/role custom/assignment dengan token user wajib lewat `authz/service.CompanyAdminPolicy.EnsurePermission` (setelah `AccessPolicy`); baca tetap terbuka untuk member aktif. Platform admin & token service dibebaskan. Role milik solution console hanya boleh dikelola/di-assign pemegang seluruh permission platform (`EnsurePlatformRoleControl`, anti eskalasi). Pembuat company (non-admin) otomatis diberi `company_admin` di transaksi yang sama. RBAC solution tetap lewat `authz/check` (`authz/service.Evaluate`, hierarki scope company ⊇ branch).
+- **Permission platform** (administrasi company): `company.manage`, `member.manage`, `branch.manage`, `role.manage`, `role.assign`, `audit.read`, `subscription.manage` (`authz/constant.Perm*`) adalah katalog solution console (`CONSOLE_SOLUTION_CODE`), dipasang `seeders.ConsoleSolutionSeeder` beserta role sistem `company_admin`. `docs.read` (akses console `/docs`) juga di katalog itu tetapi `AdminOnly`: tidak masuk `company_admin`, tidak dihitung "seluruh permission platform", dan `EnsureCanGrant` tetap mewajibkan pemberi memegangnya. Operasi tulis company/member/branch/role custom/assignment dengan token user wajib lewat `authz/service.CompanyAdminPolicy.EnsurePermission` (setelah `AccessPolicy`); baca tetap terbuka untuk member aktif. Platform admin & token service dibebaskan. Role milik solution console hanya boleh dikelola/di-assign pemegang seluruh permission platform (`EnsurePlatformRoleControl`, anti eskalasi). Pembuat company (non-admin) otomatis diberi `company_admin` di transaksi yang sama. RBAC solution tetap lewat `authz/check` (`authz/service.Evaluate`, hierarki scope company ⊇ branch).
 - **Scope RBAC:** scope **tidak** disimpan di `roles` / `permissions`. `role_permissions.scope_type` (`company` default | `branch` | scope type custom `solution_scope_types`) menentukan level tiap permission di role; `user_role_assignments.scope_values` (JSONB `{scope_type: nilai}`) menyimpan nilai untuk setiap scope_type non-company yang dipakai role — wajib lengkap, kunci lain ditolak. Grant = scope_type + nilai assignment (`postgres_authz_repository.go` `Grants`). `role.assign` level company dibutuhkan bila role memberi permission ber-scope company/custom; cukup level cabang bila seluruhnya ber-scope branch (`assignScope`). Pemberian `company_admin` wajib lewat `usecase/authz.CompanyAdminGranter` (ikut memberi role `grant_to_company_admin`). Katalog (permission, permission group, scope type) punya `source` `sync|manual`: sync hanya mengelola entri sync, bentrok code manual → 409, entri sync read-only di platform, hapus = `deprecated`. Permission group boleh bertingkat (`parent_id`, maks 3 level, divalidasi `permission/service.ValidateGroupTree`); satu permission hanya satu grup (grup modul pemilik datanya).
 - **Anti eskalasi:** setiap jalur token user yang memberi role atau menambah permission role wajib lewat `CompanyAdminPolicy.EnsureCanGrant` (pemberi memegang permission itu pada scope-nya; pemegang seluruh permission platform, platform admin, dan token service dikecualikan). Level pemasangan permission dibatasi `permissions.allowed_scopes` lewat `ResolvePermissions`.
 - Operasi company yang dapat mengambil alih akun (link reset/aktivasi, identifier) wajib lewat `RecoveryUseCase.linkTargetAllowed`: pelaku memegang seluruh hak target.
