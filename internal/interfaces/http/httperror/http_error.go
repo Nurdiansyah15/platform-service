@@ -137,6 +137,7 @@ var statusByCode = map[appErr.Code]int{
 	appErr.CodeNotFound:             http.StatusNotFound,
 	appErr.CodeRouteNotFound:        http.StatusNotFound,
 	appErr.CodeConflict:             http.StatusConflict,
+	appErr.CodeSeatLimitReached:     http.StatusConflict,
 	appErr.CodeTooManyRequests:      http.StatusTooManyRequests,
 	appErr.CodeServiceUnavailable:   http.StatusServiceUnavailable,
 	appErr.CodeUpstreamUnavailable:  http.StatusBadGateway,

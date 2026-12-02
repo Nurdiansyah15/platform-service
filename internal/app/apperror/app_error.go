@@ -26,6 +26,10 @@ const (
 
 	// CodeSubscriptionRequired — solution mewajibkan langganan dan company tidak punya akses. 403.
 	CodeSubscriptionRequired Code = "SUBSCRIPTION_REQUIRED"
+
+	// CodeSeatLimitReached — pemberian role pertama melewati batas kursi (platform.members). 409.
+	// Kode tersendiri agar solution dapat membedakannya dari konflik lain (mis. role sudah dimiliki).
+	CodeSeatLimitReached Code = "SEAT_LIMIT_REACHED"
 )
 
 // Message key lintas domain (key terjemahan di locales/*.json).
@@ -111,6 +115,10 @@ func LicenseManaged() *AppError {
 
 func SubscriptionRequired() *AppError {
 	return New(CodeSubscriptionRequired, string(CodeSubscriptionRequired), nil)
+}
+
+func SeatLimitReached(cause error) *AppError {
+	return withCause(New(CodeSeatLimitReached, "DOMAIN_SEAT_LIMIT_REACHED", nil), []error{cause})
 }
 
 func ServiceUnavailable(message string, cause ...error) *AppError {

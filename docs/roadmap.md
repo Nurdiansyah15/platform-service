@@ -461,6 +461,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] (2026-12-01, [plan S4](plan/subscription.md#s4--entitlement--usage)) `POST /companies/{companyId}/solutions/{solutionId}/entitlements/check`, override per company, batas pengguna
 - [x] (2026-12-01) `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`
 - [x] `access_mode` dan `revision` di event `entitlement.changed` (2026-12-01); nilai benefit tidak dikirim, solution membaca ulang
+- [x] Batas kursi memakai `error_code` `SEAT_LIMIT_REACHED` (409), terpisah dari `ERR_CONFLICT` (2026-12-02, [plan entitlement HR](plan/hr-entitlement.md))
 
 ### L6 — RBAC
 - [x] `GET/PATCH/DELETE /roles/{roleId}` (hapus = soft delete + hapus assignment)

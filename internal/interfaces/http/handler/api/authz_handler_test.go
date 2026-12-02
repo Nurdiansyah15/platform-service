@@ -162,7 +162,9 @@ func TestRoleAssignment_Success_AndDuplicate(t *testing.T) {
 	// +1 dari company_admin yang otomatis diberikan ke pembuat company.
 	assert.Equal(t, 2, countEvents(t, "role_assignment.created", f.companyID))
 
-	assert.Equal(t, 409, testSrv.POST(assignPath(f.companyID, f.staffID), map[string]any{"role_id": f.hrAdmin}, f.ownerH).Code)
+	w = testSrv.POST(assignPath(f.companyID, f.staffID), map[string]any{"role_id": f.hrAdmin}, f.ownerH)
+	assert.Equal(t, 409, w.Code)
+	assert.Equal(t, "ERR_CONFLICT", testhelper.DecodeError(t, w).ErrorCode, "role ganda bukan batas kursi")
 
 	// Role ber-scope branch: nilai berbeda = assignment lain; nilai sama = 409; lewat token service juga.
 	b2 := mustCreateBranch(t, f.ownerH, f.companyID, "B2")

@@ -82,7 +82,7 @@ Sumber platform hanya untuk benefit `integer` ber-`gauge`, dihitung langsung saa
 
 ### Batas pengguna
 
-Pada solution ber-`access_mode = subscription`, role **pertama** untuk seorang user ditolak 409 `DOMAIN_SEAT_LIMIT_REACHED` bila melewati batas `platform.members` (`entitlement.SeatGuard`). Berlaku di semua jalur: satuan, bulk, ganti seluruhnya, dan token service.
+Pada solution ber-`access_mode = subscription`, role **pertama** untuk seorang user ditolak 409 dengan `error_code` `SEAT_LIMIT_REACHED` (pesan `DOMAIN_SEAT_LIMIT_REACHED`) bila melewati batas `platform.members` (`entitlement.SeatGuard`). Kode tersendiri ini membedakannya dari `ERR_CONFLICT` lain, mis. role yang sudah dimiliki. Berlaku di semua jalur: satuan, bulk, ganti seluruhnya, dan token service.
 
 - Dijaga advisory lock per company + solution, diambil **sebelum** kunci role.
 - User yang sudah menempati kursi bebas menambah, mengganti, dan mengubah role, walau batas sudah terlampaui.

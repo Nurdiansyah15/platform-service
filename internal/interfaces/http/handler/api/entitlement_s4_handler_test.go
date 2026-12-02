@@ -694,6 +694,8 @@ func TestSeats_EnforcedOnEveryPath(t *testing.T) {
 	w := testSrv.POST(assignPath(f.companyID, second), map[string]any{"role_id": f.hrAdmin}, adminHeader())
 	require.Equal(t, 409, w.Code)
 	assertErrorKey(t, w, "DOMAIN_SEAT_LIMIT_REACHED")
+	assert.Equal(t, "SEAT_LIMIT_REACHED", testhelper.DecodeError(t, testSrv.POST(assignPath(f.companyID, second), map[string]any{"role_id": f.hrAdmin}, f.svc)).ErrorCode,
+		"token service membedakan batas kursi dari konflik lain")
 	assert.Equal(t, 409, f.give(second, f.ownerH))
 	assert.Equal(t, 409, f.give(second, f.svc))
 	for _, h := range []map[string]string{adminHeader(), f.svc} {

@@ -32,7 +32,7 @@ Kode benefit HR dipakai apa adanya, sehingga gate di HR tidak berubah.
 | `max_branches` | Cabang | `integer` | `sum` | `gauge` | `platform.branches` |
 | `max_users` | Akun pengguna | `integer` | `sum` | `gauge` | `platform.members` |
 
-- `max_users` memakai kursi platform: role HR **pertama** untuk seorang user ditolak 409 `DOMAIN_SEAT_LIMIT_REACHED` bila batas terlampaui. Hitungannya member yang tidak dikeluarkan (termasuk undangan) dan memegang role HR. Ini sedikit berbeda dari hitungan HR sekarang (akun aktif); perbedaannya diterima.
+- `max_users` memakai kursi platform: role HR **pertama** untuk seorang user ditolak 409 `SEAT_LIMIT_REACHED` bila batas terlampaui. Hitungannya member yang tidak dikeluarkan (termasuk undangan) dan memegang role HR. Ini sedikit berbeda dari hitungan HR sekarang (akun aktif); perbedaannya diterima.
 - `max_branches` hanya dilaporkan platform (pembuatan cabang tidak dibatasi, K12). Penegakannya diputuskan di plan HR.
 
 ## 3. Plan
@@ -82,7 +82,7 @@ Kontrak yang dipakai HR dan sudah ada:
 Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 
 - [ ] `auto_subscribe` berjalan di ketiga jalur masuk (login satu company, SSO dari console, ganti company).
-- [ ] Penolakan kursi lewat token service (HR membuat akun karyawan) mengembalikan kode yang dapat dipetakan HR.
+- [x] Penolakan kursi lewat token service mengembalikan kode yang dapat dipetakan HR (2026-12-02, ditemukan di E2). Sebelumnya batas kursi dan role ganda sama-sama `ERR_CONFLICT`; kini batas kursi memakai `error_code` `SEAT_LIMIT_REACHED` (409). Test `TestSeats_EnforcedOnEveryPath`, `TestRoleAssignment_Success_AndDuplicate`.
 - [ ] `entitlement.changed` sampai ke HR untuk ganti plan, trial berakhir, override, dan masa tenggang habis.
 - [ ] Console menampilkan pemakaian `max_employees` dan `max_devices` hasil laporan HR.
 - [ ] Batas `self_service` dan pengajuan plan (Enterprise) berjalan dari console untuk solution HR.
