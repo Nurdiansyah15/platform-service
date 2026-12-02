@@ -1,6 +1,6 @@
 # Plan Integrasi Solution HR
 
-Status: **disetujui 2026-12-02, sedang dikerjakan** (HR P0–P5 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
+Status: **disetujui 2026-12-02, sedang dikerjakan** (HR P0–P6 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
 
 Mendaftarkan HR-SYSTEM (API dan backoffice) sebagai solution pertama yang memakai platform untuk identitas, company, dan otorisasi. Pekerjaan sisi HR ada di plan pasangannya: `HR-SYSTEM-DOCS/integrations/platform/plan.md`. Dokumen ini hanya memuat yang menjadi bagian platform.
 
