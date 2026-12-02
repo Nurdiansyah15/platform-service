@@ -58,7 +58,7 @@ Siklus setiap plan: `monthly` (1 bulan), `quarterly` (3 bulan, diskon 5%), `annu
 | 4 | Tambah event webhook HR: `entitlement.changed`, `subscription.*`, `usage.limit_reached` | Platform admin | Awal |
 | 5 | Ubah solution HR ke `access_mode = subscription` dan nyalakan `auto_subscribe` | Platform admin | Setelah HR fase E4 |
 
-**Hasil (2026-12-02):** langkah 1 dan 4 selesai lewat API (scope client menjadi 10, webhook HR 21 jenis event). Langkah 2: sync HR membuat 9 benefit, sync ulang tanpa perubahan. Langkah 3: empat plan §3 dibuat beserta siklus dan nilai benefit. Tidak ada perubahan kode platform.
+**Hasil (2026-12-02):** langkah 1 dan 4 selesai lewat API (scope client menjadi 10, webhook HR 21 jenis event). Langkah 2: sync HR membuat 9 benefit, sync ulang tanpa perubahan. Langkah 3: empat plan §3 dibuat beserta siklus dan nilai benefit. Langkah 5 (setelah HR E4): `gate-preview` melaporkan 14 company pemakai, 9 tanpa langganan; ke-9 didaftarkan ke Free lewat `enroll`, lalu `access_mode = subscription` dan `auto_subscribe` dinyalakan tanpa company terblokir.
 
 Setelah langkah 5:
 
@@ -81,11 +81,11 @@ Kontrak yang dipakai HR dan sudah ada:
 
 Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 
-- [ ] `auto_subscribe` berjalan di ketiga jalur masuk (login satu company, SSO dari console, ganti company).
+- [ ] `auto_subscribe` berjalan di ketiga jalur masuk (login satu company, SSO dari console, ganti company). SSO dari console terbukti di E4; dua jalur lain diuji di E6.
 - [x] Penolakan kursi lewat token service mengembalikan kode yang dapat dipetakan HR (2026-12-02, ditemukan di E2). Sebelumnya batas kursi dan role ganda sama-sama `ERR_CONFLICT`; kini batas kursi memakai `error_code` `SEAT_LIMIT_REACHED` (409). Test `TestSeats_EnforcedOnEveryPath`, `TestRoleAssignment_Success_AndDuplicate`.
 - [ ] `entitlement.changed` sampai ke HR untuk ganti plan, trial berakhir, override, dan masa tenggang habis.
 - [ ] Console menampilkan pemakaian `max_employees` dan `max_devices` hasil laporan HR.
-- [ ] Batas `self_service` dan pengajuan plan (Enterprise) berjalan dari console untuk solution HR.
+- [ ] Batas `self_service` dan pengajuan plan (Enterprise) berjalan dari console untuk solution HR. Berlangganan dan ganti plan `self_service` dari console terbukti di E2–E4.
 
 ## 6. Selesai bila
 

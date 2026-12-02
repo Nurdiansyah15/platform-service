@@ -168,7 +168,7 @@ Validasi token bertambah paling banyak satu query, dan hanya untuk solution ber-
 
 **Pendaftaran company lama.** `POST /solutions/{id}/enroll` (`plan_id`, `dry_run`) memasang plan, tanpa trial, pada company pemakai yang **belum pernah** berlangganan. Yang pernah berhenti dilewati karena mungkin disengaja. Tiap company diproses dalam transaksi sendiri, diaudit per company, dan dapat diulang; yang gagal dilaporkan.
 
-Routing event company dan user tetap berbasis langganan live pada semua solution, termasuk `open`. Pada solution ber-gate, langganan yang masa baca sajanya habis masih menerima event sampai worker menandainya `expired`.
+Routing event company dan user mengikuti [aturan memakai solution](events-webhooks.md): langganan live, atau khusus solution `open` member yang memegang role solution itu. Pada solution ber-gate, langganan yang masa baca sajanya habis masih menerima event sampai worker menandainya `expired`.
 
 ## Catatan tambahan
 
