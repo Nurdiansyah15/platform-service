@@ -75,6 +75,8 @@ Bila platform tidak dapat dihubungi, HR memakai cache terakhir **paling lama sam
 6. Platform admin menyalakan gate HR.
 7. Halaman plan, langganan, dan override di backoffice diganti tautan ke console.
 
+Untuk platform-dev HR yang dimulai dari data kosong, urutan ini dijalankan tanpa langkah 2–4 (mode banding dan impor); lihat [plan entitlement HR](hr-entitlement.md).
+
 Branch `platform-service-integration-1` belum menyentuh entitlement: tenant hasil provisioning platform masih dibuatkan langganan lokal.
 
 ## Keputusan milik HR
