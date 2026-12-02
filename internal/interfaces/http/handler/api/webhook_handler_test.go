@@ -457,3 +457,44 @@ func TestWebhookDispatch_OnlyRoutedEvents(t *testing.T) {
 	assert.Empty(t, deliveriesFor(t, lateHook.ID), "event lebih lama dari webhook")
 	assert.Empty(t, recv.all())
 }
+
+// Solution open (tanpa kewajiban langganan) menerima event company yang memakainya, yaitu yang
+// memegang role solution itu. Solution ber-gate tetap mewajibkan langganan.
+func TestEvent_List_OpenSolutionRoutedByRoleAssignment(t *testing.T) {
+	solutionID := mustCreateSolution(t, testhelper.UniqueCode("open"))
+	token := mustServiceToken(t, mustCreateClient(t, solutionID, "events:read"), "")
+	role := mustCreateRole(t, solutionRolesPath(solutionID), "staff", adminHeader())
+	companyID := mustCreateCompany(t, adminHeader())
+	email := testhelper.UniqueEmail("ev")
+	userID := mustCreateUser(t, email)
+	require.Equal(t, 201, testSrv.POST(membersPath(companyID), map[string]any{"user_id": userID, "status": "active"}, adminHeader()).Code)
+	branchTypes := func() []string {
+		return eventTypesOf(listEvents(t, token, url.Values{"company_id": {companyID}, "event_type": {"branch.created"}}).Data)
+	}
+	userEvents := func() int {
+		return len(listEvents(t, token, url.Values{"event_type": {"user.updated"}}).Data)
+	}
+
+	mustCreateBranch(t, adminHeader(), companyID, "B1")
+	require.Empty(t, branchTypes(), "company belum memakai solution")
+
+	require.Equal(t, 201, testSrv.POST(assignPath(companyID, userID), map[string]any{"role_id": role}, adminHeader()).Code)
+	assert.Equal(t, []string{"branch.created"}, branchTypes(), "event sebelumnya ikut terlihat setelah company memakai solution")
+	require.Equal(t, 200, testSrv.PATCH("/api/v1/users/"+userID, map[string]any{"name": "Nama Baru"}, adminHeader()).Code)
+	assert.Equal(t, 1, userEvents(), "event user anggota company pemakai")
+
+	// Role solution lain tidak membuat company menjadi pemakai solution ini.
+	other := mustCreateSolution(t, testhelper.UniqueCode("oth"))
+	otherToken := mustServiceToken(t, mustCreateClient(t, other, "events:read"), "")
+	assert.Empty(t, listEvents(t, otherToken, url.Values{"company_id": {companyID}}).Data)
+
+	// Ber-gate: role saja tidak cukup.
+	setGate(t, solutionID, "subscription")
+	assert.Empty(t, branchTypes())
+	assert.Zero(t, userEvents())
+	setGate(t, solutionID, "open")
+
+	// Role dihapus: company tidak lagi memakai solution.
+	exec(t, `UPDATE roles SET deleted_at = NOW() WHERE id = $1`, role)
+	assert.Empty(t, branchTypes())
+}

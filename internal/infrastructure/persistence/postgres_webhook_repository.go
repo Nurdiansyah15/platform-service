@@ -90,22 +90,32 @@ func NewPostgresWebhookDeliveryRepository(db *sql.DB) *PostgresWebhookDeliveryRe
 
 // eventRoutedToSolution — aturan routing spec §2.9 (e = events; %[1]s = solution id, %[2]s = status live):
 //   - event milik solution tersebut;
-//   - event company (solution_id NULL) dari company yang berlangganan (live) solution tersebut, atau
-//     yang langganannya baru berhenti bersamaan dengan event itu (mis. company.updated → closed);
-//   - event user (company & solution NULL, payload.user_id) bila user anggota aktif company
-//     yang berlangganan solution tersebut.
-const eventRoutedToSolution = `(
+//   - event company (solution_id NULL) dari company yang memakai solution tersebut (companyUsesSolution),
+//     atau yang langganannya baru berhenti bersamaan dengan event itu (mis. company.updated → closed);
+//   - event user (company & solution NULL, payload.user_id) bila user anggota aktif company yang
+//     memakai solution tersebut.
+var eventRoutedToSolution = `(
 	e.solution_id = %[1]s
-	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL AND EXISTS (
+	OR (e.solution_id IS NULL AND e.company_id IS NOT NULL AND (` + companyUsesSolution("e.company_id", "%[1]s", "%[2]s") + ` OR EXISTS (
 		SELECT 1 FROM subscriptions s
-		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s
-		  AND (s.status = ANY(%[2]s::text[]) OR s.canceled_at >= e.occurred_at - INTERVAL '1 minute')))
+		WHERE s.company_id = e.company_id AND s.solution_id = %[1]s AND s.canceled_at >= e.occurred_at - INTERVAL '1 minute')))
 	OR (e.solution_id IS NULL AND e.company_id IS NULL AND EXISTS (
 		SELECT 1 FROM company_members tm
-		JOIN subscriptions s ON s.company_id = tm.company_id
 		WHERE tm.user_id::text = e.payload->>'user_id' AND tm.status = 'active'
-		  AND s.solution_id = %[1]s AND s.status = ANY(%[2]s::text[])))
+		  AND ` + companyUsesSolution("tm.company_id", "%[1]s", "%[2]s") + `))
 )`
+
+// companyUsesSolution — company memakai solution: langganan live, atau, untuk solution open (tanpa
+// kewajiban langganan), memegang role solution itu. Dilayani uq_subscriptions_live_company_solution dan
+// idx_user_role_assignments_company_role.
+func companyUsesSolution(company, solution, liveStatuses string) string {
+	return `(EXISTS (SELECT 1 FROM subscriptions s
+			WHERE s.company_id = ` + company + ` AND s.solution_id = ` + solution + ` AND s.status = ANY(` + liveStatuses + `::text[]))
+		OR EXISTS (SELECT 1 FROM user_role_assignments ura
+			JOIN roles r ON r.id = ura.role_id AND r.solution_id = ` + solution + ` AND r.deleted_at IS NULL
+			JOIN solutions so ON so.id = r.solution_id AND so.access_mode = 'open'
+			WHERE ura.company_id = ` + company + `))`
+}
 
 // eventAwaitingFanOut — event e harus dikirim ke endpoint w tetapi delivery-nya belum ada (%[1]s = status
 // live). Dipakai fan-out dan retensi event.

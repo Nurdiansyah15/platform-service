@@ -33,12 +33,14 @@ Perubahan katalog permission tidak menghasilkan event.
 | Event | Dikirim ke solution |
 |---|---|
 | `solution_id` terisi | Solution itu |
-| Hanya `company_id` terisi | Yang dilanggan company (`trialing`, `active`, `past_due`), atau yang langganannya berhenti bersamaan dengan event itu |
-| Event user (keduanya NULL) | Yang dilanggan company tempat user menjadi member aktif |
+| Hanya `company_id` terisi | Yang **dipakai** company, atau yang langganannya berhenti bersamaan dengan event itu |
+| Event user (keduanya NULL) | Yang dipakai company tempat user menjadi member aktif |
+
+Company **memakai** solution bila berlangganan (`trialing`, `active`, `past_due`), atau, khusus solution `open`, ada member company yang memegang role solution itu (`companyUsesSolution`). Pada solution ber-gate, role saja tidak cukup.
 
 - Event user wajib memuat `user_id` di payload.
 - Aturan ini berada di `eventRoutedToSolution` dan dipakai bersama oleh fan-out dan `GET /events`.
-- Routing tetap berbasis subscription pada semua solution, tidak bergantung pada [gate langganan](catalog-subscription.md#gate-langganan). Event sebelum company berlangganan ikut terkirim setelah ia berlangganan, selama event terjadi setelah endpoint dibuat.
+- Event yang terjadi sebelum company mulai memakai solution ikut terkirim setelahnya, selama event terjadi setelah endpoint dibuat dan masih dalam masa simpan. Company yang berhenti memakai solution (role terakhir dicabut tanpa langganan) tidak lagi menerima event, termasuk event pencabutan itu sendiri bila tidak ada pemakaian lain.
 
 ## Pengiriman
 

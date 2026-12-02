@@ -70,6 +70,7 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | S6 | Tukar kode SSO yang terkena gate tetap `INVALID_GRANT` (2026-12-01) | Semua kegagalan tukar kode seragam; alasannya sudah terlihat di `authorize` |
 | S6 | Pendaftaran massal melewati company yang pernah berlangganan (2026-12-01) | Pengulangan tidak menghidupkan langganan yang sengaja dihentikan |
 | S6 | Penolakan gate tidak dicatat sebagai `access.denied` (2026-12-01) | Bukan percobaan akses tanpa izin |
+| HR | Solution `open` menerima event company yang memegang role-nya, tanpa langganan (2026-12-02) | Solution tanpa langganan (HR fase awal) tetap dapat menyinkronkan company, cabang, dan member; solution ber-gate tetap mewajibkan langganan |
 | S7 | Delivery hanya dihapus bersama event-nya (2026-12-01) | Fan-out menganggap delivery yang hilang belum dibuat, sehingga event terkirim ulang |
 | S7 | Event yang belum di-fan-out tidak dihapus (2026-12-01) | Worker yang lama mati tidak menghilangkan event |
 | S6 | Gate tidak membuang role maupun sesi (2026-12-01) | Mematikan gate memulihkan keadaan |

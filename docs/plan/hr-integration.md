@@ -1,6 +1,6 @@
 # Plan Integrasi Solution HR
 
-Status: **disetujui 2026-12-02, sedang dikerjakan** (HR P0–P4 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
+Status: **disetujui 2026-12-02, sedang dikerjakan** (HR P0–P5 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
 
 Mendaftarkan HR-SYSTEM (API dan backoffice) sebagai solution pertama yang memakai platform untuk identitas, company, dan otorisasi. Pekerjaan sisi HR ada di plan pasangannya: `HR-SYSTEM-DOCS/integrations/platform/plan.md`. Dokumen ini hanya memuat yang menjadi bagian platform.
 
@@ -41,11 +41,11 @@ Setelan platform yang diperlukan, semuanya sudah dicek kecuali yang bertanda:
 | 3 | Mode akses | `open`; `auto_subscribe` mati |
 | 4 | Buat client service | Scope `users:read`, `users:write`, `org:read`, `org:write`, `authz:check`, `roles:write`, `catalog:sync`, `events:read`. Secret langsung ke `.env.platform-dev` HR |
 | 5 | Sync katalog | Dijalankan HR (`permissions/sync` dengan grup dan `allowed_scopes`, lalu `roles/sync`) |
-| 6 | Webhook | URL `http://192.168.1.29:8112/api/v1/platform/webhooks/platform-service`; event di plan HR fase P5. Secret ke `.env.platform-dev` HR |
+| 6 | Webhook | URL `http://192.168.1.29:8112/api/v1/integrations/platform/webhook`; event di plan HR fase P5. Secret ke `.env.platform-dev` HR |
 
 Kode solution `hr-system` menjadi `aud` token, sehingga tidak dapat diubah setelah dipakai.
 
-**Hasil (2026-12-02):** langkah 1–4 dijalankan lewat API dengan akun platform admin. Solution `hr-system` (`5bd09c70-f199-44ae-84cb-ded262c41dce`), `open`, tanpa `auto_subscribe`; client `cli_0cc7acbb67ee41d01a2f4f57` dengan delapan scope di atas, token service berhasil diterbitkan. Secret ditulis langsung ke `.env.platform-dev` HR tanpa ditampilkan. Langkah 5 selesai di P2 (9 grup, 43 permission, 3 role sistem; sync ulang tanpa perubahan); langkah 6 dibuat di P5, setelah endpoint penerimanya ada, agar delivery tidak menumpuk gagal.
+**Hasil (2026-12-02):** langkah 1–4 dijalankan lewat API dengan akun platform admin. Solution `hr-system` (`5bd09c70-f199-44ae-84cb-ded262c41dce`), `open`, tanpa `auto_subscribe`; client `cli_0cc7acbb67ee41d01a2f4f57` dengan delapan scope di atas, token service berhasil diterbitkan. Secret ditulis langsung ke `.env.platform-dev` HR tanpa ditampilkan. Langkah 5 selesai di P2 (9 grup, 43 permission, 3 role sistem; sync ulang tanpa perubahan); langkah 6 selesai di P5 (14 jenis event; semua pengiriman uji sukses).
 
 ## 4. Yang diverifikasi di sisi platform
 
@@ -59,6 +59,10 @@ Kontrak yang dipakai HR dan sudah ada:
 | Akun karyawan | `POST /companies/{id}/users` (aktivasi), `POST /companies/{id}/members` (undangan) |
 | Katalog | `PUT /solutions/{id}/permissions/sync`, `PUT /solutions/{id}/roles/sync` |
 | Sinkron | Webhook dan `GET /events` |
+
+Perubahan platform yang ditemukan selama integrasi:
+
+- [x] **Routing event untuk solution `open`** (2026-12-02). Event company dan user hanya dikirim ke solution yang dilanggan company, sehingga HR (tanpa langganan) tidak menerima event company, cabang, member, maupun user. Kini company juga dianggap memakai solution `open` bila ada member yang memegang role solution itu. Migrasi `add_role_assignments_company_index`.
 
 Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 

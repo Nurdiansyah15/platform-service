@@ -1,0 +1,1 @@
+DROP INDEX idx_user_role_assignments_company_role;

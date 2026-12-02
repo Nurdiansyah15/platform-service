@@ -824,6 +824,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_user_role_assignments_scope_labels`: `CHECK (jsonb_typeof(scope_labels) = 'object')`
 - index `idx_user_role_assignments_user_company`: `(user_id, company_id)`
 - index `idx_user_role_assignments_role`: `(role_id)`
+- index `idx_user_role_assignments_company_role`: `(company_id, role_id)`
 - index `idx_user_role_assignments_scope_values`: `USING GIN (scope_values)`
 
 ### `webhook_endpoints`
