@@ -1,6 +1,6 @@
 # Otorisasi
 
-Tabel: `permissions`, `permission_groups`, `solution_scope_types`, `roles`, `role_permissions`, `user_role_assignments` ([skema](../reference/database.md)). Panduan untuk solution: [sync permission](../../web/content/docs/09.permission-sync.md), [role](../../web/content/docs/11.role.md), [authz](../../web/content/docs/12.authz.md).
+Tabel: `permissions`, `permission_groups`, `solution_scope_types`, `roles`, `role_permissions`, `user_role_assignments` ([skema](../reference/database.md)). Panduan untuk solution: [sync permission](../../web/content/docs/10.permission-sync.md), [role](../../web/content/docs/11.role.md), [authz](../../web/content/docs/12.authz.md).
 
 ## Model
 

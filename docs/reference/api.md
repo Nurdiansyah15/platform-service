@@ -8,7 +8,7 @@ Base URL `/api/v1`. Dokumen ini mencantumkan 102 endpoint yang terdaftar di rout
 
 **Respons sukses.** `{status, status_code, message, data, meta}`. JWKS dan `POST /oauth/token` dikirim tanpa envelope.
 
-**Respons error.** `{status, status_code, error_code, errors}`. `errors` berupa pesan, atau map field ke pesan untuk validasi. Daftar kode ada di [panduan error](../../web/content/docs/13.errors.md).
+**Respons error.** `{status, status_code, error_code, errors}`. `errors` berupa pesan, atau map field ke pesan untuk validasi. Daftar kode ada di [panduan error](../../web/content/docs/16.errors.md).
 
 **Pagination.** Query `page`, `limit`, `sort_by`, `sort_type`; `meta` berisi `current_page`, `per_page`, `total`, `total_pages`. `GET /events` memakai cursor.
 

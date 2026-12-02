@@ -1,6 +1,6 @@
 # Katalog & Subscription
 
-Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_trials`, `subscription_trial_reminders`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)).
+Tabel: `solutions`, `plans`, `plan_cycles`, `addons`, `benefits`, `plan_benefits`, `addon_benefits`, `subscriptions`, `subscription_trials`, `subscription_trial_reminders`, `subscription_addons`, `subscription_benefit_snapshots` ([skema](../reference/database.md)). Panduan untuk solution: [langganan & entitlement](../../web/content/docs/13.langganan-entitlement.md).
 
 ## Solution
 

@@ -7,7 +7,7 @@ Pelengkap [plan platform](auth-authz.md), khusus HR-SYSTEM-API (`development` `b
 | Perilaku HR | Alasan tidak masuk platform | Cara di HR |
 |---|---|---|
 | Scope `self` dan permission `*:self` | Arti "data sendiri" butuh relasi user–karyawan | Permission biasa; backend HR membatasi ke data sendiri |
-| Branch aktif di token (`switch-branch`) | Konteks tampilan, bukan hak | Simpan di HR atau header, validasi dengan authz |
+| Branch aktif di token (`switch-branch`) | Konteks tampilan, bukan hak | Simpan di HR atau header, validasi dengan authz. **Akan diganti** [plan cabang aktif di sesi](branch-session.md) (draf): claim `bid` nullable di token platform |
 | `/auth/me/branches`; "semua branch" = grant `branch:read` | Bergantung pada satu kode permission HR | Turunkan dari effective permissions |
 | Branch default | Dipakai alur HR, bukan otorisasi | Kolom di salinan `branches` lokal |
 | `branch_admin` wajib di branch | Aturan satu role HR | Pasang permission-nya ber-scope `branch` |

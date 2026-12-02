@@ -1,6 +1,6 @@
 # Autentikasi & Token
 
-Tabel: `auth_sessions`, `auth_authorization_codes`, `signing_keys`, `solution_clients` ([skema](../reference/database.md)). Panduan untuk solution: [token](../../web/content/docs/04.token.md), [login](../../web/content/docs/05.login-user.md), [SSO](../../web/content/docs/06.sso-console.md), [token service](../../web/content/docs/08.service-token.md).
+Tabel: `auth_sessions`, `auth_authorization_codes`, `signing_keys`, `solution_clients` ([skema](../reference/database.md)). Panduan untuk solution: [token](../../web/content/docs/05.token.md), [login](../../web/content/docs/07.login-user.md), [SSO](../../web/content/docs/08.sso-console.md), [token service](../../web/content/docs/06.service-token.md).
 
 ## Jenis token
 

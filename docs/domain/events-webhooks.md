@@ -1,6 +1,6 @@
 # Event & Webhook
 
-Tabel: `events`, `webhook_endpoints`, `webhook_deliveries` ([skema](../reference/database.md)).
+Tabel: `events`, `webhook_endpoints`, `webhook_deliveries` ([skema](../reference/database.md)). Panduan untuk solution: [webhook & event](../../web/content/docs/15.webhook.md).
 
 ## Alur
 

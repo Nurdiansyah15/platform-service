@@ -213,6 +213,7 @@ Token sekali pakai; hanya hash yang disimpan.
 
 - `uq_user_tokens_live`: unique `(user_id, purpose) WHERE used_at IS NULL`
 - `ck_user_tokens_purpose`, `ck_user_tokens_delivered_via`, `ck_user_tokens_delivery`
+- index `idx_user_tokens_expires_at`: `(expires_at)`, untuk pembersihan worker
 
 ### `email_registrations`
 
@@ -238,6 +239,8 @@ Pendaftaran mandiri yang menunggu konfirmasi; dihapus saat dipakai atau kedaluwa
 | `password_hash` | `TEXT` | NOT NULL |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL |
 
+- index `idx_user_password_history_user`: `(user_id, created_at DESC)`
+
 ### `email_outbox`
 
 | Kolom | Tipe | Constraint |
@@ -248,6 +251,9 @@ Pendaftaran mandiri yang menunggu konfirmasi; dihapus saat dipakai atau kedaluwa
 | `attempt_count` | `INTEGER` | NOT NULL DEFAULT 0 |
 | `next_attempt_at`, `expires_at`, `created_at`, `finished_at` | `TIMESTAMPTZ` | |
 | `last_error` | `TEXT` | NULL |
+
+- index `idx_email_outbox_due`: `(next_attempt_at) WHERE status = 'pending'`
+- index `idx_email_outbox_finished_at`: `(finished_at) WHERE status <> 'pending'`
 
 ### `login_guards`
 

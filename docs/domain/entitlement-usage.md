@@ -1,6 +1,6 @@
 # Entitlement & Usage
 
-Tabel: `usage_records`, `company_usage`, `company_benefit_overrides`, serta snapshot dari [subscription](catalog-subscription.md#snapshot).
+Tabel: `usage_records`, `company_usage`, `company_benefit_overrides`, serta snapshot dari [subscription](catalog-subscription.md#snapshot). Panduan untuk solution: [langganan & entitlement](../../web/content/docs/13.langganan-entitlement.md), [laporan pemakaian](../../web/content/docs/14.usage.md).
 
 ## Perhitungan entitlement
 

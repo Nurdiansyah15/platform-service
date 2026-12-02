@@ -73,7 +73,7 @@ Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 
 Hasil HR P3 (2026-12-02): login ke solution `hr-system` dengan token platform, pemetaan company → tenant, cabang, keanggotaan, dan grant `company`/`branch` lulus uji E2E tanpa perubahan kode platform. Key HR yang tidak lagi disinkron (`users:*`, `roles:*`, `branch:write`) menjadi `deprecated`, dan role sistem ikut diperbarui oleh `roles/sync`.
 
-Hasil HR P7 (2026-12-02): ketujuh skenario E2E lulus (34/34), regresi P3–P5 lulus, uji UI backoffice 5/5. Satu-satunya temuan ada di HR (cache sesi tidak dibuang saat company ditangguhkan) dan diperbaiki di sana. Tidak ada perubahan kode platform selain routing event di atas; panduan integrasi (`14.checklist-roadmap`) kini menyebut event yang dipakai untuk membuang cache sesi dan permission. Detail: `HR-SYSTEM-DOCS/integrations/platform/hasil-uji.md`.
+Hasil HR P7 (2026-12-02): ketujuh skenario E2E lulus (34/34), regresi P3–P5 lulus, uji UI backoffice 5/5. Satu-satunya temuan ada di HR (cache sesi tidak dibuang saat company ditangguhkan) dan diperbaiki di sana. Tidak ada perubahan kode platform selain routing event di atas; panduan integrasi (halaman "Webhook & event") kini menyebut event yang dipakai untuk membuang cache sesi dan permission. Detail: `HR-SYSTEM-DOCS/integrations/platform/hasil-uji.md`.
 
 ## 5. Selesai bila
 
