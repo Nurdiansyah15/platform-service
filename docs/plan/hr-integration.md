@@ -1,6 +1,6 @@
 # Plan Integrasi Solution HR
 
-Status: **disetujui 2026-12-02, sedang dikerjakan** (HR P0–P6 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
+Status: **selesai 2026-12-02** (HR P0–P7 selesai) · Disusun 2026-12-02 · Dasar: `main` `80ee0df`
 
 Mendaftarkan HR-SYSTEM (API dan backoffice) sebagai solution pertama yang memakai platform untuk identitas, company, dan otorisasi. Pekerjaan sisi HR ada di plan pasangannya: `HR-SYSTEM-DOCS/integrations/platform/plan.md`. Dokumen ini hanya memuat yang menjadi bagian platform.
 
@@ -66,12 +66,14 @@ Perubahan platform yang ditemukan selama integrasi:
 
 Yang dicek selama uji E2E dan diperbaiki di platform bila gagal:
 
-- [ ] Sesi solution hasil SSO berakhir bersama sesi console (logout, cabut sesi, ganti password).
-- [ ] Platform admin hanya dapat membuka HR untuk company tempat ia menjadi member (perilaku sekarang); dicatat sebagai batasan bila tim operasional membutuhkan sebaliknya.
-- [ ] Beban validasi: HR memanggil `GET /auth/me` dan `effective-permissions` per sesi (dengan cache). Ukur jumlah panggilan per menit selama uji.
-- [ ] Pesan error yang diterima backoffice HR dapat diterjemahkan (`Accept-Language`).
+- [x] Sesi solution hasil SSO berakhir bersama sesi console: token HR ditolak ±2 detik setelah logout console dan ±1,5 detik setelah ganti password.
+- [x] Platform admin hanya dapat membuka HR untuk company tempat ia menjadi member: `POST /auth/authorize` untuk company lain ditolak 403. Dicatat sebagai batasan; dukungan operasional menunggu impersonation.
+- [x] Beban validasi: selama ±15 menit seluruh uji, 421 request ke platform (puncak 194/menit, sebagian besar dari skrip uji); dari HR 54 `GET /auth/me` dan 36 `effective-permissions`. Latensi p50 2,8 ms, p95 69 ms.
+- [x] Pesan error platform dan HR mengikuti `Accept-Language` (`id`/`en`).
 
 Hasil HR P3 (2026-12-02): login ke solution `hr-system` dengan token platform, pemetaan company → tenant, cabang, keanggotaan, dan grant `company`/`branch` lulus uji E2E tanpa perubahan kode platform. Key HR yang tidak lagi disinkron (`users:*`, `roles:*`, `branch:write`) menjadi `deprecated`, dan role sistem ikut diperbarui oleh `roles/sync`.
+
+Hasil HR P7 (2026-12-02): ketujuh skenario E2E lulus (34/34), regresi P3–P5 lulus, uji UI backoffice 5/5. Satu-satunya temuan ada di HR (cache sesi tidak dibuang saat company ditangguhkan) dan diperbaiki di sana. Tidak ada perubahan kode platform selain routing event di atas; panduan integrasi (`14.checklist-roadmap`) kini menyebut event yang dipakai untuk membuang cache sesi dan permission. Detail: `HR-SYSTEM-DOCS/integrations/platform/hasil-uji.md`.
 
 ## 5. Selesai bila
 
