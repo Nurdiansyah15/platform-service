@@ -58,6 +58,8 @@ Siklus setiap plan: `monthly` (1 bulan), `quarterly` (3 bulan, diskon 5%), `annu
 | 4 | Tambah event webhook HR: `entitlement.changed`, `subscription.*`, `usage.limit_reached` | Platform admin | Awal |
 | 5 | Ubah solution HR ke `access_mode = subscription` dan nyalakan `auto_subscribe` | Platform admin | Setelah HR fase E4 |
 
+**Hasil (2026-12-02):** langkah 1 dan 4 selesai lewat API (scope client menjadi 10, webhook HR 21 jenis event). Langkah 2: sync HR membuat 9 benefit, sync ulang tanpa perubahan. Langkah 3: empat plan §3 dibuat beserta siklus dan nilai benefit. Tidak ada perubahan kode platform.
+
 Setelah langkah 5:
 
 - Company yang belum pernah berlangganan otomatis mendapat Free saat login, `authorize`, atau `switch-company`. Company uji dari plan integrasi ikut mendapat Free saat dibuka lagi.
