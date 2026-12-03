@@ -88,7 +88,7 @@ func (h *SolutionBranchHandler) Activate(c *gin.Context) {
 // Deactivate godoc
 //
 //	@Summary		Deactivate branch for solution
-//	@Description	Menonaktifkan cabang di solution ber-batas cabang; belum aktif = tanpa perubahan. Sesi solution yang memakai cabang itu dilepas dari cabangnya.
+//	@Description	Menonaktifkan cabang di solution ber-batas cabang; belum aktif = tanpa perubahan. Token sesi solution ber-bid cabang itu ditolak (401); refresh melepas cabangnya.
 //	@Tags			Organization
 //	@Security		BearerAuth
 //	@Produce		json

@@ -373,6 +373,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Solutions:    solutionRepo,
 		Query:        persistence.NewPostgresRoleAssignmentQuery(opts.DB),
 		Admin:        adminPolicy,
+		Branches:     branchGuard,
 
 		Permissions:      permissionRepo,
 		PermissionGroups: permissionGroupRepo,

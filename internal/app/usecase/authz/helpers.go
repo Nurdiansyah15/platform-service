@@ -40,7 +40,7 @@ func mapAuthzDomainError(err error) error {
 	case constant.CodeAssignmentNotMember, constant.CodeAssignmentRoleUnavailable, constant.CodeScopeTypeInvalid,
 		constant.CodeAssignmentScopeMissing, constant.CodeAssignmentScopeUnexpected,
 		constant.CodeScopeInvalid, constant.CodeCheckTargetRequired, constant.CodeCheckSolutionUnavailable,
-		constant.CodeSolutionRequired:
+		constant.CodeSolutionRequired, orgconstant.CodeBranchNotActiveForSolution:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
 		return apperror.Internal(string(de.Code), err)

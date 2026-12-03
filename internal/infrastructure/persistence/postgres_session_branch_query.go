@@ -42,11 +42,13 @@ func (q *PostgresSessionBranchQuery) BranchGrants(ctx context.Context, companyID
 	return g, nil
 }
 
-func (q *PostgresSessionBranchQuery) ActiveBranches(ctx context.Context, companyID string) ([]port.SessionBranchOption, error) {
+func (q *PostgresSessionBranchQuery) ActiveBranches(ctx context.Context, companyID, solutionID string) ([]port.SessionBranchOption, error) {
 	rows, err := execFromContext(ctx, q.db).QueryContext(ctx, `
-		SELECT id, code, name FROM branches
-		WHERE company_id = $1 AND deleted_at IS NULL AND status = 'active'
-		ORDER BY name, id`, companyID)
+		SELECT b.id, b.code, b.name FROM branches b
+		WHERE b.company_id = $1 AND b.deleted_at IS NULL AND b.status = 'active'
+		  AND (NOT `+sprintf(solutionLimitsBranches, "$2")+`
+			OR EXISTS (SELECT 1 FROM solution_branches sb WHERE sb.solution_id = $2 AND sb.branch_id = b.id))
+		ORDER BY b.name, b.id`, companyID, solutionID)
 	if err != nil {
 		return nil, domainerr.Wrap(constant.CodeSessionQueryFailed, err)
 	}

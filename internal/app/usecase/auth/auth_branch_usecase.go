@@ -18,7 +18,7 @@ func (uc *AuthUseCase) branchSelection(ctx context.Context, userID, companyID, s
 
 func (uc *AuthUseCase) branchOptions(ctx context.Context, userID, companyID, solutionID string, platformAdmin bool) (sessionservice.BranchSelection, map[string]dto.SessionBranchResponse, error) {
 	sel := sessionservice.BranchSelection{PlatformAdmin: platformAdmin}
-	active, err := uc.deps.Branches.ActiveBranches(ctx, companyID)
+	active, err := uc.deps.Branches.ActiveBranches(ctx, companyID, solutionID)
 	if err != nil {
 		return sel, nil, err
 	}

@@ -59,6 +59,13 @@ type AuthzDeps struct {
 	Seats SeatReserver
 	// Admin menegakkan permission platform role.assign untuk token user.
 	Admin *authzservice.CompanyAdminPolicy
+	// Branches — solution ber-batas cabang hanya menerima assignment ke cabang yang aktif di sana.
+	Branches BranchUsability
+}
+
+// BranchUsability — lihat entitlement.BranchGuard.Usable.
+type BranchUsability interface {
+	Usable(ctx context.Context, solutionID, branchID string) (bool, error)
 }
 
 type AuthzUseCase struct {
@@ -405,6 +412,15 @@ func (uc *AuthzUseCase) resolveScopeValues(ctx context.Context, solutionID, comp
 		})
 		if err != nil {
 			return nil, nil, err
+		}
+		if st == valueobject.ScopeBranch {
+			usable, err := uc.deps.Branches.Usable(ctx, solutionID, resolved.Scope.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !usable {
+				return nil, nil, domainerr.New(orgconstant.CodeBranchNotActiveForSolution)
+			}
 		}
 		values[t] = resolved.Scope.ID
 		if l := strings.TrimSpace(rawLabels[t]); l != "" && !st.IsBuiltin() {

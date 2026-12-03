@@ -84,8 +84,7 @@ func (r *PostgresSolutionBranchRepository) LimitedSolutions(ctx context.Context,
 	return r.ids(ctx, `
 		SELECT DISTINCT s.id FROM solutions s
 		JOIN subscriptions sub ON sub.solution_id = s.id AND sub.company_id = $1 AND sub.status = ANY($2::text[])
-		WHERE s.access_mode = 'subscription' AND EXISTS (SELECT 1 FROM benefits bf WHERE bf.solution_id = s.id
-			AND bf.usage_source = 'platform.branches' AND bf.enforcement = 'hard' AND bf.status = 'active')
+		WHERE `+sprintf(solutionLimitsBranches, "s.id")+`
 		ORDER BY s.id`, companyID, liveStatuses)
 }
 

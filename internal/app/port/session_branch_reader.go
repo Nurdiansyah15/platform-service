@@ -18,6 +18,7 @@ type SessionBranchReader interface {
 	// BranchGrants: assignment user di company untuk role solution sesi, ditambah role
 	// company_admin solution console (selalu semua cabang).
 	BranchGrants(ctx context.Context, companyID, userID, solutionID, consoleSolutionCode string) (sessionservice.BranchGrants, error)
-	// ActiveBranches: cabang company yang belum dihapus dan berstatus active, urut nama.
-	ActiveBranches(ctx context.Context, companyID string) ([]SessionBranchOption, error)
+	// ActiveBranches: cabang company yang belum dihapus dan berstatus active, urut nama. Solution
+	// ber-batas cabang: hanya cabang yang aktif di solution itu (solution_branches).
+	ActiveBranches(ctx context.Context, companyID, solutionID string) ([]SessionBranchOption, error)
 }

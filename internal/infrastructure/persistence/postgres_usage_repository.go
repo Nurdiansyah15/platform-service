@@ -197,11 +197,15 @@ func (r *PostgresPlatformUsageRepository) LockBranches(ctx context.Context, comp
 	return nil
 }
 
+// solutionLimitsBranches — solution %[1]s membatasi cabang aktif: menegakkan batas langganan dan punya
+// benefit platform.branches hard yang active. Dipakai juga pemilihan cabang sesi dan daftar solution ber-batas.
+var solutionLimitsBranches = `EXISTS (SELECT 1 FROM solutions lim_s JOIN benefits lim_b ON lim_b.solution_id = lim_s.id
+	WHERE lim_s.id = %[1]s AND lim_s.access_mode = 'subscription'
+	  AND lim_b.usage_source = 'platform.branches' AND lim_b.enforcement = 'hard' AND lim_b.status = 'active')`
+
 func (r *PostgresPlatformUsageRepository) BranchesLimited(ctx context.Context, solutionID string) (bool, error) {
 	var ok bool
-	err := r.row(ctx, &ok, `SELECT EXISTS (SELECT 1 FROM solutions s JOIN benefits b ON b.solution_id = s.id
-		WHERE s.id = $1 AND s.access_mode = 'subscription'
-		  AND b.usage_source = 'platform.branches' AND b.enforcement = 'hard' AND b.status = 'active')`, solutionID)
+	err := r.row(ctx, &ok, `SELECT `+sprintf(solutionLimitsBranches, "$1"), solutionID)
 	return ok, err
 }
 

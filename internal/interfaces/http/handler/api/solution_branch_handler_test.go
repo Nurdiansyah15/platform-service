@@ -295,3 +295,49 @@ func TestSolutionBranch_FillOnSubscribeAndHardBenefit(t *testing.T) {
 	require.Equal(t, 200, testSrv.PATCH("/api/v1/benefits/"+h.benefitID, map[string]any{"enforcement": "hard"}, adminHeader()).Code)
 	assert.Equal(t, []string{"B1"}, h.activeCodes(t, h.ownerH))
 }
+
+// limitBranches memasang benefit cabang hard (batas limit) pada plan company lalu menyalakan gate solution.
+func limitBranches(t *testing.T, companyID, solutionID string, limit any) {
+	t.Helper()
+	var plan string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(),
+		`SELECT plan_id FROM subscriptions WHERE company_id = $1 AND solution_id = $2`, companyID, solutionID).Scan(&plan))
+	benefit := mustCreateBenefit(t, solutionID, "max_branches", "integer", "sum",
+		map[string]any{"metering": "gauge", "usage_source": "platform.branches", "enforcement": "hard"})
+	mustReplacePlanBenefits(t, plan, map[string]any{benefit: limit})
+	mustApply(t, plan, false)
+	exec(t, `UPDATE plans SET is_default = TRUE WHERE id = $1`, plan)
+	f := branchLimitFixture{solutionID: solutionID}
+	f.gate(t)
+}
+
+func TestSolutionBranch_SessionOnlyActiveBranches(t *testing.T) {
+	f := newBranchFixture(t)
+	limitBranches(t, f.companyID, f.solutionID, 1)
+
+	owner := mustBranches(t, testhelper.BearerHeader(f.ownerToken.AccessToken))
+	assert.True(t, owner.AllBranches)
+	assert.Equal(t, []string{f.b1}, branchIDs(owner), "hanya cabang aktif di solution")
+	code, _, _ := switchBranch(f.ownerToken.AccessToken, f.b2)
+	assert.Equal(t, 403, code, "cabang tidak aktif di solution")
+
+	code, tok, body := switchBranch(f.ownerToken.AccessToken, f.b1)
+	require.Equal(t, 200, code, string(body))
+	require.Equal(t, 200, testSrv.DELETE(solutionBranchesPath(f.companyID, f.solutionID)+"/"+f.b1, f.ownerH).Code)
+	assert.Equal(t, 401, testSrv.GET("/api/v1/auth/me", testhelper.BearerHeader(tok.AccessToken)).Code, "cabang dinonaktifkan: token ditolak")
+	w := testSrv.POST("/api/v1/auth/refresh", map[string]any{"refresh_token": tok.RefreshToken})
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.Nil(t, meBranch(t, decodeTokens(w.Body.Bytes()).AccessToken), "refresh melepas cabang")
+}
+
+func TestSolutionBranch_AssignmentOnlyActiveBranches(t *testing.T) {
+	f := newBranchFixture(t)
+	limitBranches(t, f.companyID, f.solutionID, 1)
+	other := mustAddMember(t, f.companyID)
+
+	w := testSrv.POST(assignPath(f.companyID, other), assignBody(f.supervisor, "branch", f.b2), f.ownerH)
+	assert.Equal(t, 422, w.Code)
+	assertErrorKey(t, w, "DOMAIN_BRANCH_NOT_ACTIVE_FOR_SOLUTION")
+	w = testSrv.POST(assignPath(f.companyID, other), assignBody(f.supervisor, "branch", f.b1), f.ownerH)
+	assert.Equal(t, 201, w.Code, w.Body.String())
+}
