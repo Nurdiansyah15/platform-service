@@ -28,6 +28,8 @@ Domain model berisi rule bisnis inti. Usecase mengatur alur. Infrastruktur hanya
 - Go 1.25, Gin, `database/sql` + `pgx/v5/stdlib` (SQL ditulis manual, tanpa ORM), migrator internal `internal/migrator` (file SQL di-embed, riwayat per file di tabel `migrations`), go-playground/validator (tag `binding`), golang-jwt/v5 (RS256), testify, testcontainers-go.
 - PostgreSQL 16 (minimal 15 untuk `UNIQUE NULLS NOT DISTINCT`).
 - `web/`: Nuxt 4 SPA (`ssr: false`), Nuxt UI v4 + Pinia, bun; dev via service `web` di compose (`make dev-up`) atau `make dev-web-serve`.
+  - Tema: warna & font **hanya** di `web/app/assets/css/theme.css` (palet `brand`/`accent`/`ink` + token semantic `bg-canvas`, `bg-tile`, `text-tile-foreground`, `bg-nav-active`, `text-hero`, `--ui-chart-*`); identitas brand (nama, logo, tagline, footer) di `app.config.ts` → `brand`. Komponen memakai warna semantic (`primary`, `secondary`, `neutral`, token di atas), bukan hex/palet Tailwind langsung.
+  - Komponen disusun atomic di `components/{atoms,molecules,organisms,templates}` (`pathPrefix: false`, nama = nama file).
   - UI berbahasa Indonesia. Status → label/warna hanya lewat `utils/status.ts` (`StatusBadge`). Konfirmasi aksi pakai `useConfirm()` (bukan `window.confirm`); aksi permanen pakai `typeToConfirm`. Form pakai `UForm` + `validate`, error field API lewat `useApiError().fieldErrors`.
 
 ```
@@ -49,11 +51,20 @@ internal/
     router/                  # router.go + <ctx>_routes.go (RegisterXxxRoutes)
 locales/{en,id}.json
 web/app/                   # UI Nuxt 4 (SPA), Nuxt UI v4 Dashboard
-  layouts/default.vue      #   shell: UDashboardSidebar (switcher company, nav; grup kelola company hanya di /companies/**)
-                           #   AppPage: navbar = tombol sidebar, breadcrumb (diawali Beranda), aksi, AppsMenu, UserMenu (avatar)
-  pages/index.vue          #   beranda member: aplikasi yang dilanggan company aktif; admin: ringkasan platform
-  components/              #   AppPage, CompanyPage, SolutionPage, SectionCard, StatusBadge, ConfirmModal,
-                           #   SecretModal, UserPicker, SolutionSelect, PermissionPicker, RolePermissionsEditor, ...
+  assets/css/theme.css     #   palet & token tema (satu-satunya tempat warna); app.config.ts → brand
+  layouts/default.vue      #   shell dashboard: sidebar (BrandLogo, CompanySwitcher, nav bergrup berlabel; grup kelola
+                           #   company hanya di /companies/** untuk member — platform admin melihatnya sebagai tab di
+                           #   atas halaman (CompanyPage) seperti SolutionPage; menu dari useCompanyNav)
+                           #   AppPage: navbar = tombol sidebar, breadcrumb (diawali Beranda), ColorModeButton,
+                           #   AppsMenu, UserMenu (avatar, selalu kanan atas). Heading di konten (bukan navbar):
+                           #   judul + slot `title-trailing` (badge) & deskripsi / slot `description` di kiri,
+                           #   slot `actions` (tombol aksi halaman) di kanan. Jangan menulis heading sendiri di halaman.
+  layouts/hub.vue          #   shell beranda member (app hub): header + hero + kartu aplikasi
+  pages/index.vue          #   beranda member (layout hub): aplikasi yang dilanggan company aktif; admin (layout default): ringkasan platform
+  components/atoms/        #   BrandLogo, IconTile, ColorModeButton, AppIcon, StatusBadge, CopyText
+  components/molecules/    #   AppCard, StatCard, SectionCard, CompanySwitcher, UserMenu, AppsMenu, UserPicker, ...
+  components/organisms/    #   modal form, editor, daftar (ConfirmModal, SecretModal, RolePermissionsEditor, AppLauncher, ...)
+  components/templates/    #   AppPage, CompanyPage, SolutionPage
   composables/             #   useApi, useListQuery (pagination+search+filter ↔ URL), useConfirm, useApiError,
                            #   useCompanyContext, useSolutionContext
   pages/companies/[cid]/   #   kelola company (masuk lewat menu avatar "Kelola company"): ringkasan, members, branches, roles, settings

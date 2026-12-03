@@ -2,7 +2,7 @@
 import { h, resolveComponent } from 'vue'
 import type { DropdownMenuItem, FormError, FormSubmitEvent, TableColumn } from '@nuxt/ui'
 import { SERVICE_SCOPES, type SolutionClientResponse, type SolutionClientWithSecretResponse } from '~/types/api'
-import SecretModal from '~/components/SecretModal.vue'
+import SecretModal from '~/components/organisms/SecretModal.vue'
 
 definePageMeta({ middleware: 'admin' })
 
@@ -169,10 +169,12 @@ const columns: TableColumn<SolutionClientResponse>[] = [
       <UButton icon="i-lucide-plus" @click="openCreate">Buat client</UButton>
     </template>
 
-    <p class="text-sm text-muted">
-      Kredensial <span class="font-mono">client_credentials</span> untuk backend
-      {{ ctx.solution.value?.name ?? 'solution' }}. Tukar menjadi token lewat <span class="font-mono">POST /api/v1/oauth/token</span>.
-    </p>
+    <template #description>
+      <p class="text-sm text-muted">
+        Kredensial <span class="font-mono">client_credentials</span> untuk backend
+        {{ ctx.solution.value?.name ?? 'solution' }}. Tukar menjadi token lewat <span class="font-mono">POST /api/v1/oauth/token</span>.
+      </p>
+    </template>
 
     <div class="flex flex-wrap items-center gap-2">
       <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama atau client_id" class="w-full sm:w-72" />

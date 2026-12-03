@@ -4,6 +4,8 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxt/ui', '@nuxt/content', '@pinia/nuxt'],
   css: ['~/assets/css/main.css'],
+  // Komponen disusun atomic (atoms/molecules/organisms/templates); nama tetap nama file.
+  components: [{ path: '~/components', pathPrefix: false }],
   content: {
     // node:sqlite bawaan Node; di runtime Bun otomatis memakai bun:sqlite (tanpa better-sqlite3).
     experimental: { sqliteConnector: 'native' },

@@ -60,10 +60,12 @@ function onCreated(role: RoleResponse) {
       <UButton v-if="canCreate" icon="i-lucide-plus" :disabled="!solutionId" @click="showCreate = true">Buat custom role</UButton>
     </template>
 
-    <p class="text-sm text-muted">
-      Role global disediakan solution untuk semua company. Buat <strong class="text-highlighted">custom role</strong>
-      bila company-mu butuh kombinasi permission sendiri.
-    </p>
+    <template #description>
+      <p class="text-sm text-muted">
+        Role global disediakan solution untuk semua company. Buat <strong class="text-highlighted">custom role</strong>
+        bila company-mu butuh kombinasi permission sendiri.
+      </p>
+    </template>
 
     <div class="flex flex-wrap items-center gap-2">
       <SolutionSelect v-model="solutionId" />

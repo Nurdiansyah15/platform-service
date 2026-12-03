@@ -114,7 +114,9 @@ const columns: TableColumn<BranchResponse>[] = [
       <UButton v-if="perms.can('branch.manage')" icon="i-lucide-plus" @click="openCreate">Tambah cabang</UButton>
     </template>
 
-    <p class="text-sm text-muted">Cabang dipakai untuk membatasi role anggota ke lokasi atau unit tertentu.</p>
+    <template #description>
+      <p class="text-sm text-muted">Cabang dipakai untuk membatasi role anggota ke lokasi atau unit tertentu.</p>
+    </template>
 
     <div class="flex flex-wrap items-center gap-2">
       <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama atau kode" class="w-full sm:w-72" />

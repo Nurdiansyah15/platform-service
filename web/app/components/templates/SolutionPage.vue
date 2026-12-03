@@ -30,6 +30,12 @@ watch(ctx.solutionId, () => ctx.load(), { immediate: true })
     <template #actions>
       <slot name="actions" />
     </template>
+    <template v-if="$slots['title-trailing']" #title-trailing>
+      <slot name="title-trailing" />
+    </template>
+    <template v-if="$slots.description" #description>
+      <slot name="description" />
+    </template>
     <template #toolbar>
       <UNavigationMenu :items="navItems" highlight class="-mx-1 flex-1" />
     </template>

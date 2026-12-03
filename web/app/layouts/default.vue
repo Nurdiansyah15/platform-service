@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-// Shell: sidebar (switcher company, menu utama, menu bawah) + panel halaman. Menu akun
-// ada di navbar kanan atas tiap halaman (AppPage), bukan di footer sidebar. Sidebar yang
-// diciutkan di desktop disembunyikan penuh; tombol di navbar memunculkannya lagi.
+// Shell: sidebar (logo, switcher company, menu bergrup berlabel, dokumentasi) + panel
+// halaman (AppPage; menu akun di navbar kanan atas). Sidebar yang diciutkan di desktop disembunyikan penuh;
+// tombol di navbar memunculkannya lagi.
 const auth = useAuthStore()
 const route = useRoute()
 const open = ref(false)
@@ -16,28 +16,25 @@ const companyId = computed(() => {
   const m = route.path.match(/^\/companies\/([^/]+)/)
   return m ? m[1] : null
 })
-const perms = useCompanyPermissions(companyId)
+// Member: menu kelola company di sidebar. Platform admin: tab di atas halaman (CompanyPage).
+const companyNav = useCompanyNav(() => auth.isPlatformAdmin ? null : companyId.value)
 
 const topLinks = computed<NavigationMenuItem[][]>(() => {
   const groups: NavigationMenuItem[][] = [[
+    { label: 'Menu utama', type: 'label' },
     { label: auth.isPlatformAdmin ? 'Dashboard' : 'Beranda', icon: 'i-lucide-layout-dashboard', to: '/', exact: true, onSelect: close },
   ]]
-  const cid = companyId.value
-  if (cid) {
-    const base = `/companies/${cid}`
+  if (companyNav.value.length) {
     groups.push([
-      { label: 'Ringkasan', icon: 'i-lucide-gauge', to: base, exact: true, onSelect: close },
-      { label: 'Anggota', icon: 'i-lucide-users', to: `${base}/members`, onSelect: close },
-      { label: 'Cabang', icon: 'i-lucide-git-branch', to: `${base}/branches`, onSelect: close },
-      { label: 'Role', icon: 'i-lucide-shield', to: `${base}/roles`, onSelect: close },
-      { label: 'Langganan', icon: 'i-lucide-package', to: `${base}/subscriptions`, onSelect: close },
-      ...(perms.can('audit.read') ? [{ label: 'Audit', icon: 'i-lucide-scroll-text', to: `${base}/audit`, onSelect: close }] : []),
-      { label: 'Pengaturan', icon: 'i-lucide-settings', to: `${base}/settings`, onSelect: close },
+      { label: 'Kelola company', type: 'label' },
+      ...companyNav.value.map(item => ({ ...item, onSelect: close })),
     ])
   }
   if (auth.isPlatformAdmin) {
     groups.push([
-      { label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies', onSelect: close },
+      { label: 'Platform admin', type: 'label' },
+      // Detail company (/companies/**) bagian dari menu Companies bagi admin.
+      { label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies', active: route.path.startsWith('/admin/companies') || !!companyId.value, onSelect: close },
       { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions', onSelect: close },
       { label: 'Langganan', icon: 'i-lucide-package', to: '/admin/subscriptions', onSelect: close },
       { label: 'Pengajuan plan', icon: 'i-lucide-inbox', to: '/admin/plan-requests', onSelect: close },
@@ -63,21 +60,25 @@ const bottomLinks = computed<NavigationMenuItem[]>(() => docs.allowed.value
       collapsible
       resizable
       toggle-side="right"
-      class="bg-elevated/25"
+      class="bg-sidebar"
       :class="collapsed && 'lg:hidden'"
-      :ui="{ header: 'p-3 sm:px-3 border-b border-default', body: 'p-3 sm:px-3 space-y-2' }"
+      :ui="{
+        header: 'h-auto justify-center py-4 border-b border-default',
+        body: 'p-3 sm:px-3 space-y-3',
+      }"
     >
       <template #header>
-        <CompanySwitcher />
+        <BrandLogo to="/" size="sm" />
       </template>
 
       <template #default>
+        <CompanySwitcher />
+
         <UNavigationMenu
           v-for="(group, i) in topLinks"
           :key="i"
           :items="group"
           orientation="vertical"
-          :class="i > 0 ? 'border-t border-default pt-2' : ''"
         />
 
         <div v-if="bottomLinks.length" class="mt-auto border-t border-default pt-3">

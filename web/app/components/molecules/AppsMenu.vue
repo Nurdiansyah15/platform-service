@@ -6,7 +6,7 @@ const { apps, launchHref } = useApps()
 
 <template>
   <UPopover v-if="apps.length" :content="{ align: 'end' }">
-    <UButton icon="i-lucide-grid-3x3" color="neutral" variant="ghost" aria-label="Aplikasi" />
+    <UButton icon="i-lucide-layout-grid" color="neutral" variant="soft" aria-label="Aplikasi" />
 
     <template #content>
       <div class="w-80 p-3">
@@ -18,10 +18,10 @@ const { apps, launchHref } = useApps()
             :key="app.id"
             :href="app.is_current ? undefined : app.subscription_required ? `/companies/${auth.activeCompanyId}/subscriptions/${app.id}` : launchHref(app)"
             class="flex flex-col items-center gap-1.5 rounded-lg p-2 text-center transition"
-            :class="app.is_current ? 'bg-primary/10' : 'hover:bg-elevated'"
+            :class="app.is_current ? 'bg-nav-active' : 'hover:bg-elevated'"
             :title="app.description ?? app.name"
           >
-            <AppIcon :app="app" />
+            <AppIcon :app="app" size="md" />
             <span class="line-clamp-2 text-xs text-highlighted">{{ app.name }}</span>
             <span v-if="app.subscription_required" class="text-xs text-warning">Belum berlangganan</span>
           </component>

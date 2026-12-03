@@ -26,17 +26,13 @@ const actions = computed(() => [
 </script>
 
 <template>
-  <CompanyPage title="Ringkasan">
-    <div class="flex flex-wrap items-center gap-3">
-      <UAvatar :text="initials(ctx.company.value?.name)" size="xl" class="rounded-lg" />
-      <div class="min-w-0">
-        <h1 class="truncate text-xl font-semibold text-highlighted">{{ ctx.company.value?.name }}</h1>
-        <p class="flex items-center gap-2 text-sm text-muted">
-          <span>{{ ctx.company.value?.slug }}</span>
-          <StatusBadge :status="ctx.company.value?.status" />
-        </p>
-      </div>
-    </div>
+  <CompanyPage :title="ctx.company.value?.name ?? 'Ringkasan'">
+    <template #title-trailing>
+      <StatusBadge v-if="ctx.company.value" :status="ctx.company.value.status" />
+    </template>
+    <template #description>
+      <p class="text-sm text-muted">{{ ctx.company.value?.slug }}</p>
+    </template>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard label="Anggota aktif" icon="i-lucide-users" :value="summary?.members.active" :to="`${base}/members`"

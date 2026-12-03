@@ -43,7 +43,10 @@ function onCreated(role: RoleResponse) {
       <UButton icon="i-lucide-plus" @click="showCreate = true">Buat role global</UButton>
     </template>
 
-    <p class="text-sm text-muted">Role global tersedia untuk semua company yang memakai solution ini.</p>
+    <template #description>
+      <p class="text-sm text-muted">Role global tersedia untuk semua company yang memakai solution ini.</p>
+    </template>
+
     <UInput v-model="search" icon="i-lucide-search" placeholder="Cari role" class="w-full sm:w-72" />
 
     <div v-if="loading && !roles.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

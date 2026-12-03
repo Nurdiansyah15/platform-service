@@ -4,6 +4,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 defineProps<{ collapsed?: boolean }>()
 
 const auth = useAuthStore()
+const { brand } = useAppConfig()
 const route = useRoute()
 const toast = useToast()
 const { toastError } = useApiError()
@@ -74,23 +75,30 @@ const items = computed<DropdownMenuItem[][]>(() => [
 </script>
 
 <template>
-  <UDropdownMenu :items="items" :content="{ align: 'start' }" :ui="{ content: 'w-64' }">
+  <UDropdownMenu :items="items" :content="{ align: 'start' }" :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width) min-w-64' }">
     <UButton
+      v-if="collapsed"
       color="neutral"
       variant="ghost"
-      block
-      :square="collapsed"
+      square
       class="data-[state=open]:bg-elevated"
-      :class="collapsed ? '' : 'justify-start py-2'"
     >
-      <UAvatar :text="initials(active?.name ?? 'P')" size="xs" class="rounded-md bg-primary text-inverted" />
-      <template v-if="!collapsed">
-        <span class="min-w-0 flex-1 text-left">
-          <span class="block truncate text-sm font-semibold text-highlighted">{{ active?.name ?? 'Platform Console' }}</span>
+      <IconTile :text="initials(active?.name ?? 'P')" size="sm" />
+    </UButton>
+    <button
+      v-else
+      type="button"
+      class="group w-full cursor-pointer rounded-lg border border-default bg-elevated/40 px-3 py-2 text-left transition hover:border-primary/40 data-[state=open]:border-primary/40"
+    >
+      <span class="block text-[11px] font-medium tracking-wide text-dimmed uppercase">Company</span>
+      <span class="mt-0.5 flex items-center gap-2">
+        <IconTile :text="initials(active?.name ?? 'P')" size="sm" class="size-6!" />
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-semibold text-primary">{{ active?.name ?? brand.name }}</span>
           <span class="block truncate text-xs text-muted">{{ subtitle }}</span>
         </span>
-        <UIcon name="i-lucide-chevrons-up-down" class="size-4 text-dimmed" />
-      </template>
-    </UButton>
+        <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-dimmed group-hover:text-highlighted" />
+      </span>
+    </button>
   </UDropdownMenu>
 </template>

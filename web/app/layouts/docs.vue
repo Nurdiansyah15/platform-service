@@ -21,10 +21,8 @@ const open = ref(false)
             @click="open = !open"
           />
           <NuxtLink to="/docs" class="flex items-center gap-2">
-            <div class="flex size-7 items-center justify-center rounded-md bg-primary text-inverted">
-              <UIcon name="i-lucide-hexagon" class="size-4" />
-            </div>
-            <span class="font-semibold text-highlighted">Platform Docs</span>
+            <BrandLogo size="sm" :vendor="false" />
+            <UBadge color="neutral" variant="subtle" size="sm">Docs</UBadge>
           </NuxtLink>
         </div>
         <div class="flex items-center gap-2">

@@ -51,6 +51,15 @@ async function remove() {
     :title="role?.name ?? 'Role'"
     :trail="[{ label: 'Role global', to: base }, ...(role ? [{ label: role.name }] : [])]"
   >
+    <template #title-trailing>
+      <UBadge v-if="role?.is_system" variant="subtle" color="warning">sistem — tidak bisa diubah</UBadge>
+    </template>
+    <template #description>
+      <div v-if="role" class="space-y-1">
+        <p class="font-mono text-xs text-muted">{{ role.code }} · {{ role.member_count }} pemegang di semua company</p>
+        <p v-if="role.description" class="text-sm text-muted">{{ role.description }}</p>
+      </div>
+    </template>
     <template #actions>
       <template v-if="role && !role.is_system">
         <UButton icon="i-lucide-pencil" color="neutral" variant="outline" @click="showEdit = true">Ubah</UButton>
@@ -60,15 +69,6 @@ async function remove() {
 
     <UAlert v-if="error" color="error" variant="subtle" :title="error" />
     <template v-else-if="role">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-xl font-semibold text-highlighted">{{ role.name }}</h1>
-          <UBadge v-if="role.is_system" variant="subtle" color="warning">sistem — tidak bisa diubah</UBadge>
-        </div>
-        <p class="font-mono text-xs text-muted">{{ role.code }} · {{ role.member_count }} pemegang di semua company</p>
-        <p v-if="role.description" class="text-sm text-muted">{{ role.description }}</p>
-      </div>
-
       <RolePermissionsEditor
         :role="role"
         :save-path="role.is_system ? undefined : `/api/v1/roles/${role.id}/permissions`"

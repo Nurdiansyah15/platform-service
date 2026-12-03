@@ -328,6 +328,53 @@ function scopeLabel(type: string, id: string) {
     :section="{ label: 'Anggota', to: `${base}/members` }"
     :trail="member ? [{ label: member.name }] : []"
   >
+    <template #title-trailing>
+      <StatusBadge v-if="member" :status="member.status" />
+    </template>
+    <template #description>
+      <USkeleton v-if="!member && !memberError" class="h-4 w-48" />
+      <p v-else-if="member" class="text-sm text-muted">
+        {{ identifierOf(member) }} <span class="text-dimmed">· bergabung {{ formatDate(member.joined_at) }}</span>
+      </p>
+    </template>
+    <template #actions>
+      <template v-if="member && perms.can('member.manage')">
+        <template v-if="member.status !== 'inactive' && !member.has_password">
+          <UButton icon="i-lucide-link" variant="soft" :loading="resending" @click="resend('link')">Tautan aktivasi</UButton>
+          <UButton v-if="member.email" icon="i-lucide-mail" color="neutral" variant="soft" :loading="resending" @click="resend('email')">
+            Kirim aktivasi
+          </UButton>
+        </template>
+        <UButton v-else-if="member.status === 'invited'" icon="i-lucide-send" variant="soft" :loading="resending" @click="resend()">
+          Kirim ulang undangan
+        </UButton>
+        <UButton v-if="canActivate" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
+        <UButton
+          v-if="joined && member.has_password && !isSelf"
+          icon="i-lucide-key-round"
+          color="neutral"
+          variant="soft"
+          @click="openReset"
+        >
+          Reset password
+        </UButton>
+        <UButton
+          v-if="joined && !isSelf"
+          icon="i-lucide-id-card"
+          color="neutral"
+          variant="soft"
+          @click="openIdentifiers"
+        >
+          Ubah login
+        </UButton>
+        <UButton v-if="member.status === 'active' && !isSelf" icon="i-lucide-pause" color="neutral" variant="soft" @click="setStatus('suspended')">
+          Tangguhkan
+        </UButton>
+        <UButton v-if="member.status !== 'inactive' && !isSelf" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
+          {{ member.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan' }}
+        </UButton>
+      </template>
+    </template>
     <UAlert v-if="memberError" color="error" variant="subtle" :title="memberError" />
 
     <UModal v-model:open="showIdentifiers" title="Ubah login anggota" :description="member?.name">
@@ -372,60 +419,6 @@ function scopeLabel(type: string, id: string) {
     </UModal>
 
     <template v-if="!memberError">
-      <!-- Header anggota -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex min-w-0 items-center gap-3">
-          <USkeleton v-if="!member" class="size-12 rounded-full" />
-          <UAvatar v-else :text="initials(member.name)" size="xl" />
-          <div class="min-w-0">
-            <USkeleton v-if="!member" class="h-5 w-40" />
-            <template v-else>
-              <p class="truncate text-lg font-semibold text-highlighted">{{ member.name }}</p>
-              <p class="flex flex-wrap items-center gap-2 text-sm text-muted">
-                {{ identifierOf(member) }} <StatusBadge :status="member.status" />
-                <span class="text-dimmed">· bergabung {{ formatDate(member.joined_at) }}</span>
-              </p>
-            </template>
-          </div>
-        </div>
-        <div v-if="member && perms.can('member.manage')" class="flex flex-wrap gap-2">
-          <template v-if="member.status !== 'inactive' && !member.has_password">
-            <UButton icon="i-lucide-link" variant="soft" :loading="resending" @click="resend('link')">Tautan aktivasi</UButton>
-            <UButton v-if="member.email" icon="i-lucide-mail" color="neutral" variant="soft" :loading="resending" @click="resend('email')">
-              Kirim aktivasi
-            </UButton>
-          </template>
-          <UButton v-else-if="member.status === 'invited'" icon="i-lucide-send" variant="soft" :loading="resending" @click="resend()">
-            Kirim ulang undangan
-          </UButton>
-          <UButton v-if="canActivate" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
-          <UButton
-            v-if="joined && member.has_password && !isSelf"
-            icon="i-lucide-key-round"
-            color="neutral"
-            variant="soft"
-            @click="openReset"
-          >
-            Reset password
-          </UButton>
-          <UButton
-            v-if="joined && !isSelf"
-            icon="i-lucide-id-card"
-            color="neutral"
-            variant="soft"
-            @click="openIdentifiers"
-          >
-            Ubah login
-          </UButton>
-          <UButton v-if="member.status === 'active' && !isSelf" icon="i-lucide-pause" color="neutral" variant="soft" @click="setStatus('suspended')">
-            Tangguhkan
-          </UButton>
-          <UButton v-if="member.status !== 'inactive' && !isSelf" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
-            {{ member.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan' }}
-          </UButton>
-        </div>
-      </div>
-
       <!-- Pilih solution -->
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-default bg-elevated/30 p-3">
         <span class="text-sm text-muted">Role dan akses untuk solution</span>

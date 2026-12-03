@@ -1,0 +1,142 @@
+/*
+ * ─── TEMA ──────────────────────────────────────────────────────────────────
+ * Satu-satunya tempat warna & font. Ganti tema = ubah palet di blok @theme di bawah
+ * (nama brand/logo/teks ada di app.config.ts → `brand`). Komponen hanya memakai token
+ * semantic: primary / secondary / neutral (Nuxt UI) dan bg-canvas, bg-tile,
+ * text-tile-foreground, bg-nav-active, text-hero (di bawah). Jangan menulis hex atau palet Tailwind langsung
+ * di komponen.
+ *
+ * Alias Nuxt UI (app.config.ts → ui.colors): primary = brand, secondary = accent,
+ * neutral = ink. Bila mengganti nama palet, ubah juga alias di sana.
+ */
+@theme static {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Judul besar (hero, heading halaman). */
+  --font-display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand (olive, basis #53602D). Skala 0–10 desain → 50–950. */
+  --color-brand-50: #E1E8CD;
+  --color-brand-100: #D3DABD;
+  --color-brand-200: #C5CDAD;
+  --color-brand-300: #A8B28D;
+  --color-brand-400: #8C966D;
+  --color-brand-500: #6F7B4D;
+  --color-brand-600: #53602D;
+  --color-brand-700: #424D24;
+  --color-brand-800: #323A1B;
+  --color-brand-900: #212612;
+  --color-brand-950: #191D0E;
+
+  /* Aksen (lime): tile ikon, sorotan, seri grafik. */
+  --color-accent-50: #F6F9EC;
+  --color-accent-100: #EBF2D3;
+  --color-accent-200: #D9E7AC;
+  --color-accent-300: #C2D97C;
+  --color-accent-400: #A8C83F;
+  --color-accent-500: #8DAE2A;
+  --color-accent-600: #6E8A20;
+  --color-accent-700: #55691D;
+  --color-accent-800: #45551D;
+  --color-accent-900: #3A481C;
+  --color-accent-950: #1E280A;
+
+  /* Netral hangat ber-tint olive: teks, border, permukaan. */
+  --color-ink-50: #FAFAF7;
+  --color-ink-100: #F3F3EF;
+  --color-ink-200: #E6E6E0;
+  --color-ink-300: #D3D4CB;
+  --color-ink-400: #A3A598;
+  --color-ink-500: #737567;
+  --color-ink-600: #57594C;
+  --color-ink-700: #44463B;
+  --color-ink-800: #2B2D24;
+  --color-ink-900: #1C1E17;
+  --color-ink-950: #10110C;
+}
+
+/* ─── Token semantic aplikasi ───────────────────────────────────────────── */
+:root {
+  --ui-radius: 0.375rem; /* md = tombol/input, lg = kartu */
+  /* Primary di mode terang memakai shade dasar brand (#53602D), bukan 500. */
+  --ui-primary: var(--ui-color-primary-600);
+
+  --app-canvas: #FFFFFF;                              /* latar area konten */
+  --app-sidebar: var(--ui-bg);                        /* latar sidebar */
+  --app-navbar: var(--ui-bg);                         /* latar navbar / header */
+  --app-tile: var(--ui-color-secondary-100);          /* latar tile ikon */
+  --app-tile-foreground: var(--ui-color-primary-600); /* ikon di tile */
+  --app-nav-active: var(--ui-color-secondary-100);    /* item menu aktif */
+  --app-hero-from: var(--ui-color-primary-950);
+  --app-hero-via: var(--ui-color-primary-600);
+  --app-hero-to: var(--ui-color-primary-200);
+
+  /* Seri grafik Nuxt UI (UChart), urut pemakaian. */
+  --ui-chart-1: var(--ui-color-secondary-400);
+  --ui-chart-2: var(--ui-color-primary-600);
+  --ui-chart-3: var(--ui-color-primary-400);
+  --ui-chart-4: var(--ui-color-primary-200);
+  --ui-chart-5: var(--ui-color-primary-900);
+  --ui-chart-6: var(--ui-color-neutral-400);
+}
+
+.dark {
+  /* ── Mode gelap: ubah di sini untuk mencoba warna. ──
+   * Shade palet: 50 (paling terang) … 950 (paling gelap), lihat blok @theme di atas.
+   * Contoh: --ui-primary: var(--ui-color-primary-200) → aksen lebih terang;
+   *         --app-sidebar: var(--ui-color-neutral-950) → sidebar lebih gelap. */
+
+  /* Warna aksen utama (teks menu aktif, nama company, link, tombol solid). */
+  --ui-primary: var(--ui-color-primary-300);
+
+  /* Permukaan: hitam netral (tanpa tint brand). */
+  --ui-bg: #111111;                                   /* kartu, modal, dropdown */
+  --ui-bg-muted: #161616;
+  --ui-bg-elevated: #1C1C1C;                          /* hover, tombol soft */
+  --ui-bg-accented: #262626;
+  --ui-border: #232323;                               /* garis pemisah */
+  --ui-border-muted: #1C1C1C;
+  --ui-border-accented: #2E2E2E;
+  --app-canvas: #0A0A0A;                              /* latar area konten */
+  --app-sidebar: #0F0F0F;                             /* latar sidebar */
+  --app-navbar: #0F0F0F;                              /* latar navbar / header */
+
+  /* Tile ikon & item menu aktif. */
+  --app-tile: color-mix(in oklab, var(--ui-color-primary-500) 22%, transparent);
+  --app-tile-foreground: var(--ui-color-primary-200);
+  --app-nav-active: #1F1F1F;
+
+  /* Teks abu-abu netral. */
+  --ui-text-dimmed: #737373;
+  --ui-text-muted: #A3A3A3;
+  --ui-text-toned: #D4D4D4;
+  --ui-text: #E5E5E5;
+
+  /* Judul hero bergradasi. */
+  --app-hero-from: var(--ui-color-primary-50);
+  --app-hero-via: var(--ui-color-primary-200);
+  --app-hero-to: var(--ui-color-primary-500);
+
+  --ui-chart-1: var(--ui-color-secondary-400);
+  --ui-chart-2: var(--ui-color-primary-300);
+  --ui-chart-3: var(--ui-color-primary-500);
+  --ui-chart-4: var(--ui-color-primary-700);
+  --ui-chart-5: var(--ui-color-primary-100);
+  --ui-chart-6: var(--ui-color-neutral-500);
+}
+
+/* Utilitas Tailwind dari token di atas: bg-canvas, bg-sidebar, bg-navbar, bg-tile, text-tile-foreground, bg-nav-active. */
+@theme inline {
+  --color-canvas: var(--app-canvas);
+  --color-sidebar: var(--app-sidebar);
+  --color-navbar: var(--app-navbar);
+  --color-tile: var(--app-tile);
+  --color-tile-foreground: var(--app-tile-foreground);
+  --color-nav-active: var(--app-nav-active);
+}
+
+/* Teks bergradasi brand (judul hero). */
+@utility text-hero {
+  background-image: linear-gradient(90deg, var(--app-hero-from) 0%, var(--app-hero-via) 60%, var(--app-hero-to) 100%);
+  background-clip: text;
+  color: transparent;
+}

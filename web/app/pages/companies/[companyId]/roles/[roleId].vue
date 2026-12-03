@@ -67,6 +67,15 @@ async function remove() {
     :section="{ label: 'Role', to: `${base}/roles` }"
     :trail="role ? [{ label: role.name }] : []"
   >
+    <template #title-trailing>
+      <UBadge v-if="role" variant="subtle" :color="isCustom ? 'primary' : 'neutral'">{{ isCustom ? 'custom' : 'global' }}</UBadge>
+    </template>
+    <template #description>
+      <div v-if="role" class="space-y-1">
+        <p class="font-mono text-xs text-muted">{{ role.code }}</p>
+        <p v-if="role.description" class="text-sm text-muted">{{ role.description }}</p>
+      </div>
+    </template>
     <template #actions>
       <template v-if="canManage">
         <UButton icon="i-lucide-pencil" color="neutral" variant="outline" @click="showEdit = true">Ubah</UButton>
@@ -78,15 +87,6 @@ async function remove() {
       :actions="[{ label: 'Kembali ke daftar role', color: 'neutral', variant: 'outline', to: backTo }]" />
 
     <template v-else-if="role">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-xl font-semibold text-highlighted">{{ role.name }}</h1>
-          <UBadge variant="subtle" :color="isCustom ? 'primary' : 'neutral'">{{ isCustom ? 'custom' : 'global' }}</UBadge>
-        </div>
-        <p class="font-mono text-xs text-muted">{{ role.code }}</p>
-        <p v-if="role.description" class="text-sm text-muted">{{ role.description }}</p>
-      </div>
-
       <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
 
       <RolePermissionsEditor

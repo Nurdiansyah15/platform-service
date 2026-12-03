@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
 
-// Kerangka halaman kelola company: breadcrumb (navigasi section ada di sidebar) dan
-// penjaga akses (member wajib mengaktifkan company dulu).
+// Kerangka halaman kelola company: breadcrumb, navigasi section (member: di sidebar; platform
+// admin: tab di atas halaman seperti SolutionPage), dan penjaga akses (member wajib
+// mengaktifkan company dulu).
 const props = defineProps<{
   title: string
   /** Breadcrumb tambahan setelah nama company & section. */
@@ -19,10 +20,12 @@ const { toastError } = useApiError()
 const switching = ref(false)
 
 const base = computed(() => `/companies/${ctx.companyId.value}`)
+const navItems = useCompanyNav(() => auth.isPlatformAdmin ? ctx.companyId.value : null)
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
-    { label: ctx.company.value?.name ?? 'Company', icon: 'i-lucide-building-2', to: base.value },
+    ...(auth.isPlatformAdmin ? [{ label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies' }] : []),
+    { label: ctx.company.value?.name ?? 'Company', icon: auth.isPlatformAdmin ? undefined : 'i-lucide-building-2', to: base.value },
   ]
   if (props.section) items.push({ label: props.section.label, to: props.section.to })
   return [...items, ...(props.trail ?? [])]
@@ -59,6 +62,16 @@ watch(ctx.canAccess, v => v && ctx.load())
       </template>
     </template>
 
+    <template v-if="navItems.length" #toolbar>
+      <UNavigationMenu :items="navItems" highlight class="-mx-1 flex-1" />
+    </template>
+
+    <template v-if="$slots['title-trailing']" #title-trailing>
+      <slot name="title-trailing" />
+    </template>
+    <template v-if="$slots.description" #description>
+      <slot name="description" />
+    </template>
     <UEmpty
       v-if="!ctx.canAccess.value"
       icon="i-lucide-building-2"

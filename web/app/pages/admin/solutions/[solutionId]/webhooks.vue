@@ -2,7 +2,7 @@
 import { h, resolveComponent } from 'vue'
 import type { DropdownMenuItem, FormError, FormSubmitEvent, TableColumn } from '@nuxt/ui'
 import type { EventTypeResponse, WebhookResponse, WebhookTestResponse, WebhookWithSecretResponse } from '~/types/api'
-import SecretModal from '~/components/SecretModal.vue'
+import SecretModal from '~/components/organisms/SecretModal.vue'
 
 definePageMeta({ middleware: 'admin' })
 

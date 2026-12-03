@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 
-// Menu akun di kanan atas navbar tiap halaman (AppPage).
+// Menu akun (avatar, nama, keterangan) di pojok kanan atas header (AppPage & layout hub).
+
 const auth = useAuthStore()
 const route = useRoute()
-const colorMode = useColorMode()
 const perms = useCompanyPermissions(() => auth.activeCompanyId)
 
 async function logout() {
@@ -35,32 +35,32 @@ const items = computed<DropdownMenuItem[][]>(() => [
     { label: 'Profil', icon: 'i-lucide-user-round', to: '/profile' },
     { label: 'Undangan', icon: 'i-lucide-mail-open', to: '/invitations' },
   ],
-  [
-    {
-      label: colorMode.value === 'dark' ? 'Mode terang' : 'Mode gelap',
-      icon: colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon',
-      onSelect: () => { colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark' },
-    },
-  ],
   [{ label: 'Keluar', icon: 'i-lucide-log-out', color: 'error', onSelect: logout }],
 ])
 </script>
 
 <template>
-  <UDropdownMenu :items="items" :content="{ align: 'end', collisionPadding: 12 }" :ui="{ content: 'w-60' }">
+  <UDropdownMenu
+    :items="items"
+    :content="{ align: 'end', collisionPadding: 12 }"
+    :ui="{ content: 'w-60' }"
+  >
     <button
       type="button"
-      class="group flex cursor-pointer items-center gap-2 rounded-xl border border-transparent py-1 pr-2 pl-1 text-left transition hover:border-default hover:bg-elevated/60"
+      class="group flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-transparent p-1.5 pr-2 text-left transition hover:border-default hover:bg-elevated/60 data-[state=open]:bg-elevated/60"
     >
       <span class="relative shrink-0">
-        <UAvatar :text="initials(auth.user?.name)" size="md" />
-        <span class="absolute right-0 bottom-0 size-2 rounded-full bg-success ring-2 ring-(--ui-bg)" />
+        <UAvatar :text="initials(auth.user?.name)" size="md" class="rounded-lg bg-tile text-tile-foreground" />
+        <span class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-(--ui-bg)" />
       </span>
-      <span class="hidden max-w-40 min-w-0 leading-tight sm:block">
-        <span class="block truncate text-xs font-semibold text-highlighted">{{ auth.user?.name }}</span>
-        <span class="block truncate text-[11px] text-muted">{{ role }}</span>
+      <span class="hidden max-w-48 min-w-0 flex-1 leading-tight sm:block">
+        <span class="block truncate text-sm font-semibold text-highlighted">{{ auth.user?.name }}</span>
+        <span class="block truncate text-xs text-muted">{{ role }}</span>
       </span>
-      <UIcon name="i-lucide-chevron-down" class="hidden size-3.5 shrink-0 text-muted transition group-hover:text-highlighted sm:block" />
+      <UIcon
+        name="i-lucide-chevrons-up-down"
+        class="hidden size-4 shrink-0 text-muted transition group-hover:text-highlighted sm:block"
+      />
     </button>
   </UDropdownMenu>
 </template>

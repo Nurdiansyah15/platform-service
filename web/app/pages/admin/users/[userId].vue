@@ -178,23 +178,20 @@ const policy = usePasswordPolicy()
     :title="user?.name ?? 'User'"
     :breadcrumbs="[{ label: 'Users', icon: 'i-lucide-user-cog', to: '/admin/users' }, { label: user?.name ?? '…' }]"
   >
+    <template #title-trailing>
+      <template v-if="user">
+        <StatusBadge :status="user.status" />
+        <UBadge v-if="user.is_platform_admin" variant="subtle" color="primary" size="sm">Platform admin</UBadge>
+        <UBadge v-if="isSelf" variant="outline" color="neutral" size="sm">Kamu</UBadge>
+      </template>
+    </template>
+    <template #description>
+      <p v-if="user" class="text-sm text-muted">{{ identifierOf(user) }} · dibuat {{ formatDate(user.created_at) }}</p>
+    </template>
     <UAlert v-if="error" color="error" variant="subtle" :title="error"
       :actions="[{ label: 'Kembali ke daftar', color: 'neutral', variant: 'outline', to: '/admin/users' }]" />
 
     <template v-else-if="user">
-      <div class="flex flex-wrap items-center gap-3">
-        <UAvatar :text="initials(user.name)" size="xl" />
-        <div class="min-w-0">
-          <p class="flex flex-wrap items-center gap-2 text-lg font-semibold text-highlighted">
-            {{ user.name }}
-            <StatusBadge :status="user.status" />
-            <UBadge v-if="user.is_platform_admin" variant="subtle" color="primary" size="sm">Platform admin</UBadge>
-            <UBadge v-if="isSelf" variant="outline" color="neutral" size="sm">Kamu</UBadge>
-          </p>
-          <p class="text-sm text-muted">{{ identifierOf(user) }} · dibuat {{ formatDate(user.created_at) }}</p>
-        </div>
-      </div>
-
       <div class="grid gap-6 lg:grid-cols-2">
         <SectionCard title="Profil">
           <UForm ref="profileForm" :state="profile" :validate="validateProfile" class="space-y-4" @submit="saveProfile">
