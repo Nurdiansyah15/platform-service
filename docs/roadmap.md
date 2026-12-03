@@ -463,6 +463,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] (2026-12-01) `GET /companies/{companyId}/solutions/{solutionId}/usage`, `GET /companies/{companyId}/solutions/{solutionId}/usage/{benefitCode}`
 - [x] `access_mode` dan `revision` di event `entitlement.changed` (2026-12-01); nilai benefit tidak dikirim, solution membaca ulang
 - [x] Batas kursi memakai `error_code` `SEAT_LIMIT_REACHED` (409), terpisah dari `ERR_CONFLICT` (2026-12-02, [plan entitlement HR](plan/hr-entitlement.md))
+- [x] Cabang aktif per solution: `benefits.enforcement` (`hard` untuk `platform.branches`), `GET/PUT/DELETE /companies/{companyId}/solutions/{solutionId}/branches`, `BRANCH_LIMIT_REACHED`, aktivasi otomatis, sesi & assignment hanya cabang aktif, event `solution_branch.*`, kartu Cabang aktif di console (2026-12-03, [cabang aktif solution](domain/entitlement-usage.md#cabang-aktif-solution))
 
 ### L6 — RBAC
 - [x] `GET/PATCH/DELETE /roles/{roleId}` (hapus = soft delete + hapus assignment)

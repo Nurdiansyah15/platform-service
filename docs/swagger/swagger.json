@@ -886,6 +886,49 @@
                 }
             }
         },
+        "/api/v1/auth/branches": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cabang yang boleh dipilih sebagai cabang aktif sesi (claim bid). all_branches = boleh memilih cabang mana pun.\nKosong bila sesi belum memilih company.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Selectable branches of the active company",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.SessionBranchesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/companies": {
             "get": {
                 "security": [
@@ -1820,6 +1863,75 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/switch-branch": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mengganti cabang aktif sesi pada company aktif (branch_id null = seluruh company) dan menerbitkan\naccess \u0026 refresh token baru; refresh token lama tidak berlaku. Cabang aktif hanya konteks, bukan hak.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Switch active branch",
+                "parameters": [
+                    {
+                        "description": "Cabang tujuan",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SwitchBranchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.AuthTokenResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/respond.ErrorBody"
                         }
@@ -4398,6 +4510,285 @@
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/solutions/{solutionId}/branches": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cabang company (belum dihapus) beserta keadaannya di solution. Solution ber-batas cabang (benefit platform.branches ber-enforcement hard, access_mode subscription) hanya boleh memakai cabang `active`; solution lain: semua cabang active, `limited` false. Token service hanya untuk solution miliknya.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Organization"
+                ],
+                "summary": "List solution branches",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "true: hanya cabang aktif; false: hanya yang tidak aktif",
+                        "name": "active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Status cabang: active | inactive",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cari di code / name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Halaman",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Jumlah per halaman (maks 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "code | name | created_at | activated_at",
+                        "name": "sort_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc",
+                        "name": "sort_type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/respond.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.SolutionBranchResponse"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/definitions/dto.Meta"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/companies/{companyId}/solutions/{solutionId}/branches/{branchId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Mengaktifkan cabang (status active) di solution ber-batas cabang; sudah aktif = tanpa perubahan. Melewati batas paket → 409 DOMAIN_BRANCH_LIMIT_REACHED; solution tidak membatasi cabang → 409 DOMAIN_SOLUTION_BRANCHES_NOT_LIMITED. Token user butuh branch.manage pada cabang.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Organization"
+                ],
+                "summary": "Activate branch for solution",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Branch ID",
+                        "name": "branchId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/respond.ErrorBody"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Menonaktifkan cabang di solution ber-batas cabang; belum aktif = tanpa perubahan. Token sesi solution ber-bid cabang itu ditolak (401); refresh melepas cabangnya.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Organization"
+                ],
+                "summary": "Deactivate branch for solution",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "companyId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Solution ID",
+                        "name": "solutionId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Branch ID",
+                        "name": "branchId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/respond.SuccessBody"
                         }
                     },
                     "401": {
@@ -14879,6 +15270,14 @@
                 "description": {
                     "type": "string"
                 },
+                "enforcement": {
+                    "description": "Enforcement — report (default) atau hard (hanya platform.branches).",
+                    "type": "string",
+                    "enum": [
+                        "report",
+                        "hard"
+                    ]
+                },
                 "group": {
                     "type": "string",
                     "maxLength": 100
@@ -14941,6 +15340,9 @@
                     "type": "string"
                 },
                 "description": {
+                    "type": "string"
+                },
+                "enforcement": {
                     "type": "string"
                 },
                 "group_name": {
@@ -15581,6 +15983,14 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "enforcement": {
+                    "description": "Enforcement — report (default) atau hard (hanya platform.branches: cabang aktif per solution dibatasi).",
+                    "type": "string",
+                    "enum": [
+                        "report",
+                        "hard"
+                    ]
                 },
                 "group_name": {
                     "description": "GroupName \u0026 SortOrder hanya untuk tampilan.",
@@ -17766,9 +18176,46 @@
                 }
             }
         },
+        "dto.SessionBranchResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SessionBranchesResponse": {
+            "type": "object",
+            "properties": {
+                "active_branch_id": {
+                    "description": "ActiveBranchID — cabang aktif sesi saat ini; null = seluruh company.",
+                    "type": "string"
+                },
+                "all_branches": {
+                    "description": "AllBranches — user boleh memilih cabang mana pun milik company (hak level company).",
+                    "type": "boolean"
+                },
+                "branches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.SessionBranchResponse"
+                    }
+                }
+            }
+        },
         "dto.SessionResponse": {
             "type": "object",
             "properties": {
+                "branch_id": {
+                    "description": "BranchID — cabang aktif sesi (claim bid); null = seluruh company.",
+                    "type": "string"
+                },
                 "company_id": {
                     "type": "string"
                 },
@@ -17832,6 +18279,42 @@
                 },
                 "value": {
                     "type": "object"
+                }
+            }
+        },
+        "dto.SolutionBranchResponse": {
+            "type": "object",
+            "properties": {
+                "activated_at": {
+                    "type": "string"
+                },
+                "activated_by": {
+                    "description": "ActivatedBy — user yang mengaktifkan; null = sistem.",
+                    "type": "string"
+                },
+                "active": {
+                    "description": "Active — cabang boleh dipakai di solution.",
+                    "type": "boolean"
+                },
+                "branch_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "company_id": {
+                    "type": "string"
+                },
+                "limited": {
+                    "description": "Limited — solution membatasi cabang aktif (benefit platform.branches hard).",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status — status cabang di company (active / inactive).",
+                    "type": "string"
                 }
             }
         },
@@ -18131,6 +18614,14 @@
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.SwitchBranchRequest": {
+            "type": "object",
+            "properties": {
+                "branch_id": {
                     "type": "string"
                 }
             }
@@ -18435,6 +18926,13 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "enforcement": {
+                    "type": "string",
+                    "enum": [
+                        "report",
+                        "hard"
+                    ]
                 },
                 "group_name": {
                     "type": "string",
@@ -19004,6 +19502,10 @@
             "type": "object",
             "properties": {
                 "benefit_code": {
+                    "type": "string"
+                },
+                "enforcement": {
+                    "description": "Enforcement — hard: batas ditegakkan platform (cabang aktif solution, lihat .../branches).",
                     "type": "string"
                 },
                 "granted": {

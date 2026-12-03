@@ -116,6 +116,9 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | GET | `/branches/{branchId}` |  | Member, atau service `org:read` |  |
 | PATCH | `/branches/{branchId}` |  | Member dengan `branch.manage`, atau service `org:write` |  |
 | DELETE | `/branches/{branchId}` |  | Member dengan `branch.manage`, atau service `org:write` | Soft delete |
+| GET | `/companies/{companyId}/solutions/{solutionId}/branches` |  | Member, atau service milik solution `org:read` | Cabang beserta `active` / `limited` di solution; filter `active`, `status`, `search` |
+| PUT | `/companies/{companyId}/solutions/{solutionId}/branches/{branchId}` |  | Member dengan `branch.manage` di cabang, atau service milik solution `org:write` | Aktifkan; 409 `BRANCH_LIMIT_REACHED` / `DOMAIN_SOLUTION_BRANCHES_NOT_LIMITED` |
+| DELETE | `/companies/{companyId}/solutions/{solutionId}/branches/{branchId}` |  | Sama dengan PUT | Nonaktifkan |
 
 ## Solution & client
 

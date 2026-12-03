@@ -42,6 +42,7 @@ Tabel `installations`, `licenses`, dan `license_checkins` belum dibuat; rancanga
 | `addons.billing_cycle` | `monthly`, `yearly` |
 | `plans.price_model` | `flat`, `per_unit`, `custom` |
 | `benefits.usage_source` | `reported`, `platform.members`, `platform.branches` |
+| `benefits.enforcement` | `report`, `hard` (hanya `platform.branches`) |
 | `plan_requests.status` | `pending`, `approved`, `rejected`, `canceled` |
 | `solutions.access_mode` | `open`, `subscription` |
 | `benefits.status` | `active`, `deprecated` |
@@ -392,6 +393,7 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 | `source` | `VARCHAR(20)` | NOT NULL DEFAULT 'manual' |
 | `status` | `VARCHAR(20)` | NOT NULL DEFAULT 'active' |
 | `usage_source` | `VARCHAR(30)` | NOT NULL DEFAULT 'reported' |
+| `enforcement` | `VARCHAR(10)` | NOT NULL DEFAULT 'report' |
 | `group_name` | `VARCHAR(100)` | NULL |
 | `sort_order` | `INTEGER` | NOT NULL DEFAULT 0 |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
@@ -405,9 +407,28 @@ Penghitung percobaan password. `key_hash` = SHA-256 dari user ID, atau dari iden
 - `ck_benefits_usage_reset`: `CHECK (usage_reset IN ('never', 'billing_period', 'monthly'))`
 - `ck_benefits_usage_source`: `CHECK (usage_source IN ('reported', 'platform.members', 'platform.branches'))`
 - `ck_benefits_platform_usage`: `CHECK (usage_source = 'reported' OR (value_type = 'integer' AND metering = 'gauge'))`
+- `ck_benefits_enforcement`: `CHECK (enforcement IN ('report', 'hard'))`
+- `ck_benefits_hard_enforcement`: `CHECK (enforcement = 'report' OR usage_source = 'platform.branches')`
 - `ck_benefits_source`: `CHECK (source IN ('sync', 'manual'))`
 - `ck_benefits_status`: `CHECK (status IN ('active', 'deprecated'))`
 - index `idx_benefits_solution_id`: `(solution_id)`
+
+### `solution_branches`
+
+Cabang company yang aktif di solution ber-batas cabang (benefit `platform.branches` hard, `access_mode = subscription`). Baris ada = aktif.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `branch_id` | `UUID` | NOT NULL |
+| `activated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `activated_by` | `UUID` | NULL REFERENCES users (id); kosong = sistem |
+
+- `pk_solution_branches`: `PRIMARY KEY (solution_id, branch_id)`
+- `fk_solution_branches_branch_company`: `FOREIGN KEY (branch_id, company_id) REFERENCES branches (id, company_id)`
+- index `idx_solution_branches_company_solution`: `(company_id, solution_id)`
+- index `idx_solution_branches_branch`: `(branch_id)`
 
 ### `plans`
 

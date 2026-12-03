@@ -18,6 +18,7 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 | Company | `company.created`, `.updated` | `company.deleted` |
 | Member | `company_member.added`, `.updated`, `.removed` | — |
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
+| Cabang solution | `solution_branch.activated`, `.deactivated` (ber-`solution_id`: hanya ke solution itu) | — |
 | Subscription | `subscription.created`, `.updated`, `.renewed`, `.plan_changed`, `.status_changed` | — |
 | Add-on | `subscription_addon.added`, `.updated`, `.removed` | — |
 | Entitlement | `entitlement.changed` (tanpa nilai benefit) | — |

@@ -437,6 +437,12 @@ definitions:
         type: string
       description:
         type: string
+      enforcement:
+        description: Enforcement — report (default) atau hard (hanya platform.branches).
+        enum:
+        - report
+        - hard
+        type: string
       group:
         maxLength: 100
         type: string
@@ -489,6 +495,8 @@ definitions:
       created_at:
         type: string
       description:
+        type: string
+      enforcement:
         type: string
       group_name:
         type: string
@@ -935,6 +943,13 @@ definitions:
         maxLength: 100
         type: string
       description:
+        type: string
+      enforcement:
+        description: 'Enforcement — report (default) atau hard (hanya platform.branches:
+          cabang aktif per solution dibatasi).'
+        enum:
+        - report
+        - hard
         type: string
       group_name:
         description: GroupName & SortOrder hanya untuk tampilan.
@@ -2499,8 +2514,34 @@ definitions:
           tidak dapat dipilih sampai berlangganan.
         type: boolean
     type: object
+  dto.SessionBranchResponse:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  dto.SessionBranchesResponse:
+    properties:
+      active_branch_id:
+        description: ActiveBranchID — cabang aktif sesi saat ini; null = seluruh company.
+        type: string
+      all_branches:
+        description: AllBranches — user boleh memilih cabang mana pun milik company
+          (hak level company).
+        type: boolean
+      branches:
+        items:
+          $ref: '#/definitions/dto.SessionBranchResponse'
+        type: array
+    type: object
   dto.SessionResponse:
     properties:
+      branch_id:
+        description: BranchID — cabang aktif sesi (claim bid); null = seluruh company.
+        type: string
       company_id:
         type: string
       created_at:
@@ -2544,6 +2585,32 @@ definitions:
     required:
     - reason
     - value
+    type: object
+  dto.SolutionBranchResponse:
+    properties:
+      activated_at:
+        type: string
+      activated_by:
+        description: ActivatedBy — user yang mengaktifkan; null = sistem.
+        type: string
+      active:
+        description: Active — cabang boleh dipakai di solution.
+        type: boolean
+      branch_id:
+        type: string
+      code:
+        type: string
+      company_id:
+        type: string
+      limited:
+        description: Limited — solution membatasi cabang aktif (benefit platform.branches
+          hard).
+        type: boolean
+      name:
+        type: string
+      status:
+        description: Status — status cabang di company (active / inactive).
+        type: string
     type: object
   dto.SolutionClientResponse:
     properties:
@@ -2746,6 +2813,11 @@ definitions:
       trial_ends_at:
         type: string
       updated_at:
+        type: string
+    type: object
+  dto.SwitchBranchRequest:
+    properties:
+      branch_id:
         type: string
     type: object
   dto.SwitchCompanyRequest:
@@ -2967,6 +3039,11 @@ definitions:
         - any_true
         type: string
       description:
+        type: string
+      enforcement:
+        enum:
+        - report
+        - hard
         type: string
       group_name:
         maxLength: 100
@@ -3386,6 +3463,10 @@ definitions:
   dto.UsageItemResponse:
     properties:
       benefit_code:
+        type: string
+      enforcement:
+        description: 'Enforcement — hard: batas ditegakkan platform (cabang aktif
+          solution, lihat .../branches).'
         type: string
       granted:
         type: boolean
@@ -4175,6 +4256,32 @@ paths:
       summary: 'SSO: issue authorization code'
       tags:
       - Auth
+  /api/v1/auth/branches:
+    get:
+      description: |-
+        Cabang yang boleh dipilih sebagai cabang aktif sesi (claim bid). all_branches = boleh memilih cabang mana pun.
+        Kosong bila sesi belum memilih company.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.SessionBranchesResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Selectable branches of the active company
+      tags:
+      - Auth
   /api/v1/auth/companies:
     get:
       description: Company tempat user member active, company active, dan subscribe
@@ -4756,6 +4863,49 @@ paths:
       security:
       - BearerAuth: []
       summary: Revoke a session
+      tags:
+      - Auth
+  /api/v1/auth/switch-branch:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Mengganti cabang aktif sesi pada company aktif (branch_id null = seluruh company) dan menerbitkan
+        access & refresh token baru; refresh token lama tidak berlaku. Cabang aktif hanya konteks, bukan hak.
+      parameters:
+      - description: Cabang tujuan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SwitchBranchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.AuthTokenResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Switch active branch
       tags:
       - Auth
   /api/v1/auth/switch-company:
@@ -6385,6 +6535,194 @@ paths:
       summary: Replace company custom role permissions
       tags:
       - Roles
+  /api/v1/companies/{companyId}/solutions/{solutionId}/branches:
+    get:
+      description: 'Cabang company (belum dihapus) beserta keadaannya di solution.
+        Solution ber-batas cabang (benefit platform.branches ber-enforcement hard,
+        access_mode subscription) hanya boleh memakai cabang `active`; solution lain:
+        semua cabang active, `limited` false. Token service hanya untuk solution miliknya.'
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: 'true: hanya cabang aktif; false: hanya yang tidak aktif'
+        in: query
+        name: active
+        type: boolean
+      - description: 'Status cabang: active | inactive'
+        in: query
+        name: status
+        type: string
+      - description: Cari di code / name
+        in: query
+        name: search
+        type: string
+      - description: Halaman
+        in: query
+        name: page
+        type: integer
+      - description: Jumlah per halaman (maks 100)
+        in: query
+        name: limit
+        type: integer
+      - description: code | name | created_at | activated_at
+        in: query
+        name: sort_by
+        type: string
+      - description: asc | desc
+        in: query
+        name: sort_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.SolutionBranchResponse'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List solution branches
+      tags:
+      - Organization
+  /api/v1/companies/{companyId}/solutions/{solutionId}/branches/{branchId}:
+    delete:
+      description: Menonaktifkan cabang di solution ber-batas cabang; belum aktif
+        = tanpa perubahan. Token sesi solution ber-bid cabang itu ditolak (401); refresh
+        melepas cabangnya.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Branch ID
+        in: path
+        name: branchId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Deactivate branch for solution
+      tags:
+      - Organization
+    put:
+      description: Mengaktifkan cabang (status active) di solution ber-batas cabang;
+        sudah aktif = tanpa perubahan. Melewati batas paket → 409 DOMAIN_BRANCH_LIMIT_REACHED;
+        solution tidak membatasi cabang → 409 DOMAIN_SOLUTION_BRANCHES_NOT_LIMITED.
+        Token user butuh branch.manage pada cabang.
+      parameters:
+      - description: Company ID
+        in: path
+        name: companyId
+        required: true
+        type: string
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Branch ID
+        in: path
+        name: branchId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/respond.SuccessBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Activate branch for solution
+      tags:
+      - Organization
   /api/v1/companies/{companyId}/solutions/{solutionId}/entitlements:
     get:
       description: 'Dihitung dari snapshot subscription (sum: plan + add-on × quantity;

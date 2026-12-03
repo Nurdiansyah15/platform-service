@@ -134,6 +134,7 @@ Sesi dapat membawa satu cabang aktif (`auth_sessions.branch_id`, claim `bid`), s
 - `POST /auth/switch-branch` (`branch_id` atau `null`) merotasi refresh token di sesi yang sama dan menerbitkan token baru; token lama ditolak. Cabang yang tidak boleh dipilih: 403 `DOMAIN_AUTH_BRANCH_NOT_SELECTABLE`; tanpa company aktif: 403 `AUTH_COMPANY_NOT_SELECTED`.
 - Ganti company dan pelepasan company mengosongkan cabang.
 - Cabang dihapus atau dinonaktifkan, atau hak user di cabang itu dicabut: token ber-`bid` ditolak 401, dan refresh berikutnya melepas sesi dari cabang (token tanpa `bid`).
+- Solution ber-batas cabang ([cabang aktif solution](entitlement-usage.md#cabang-aktif-solution)): "cabang aktif company" hanya cabang yang aktif di solution sesi (`SessionBranchReader.ActiveBranches`). Cabang dinonaktifkan di solution diperlakukan sama dengan cabang dihapus.
 - FK komposit `(branch_id, company_id)` ke `branches (id, company_id)` menjamin cabang milik company sesi.
 - Tidak diaudit, sama dengan ganti company.
 

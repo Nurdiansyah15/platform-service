@@ -82,7 +82,7 @@ Kolom bukti: **uji** = dijalankan pada salinan kode dengan database sekali pakai
 | K9 | Snapshot tetap sumber entitlement; diperbarui saat ganti plan, **perpanjangan**, atau perintah eksplisit | Perubahan plan tidak mengubah hak di tengah periode |
 | K10 | Override ditambahkan di atas snapshot, per benefit, dengan alasan dan masa berlaku | Kesepakatan khusus tanpa membuat plan baru |
 | K11 | Batas yang datanya milik solution (karyawan, mesin) ditegakkan solution. Batas pengguna ditegakkan platform **saat role diberikan** | Role per solution ada di platform, jadi jumlah pengguna satu solution dapat dihitung tepat |
-| K12 | Jumlah cabang **tidak** dibatasi platform, hanya dilaporkan | Cabang dipakai bersama semua solution; plan satu solution tidak boleh menghalangi solution lain |
+| K12 | Membuat cabang **tidak** dibatasi platform. Benefit `platform.branches` ber-`enforcement: hard` membatasi cabang yang **dipakai** satu solution ([cabang aktif solution](../domain/entitlement-usage.md#cabang-aktif-solution), 2026-12-03) | Cabang dipakai bersama semua solution; plan satu solution tidak boleh menghalangi solution lain |
 | K13 | Kelebihan batas setelah downgrade tidak menghapus data; hanya penambahan yang ditolak | Tidak ada kehilangan data |
 | K14 | Harga disimpan sebagai informasi (`flat`, `per_unit`, `custom`), tanpa perhitungan | Cakupan berhenti sebelum billing |
 | K15 | Tidak ada kode benefit atau nama aplikasi di kode platform | Netral; diuji seperti [plan auth](auth-authz.md#8-uji-kenetralan) |

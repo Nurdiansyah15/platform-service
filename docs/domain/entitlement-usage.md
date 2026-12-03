@@ -76,9 +76,11 @@ Penyesuaian nilai satu benefit untuk satu company, dikelola platform admin denga
 |---|---|
 | `reported` | Laporan solution |
 | `platform.members` | Member yang tidak dikeluarkan (termasuk undangan) dan memegang minimal satu role solution |
-| `platform.branches` | Cabang company yang belum dihapus; hanya dilaporkan |
+| `platform.branches` | Cabang company yang belum dihapus. Bila benefit ber-`enforcement: hard` dan solution ber-`access_mode = subscription`: hanya cabang yang **aktif di solution** ([cabang aktif solution](#cabang-aktif-solution)) |
 
 Sumber platform hanya untuk benefit `integer` ber-`gauge`, dihitung langsung saat dibaca, dan laporan solution ditolak 422. Tidak dapat diubah setelah dibuat.
+
+`enforcement` (`report` default | `hard`) menentukan apakah platform menegakkan batasnya. `hard` hanya untuk `platform.branches` (422 `DOMAIN_BENEFIT_ENFORCEMENT_INVALID` untuk yang lain); kursi `platform.members` selalu ditegakkan di solution ber-gate. Berbeda dengan `usage_source`, `enforcement` boleh diubah, baik lewat sync maupun console (benefit manual).
 
 ### Batas pengguna
 
@@ -89,6 +91,20 @@ Pada solution ber-`access_mode = subscription`, role **pertama** untuk seorang u
 - Benefit kursi yang tidak diberikan plan berarti batas nol. Akses `none` tidak diperiksa di sini.
 - Role turunan `company_admin` dihitung, tetapi tidak pernah ditolak.
 - Solution `open` hanya melaporkan. `access_mode` belum dapat diubah lewat API sampai [S6](../plan/subscription.md#s6--gate-per-solution).
+
+### Cabang aktif solution
+
+Membuat cabang di company selalu bebas, karena cabang dipakai bersama semua solution. Yang dibatasi adalah cabang yang **dipakai** satu solution. Solution **ber-batas cabang** = `access_mode = subscription` dan punya benefit `platform.branches` ber-`enforcement: hard` yang active (`entitlement.BranchGuard`, tabel `solution_branches`, baris ada = aktif). Solution lain memakai seluruh cabang company.
+
+- `GET /companies/{cid}/solutions/{sid}/branches` menampilkan cabang company beserta `active` dan `limited`. `PUT .../{branchId}` mengaktifkan, `DELETE` menonaktifkan. Melewati batas: 409 `error_code` `BRANCH_LIMIT_REACHED` (pesan `DOMAIN_BRANCH_LIMIT_REACHED`). Solution tidak ber-batas: 409 `DOMAIN_SOLUTION_BRANCHES_NOT_LIMITED`. Cabang ber-status `inactive` tidak dapat diaktifkan (422 `DOMAIN_BRANCH_INACTIVE`).
+- Akses: baca untuk member aktif dan token service milik solution (`org:read`); tulis butuh `branch.manage` pada cabang itu, atau token service milik solution (`org:write`). Platform admin bebas.
+- Batas = nilai benefit hard (beberapa benefit hard: yang terkecil). Benefit yang tidak diberikan plan dan akses `none` berarti tanpa ruang. Dijaga advisory lock `branches:` per company + solution.
+- Aktivasi otomatis oleh sistem (`activated_by` kosong): cabang baru (status `active`) selama ada ruang; langganan baru; solution mulai ber-batas (`access_mode` menjadi `subscription`, atau benefit hard pertama lewat sync / console). Dua yang terakhir mengisi cabang tertua sampai batas.
+- **Batas turun tidak menonaktifkan cabang.** Cabang yang sudah aktif tetap berjalan; aktivasi baru ditolak sampai jumlahnya di bawah batas. Console menampilkan peringatan.
+- Cabang dihapus dilepas dari semua solution (tanpa event tersendiri; `branch.deleted` sudah cukup).
+- Sesi solution ber-batas cabang hanya memakai cabang aktif: `/auth/branches`, `switch-branch`, validasi ulang token, refresh, dan tukar kode SSO. Cabang dinonaktifkan: token ber-`bid` cabang itu ditolak 401 dan refresh melepasnya.
+- Role assignment ber-scope cabang yang tidak aktif di solution role-nya ditolak 422 `DOMAIN_BRANCH_NOT_ACTIVE_FOR_SOLUTION`. Assignment lama tidak dihapus.
+- Event `solution_branch.activated` / `.deactivated` (hanya ke solution itu), diaudit.
 
 ## Pelaporan usage
 
