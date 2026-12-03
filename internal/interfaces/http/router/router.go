@@ -21,6 +21,7 @@ type Handlers struct {
 	User                *api.UserHandler
 	Client              *api.SolutionClientHandler
 	Org                 *api.OrganizationHandler
+	SolutionBranch      *api.SolutionBranchHandler
 	Benefit             *api.BenefitHandler
 	Plan                *api.PlanHandler
 	Addon               *api.AddonHandler
@@ -117,6 +118,7 @@ func registerDomainRoutes(r Routes, h Handlers) {
 	RegisterRecoveryRoutes(r, h.Recovery)
 	RegisterSolutionClientRoutes(r, h.Client)
 	RegisterOrganizationRoutes(r, h.Org)
+	RegisterSolutionBranchRoutes(r, h.SolutionBranch)
 	RegisterBenefitRoutes(r, h.Benefit)
 	RegisterPlanRoutes(r, h.Plan)
 	RegisterAddonRoutes(r, h.Addon)

@@ -98,11 +98,13 @@ type CheckEntitlementResult struct {
 }
 
 type UsageItemResponse struct {
-	BenefitCode  string     `json:"benefit_code"`
-	Name         string     `json:"name"`
-	Unit         *string    `json:"unit"`
-	Metering     string     `json:"metering"`
-	UsageSource  string     `json:"usage_source"`
+	BenefitCode string  `json:"benefit_code"`
+	Name        string  `json:"name"`
+	Unit        *string `json:"unit"`
+	Metering    string  `json:"metering"`
+	UsageSource string  `json:"usage_source"`
+	// Enforcement — hard: batas ditegakkan platform (cabang aktif solution, lihat .../branches).
+	Enforcement  string     `json:"enforcement"`
 	Granted      bool       `json:"granted"`
 	Unlimited    bool       `json:"unlimited"`
 	Limit        *string    `json:"limit"`

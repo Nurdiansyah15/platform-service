@@ -242,7 +242,7 @@ func (uc *EntitlementUseCase) Usage(ctx context.Context, actor *principal.Princi
 		}
 		it := dto.UsageItemResponse{
 			BenefitCode: b.Code.Value(), Name: b.Name, Unit: b.Unit, Metering: string(b.Metering), UsageSource: string(b.UsageSource),
-			Granted: ent.Granted, Unlimited: ent.Unlimited, Used: entservice.FormatRat(used), PeriodStart: period.Start, PeriodEnd: period.End,
+			Enforcement: string(b.Enforcement), Granted: ent.Granted, Unlimited: ent.Unlimited, Used: entservice.FormatRat(used), PeriodStart: period.Start, PeriodEnd: period.End,
 		}
 		if ent.Limit != nil {
 			rem, reached := entservice.Remaining(ent.Limit, used)

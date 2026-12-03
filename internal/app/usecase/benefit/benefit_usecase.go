@@ -24,6 +24,14 @@ type BenefitDeps struct {
 	Repo      benefitrepo.BenefitRepository
 	Query     port.BenefitQueryReadModel
 	Solutions solutionrepo.SolutionRepository
+	// Branches mengaktifkan cabang saat solution mulai membatasi cabang (entitlement.BranchGuard).
+	Branches BranchLimiter
+}
+
+// BranchLimiter — lihat entitlement.BranchGuard. Dipanggil di dalam transaksi.
+type BranchLimiter interface {
+	Limited(ctx context.Context, solutionID string) (bool, error)
+	FillSolution(ctx context.Context, solutionID string) error
 }
 
 type BenefitUseCase struct {
@@ -61,10 +69,12 @@ func (uc *BenefitUseCase) Create(ctx context.Context, solutionID string, req dto
 		return nil, mapBenefitDomainError(err)
 	}
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Repo.Save(ctx, b); err != nil {
-			return err
-		}
-		return uc.audit(ctx, auditconstant.ActionBenefitCreated, b)
+		return uc.limitingBranches(ctx, solutionID, func() error {
+			if err := uc.deps.Repo.Save(ctx, b); err != nil {
+				return err
+			}
+			return uc.audit(ctx, auditconstant.ActionBenefitCreated, b)
+		})
 	})
 	if err != nil {
 		return nil, mapBenefitDomainError(err)
@@ -139,11 +149,13 @@ func (uc *BenefitUseCase) Update(ctx context.Context, benefitID string, req dto.
 				return domainerr.New(constant.CodeBenefitInUse)
 			}
 		}
-		if err := uc.deps.Repo.Save(ctx, b); err != nil {
-			return err
-		}
-		resp = toBenefitResponse(b)
-		return uc.audit(ctx, auditconstant.ActionBenefitUpdated, b)
+		return uc.limitingBranches(ctx, b.SolutionID, func() error {
+			if err := uc.deps.Repo.Save(ctx, b); err != nil {
+				return err
+			}
+			resp = toBenefitResponse(b)
+			return uc.audit(ctx, auditconstant.ActionBenefitUpdated, b)
+		})
 	})
 	if err != nil {
 		return nil, mapBenefitDomainError(err)
@@ -194,10 +206,15 @@ func (uc *BenefitUseCase) Sync(ctx context.Context, actor *principal.Principal, 
 		if err != nil {
 			return err
 		}
-		for _, b := range plan.Changed {
-			if err := uc.deps.Repo.Save(ctx, b); err != nil {
-				return err
+		if err := uc.limitingBranches(ctx, solutionID, func() error {
+			for _, b := range plan.Changed {
+				if err := uc.deps.Repo.Save(ctx, b); err != nil {
+					return err
+				}
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
 		sol.SetBenefitCatalogVersion(version, now)
 		if err := uc.deps.Solutions.Save(ctx, sol); err != nil {
@@ -219,12 +236,29 @@ func (uc *BenefitUseCase) Sync(ctx context.Context, actor *principal.Principal, 
 	return resp, nil
 }
 
+// limitingBranches menjalankan change; bila karenanya solution mulai membatasi cabang (benefit platform.branches
+// hard pertama), company yang berlangganan mendapat cabang aktif sampai batasnya.
+func (uc *BenefitUseCase) limitingBranches(ctx context.Context, solutionID string, change func() error) error {
+	before, err := uc.deps.Branches.Limited(ctx, solutionID)
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	after, err := uc.deps.Branches.Limited(ctx, solutionID)
+	if err != nil || before || !after {
+		return err
+	}
+	return uc.deps.Branches.FillSolution(ctx, solutionID)
+}
+
 func (uc *BenefitUseCase) audit(ctx context.Context, action string, b *entity.Benefit) error {
 	return uc.deps.Audit.Record(ctx, port.AuditEntry{
 		Action: action, SolutionID: &b.SolutionID, TargetType: auditconstant.TargetBenefit, TargetID: b.ID,
 		Metadata: map[string]any{
 			"code": b.Code.Value(), "name": b.Name, "aggregation_strategy": string(b.AggregationStrategy),
-			"usage_reset": string(b.UsageReset), "status": string(b.Status),
+			"usage_reset": string(b.UsageReset), "status": string(b.Status), "enforcement": string(b.Enforcement),
 		},
 	})
 }

@@ -20,6 +20,7 @@ import (
 	orgrepo "platform-service/internal/domain/organization/repository"
 	"platform-service/internal/domain/organization/service"
 	"platform-service/internal/domain/organization/valueobject"
+	solutionrepo "platform-service/internal/domain/solution/repository"
 	userrepo "platform-service/internal/domain/user/repository"
 	userservice "platform-service/internal/domain/user/service"
 )
@@ -59,6 +60,9 @@ type OrganizationDeps struct {
 	CompanyAdmin *authz.CompanyAdminGranter
 	// Passwords dipakai saat membuat akun user dari company (CreateUser).
 	Passwords *password.Manager
+	Solutions solutionrepo.SolutionRepository
+	// SolutionBranches mengelola cabang aktif solution ber-batas cabang (cabang baru / dihapus ikut menyesuaikan).
+	SolutionBranches SolutionBranchManager
 }
 
 type CompanyUseCase struct {

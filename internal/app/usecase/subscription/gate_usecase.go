@@ -61,6 +61,9 @@ func (uc *SubscriptionUseCase) SetAccessMode(ctx context.Context, solutionID str
 			if err := uc.grantLinkedRoles(ctx, solutionID, now); err != nil {
 				return err
 			}
+		} else if err := uc.deps.Branches.FillSolution(ctx, solutionID); err != nil {
+			// Solution ber-batas cabang: company yang berlangganan mendapat cabang aktif sampai batasnya.
+			return err
 		}
 		return uc.deps.Audit.Record(ctx, port.AuditEntry{
 			Action: auditconstant.ActionSolutionAccessMode, SolutionID: &solutionID, TargetType: auditconstant.TargetSolution, TargetID: solutionID,

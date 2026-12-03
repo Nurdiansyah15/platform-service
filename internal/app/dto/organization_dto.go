@@ -44,3 +44,35 @@ type BranchResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+type CompanySolutionBranchParam struct {
+	CompanyID  string `uri:"companyId" binding:"required,uuid"`
+	SolutionID string `uri:"solutionId" binding:"required,uuid"`
+	BranchID   string `uri:"branchId" binding:"required,uuid"`
+}
+
+type ListSolutionBranchQuery struct {
+	// Active — true: hanya cabang yang aktif di solution; false: hanya yang tidak aktif.
+	Active *bool   `form:"active"`
+	Status *string `form:"status" binding:"omitempty,oneof=active inactive"`
+	Search *string `form:"search"`
+	PaginationParams
+}
+
+// SolutionBranchResponse — cabang company beserta keadaannya di solution. Solution yang tidak membatasi
+// cabang: semua cabang active = true tanpa activated_at.
+type SolutionBranchResponse struct {
+	BranchID  string `json:"branch_id"`
+	CompanyID string `json:"company_id"`
+	Name      string `json:"name"`
+	Code      string `json:"code"`
+	// Status — status cabang di company (active / inactive).
+	Status string `json:"status"`
+	// Active — cabang boleh dipakai di solution.
+	Active      bool       `json:"active"`
+	ActivatedAt *time.Time `json:"activated_at"`
+	// ActivatedBy — user yang mengaktifkan; null = sistem.
+	ActivatedBy *string `json:"activated_by"`
+	// Limited — solution membatasi cabang aktif (benefit platform.branches hard).
+	Limited bool `json:"limited"`
+}

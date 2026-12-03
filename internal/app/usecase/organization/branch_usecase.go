@@ -14,6 +14,7 @@ import (
 	"platform-service/internal/domain/organization/entity"
 	"platform-service/internal/domain/organization/event"
 	"platform-service/internal/domain/organization/service"
+	"platform-service/internal/domain/organization/valueobject"
 )
 
 type BranchUseCase struct {
@@ -27,7 +28,8 @@ func NewBranchUseCase(deps OrganizationDeps) *BranchUseCase {
 }
 
 // Create membuat branch di company. Company yang tidak boleh diakses dilaporkan 403/404
-// sesuai AccessPolicy (tidak membocorkan data lintas company).
+// sesuai AccessPolicy (tidak membocorkan data lintas company). Branch active langsung diaktifkan di solution
+// ber-batas cabang yang dilanggan selama masih ada ruang.
 //
 // Required — auth: user (platform admin, atau member active dengan cid = companyId) | scope: -
 func (uc *BranchUseCase) Create(ctx context.Context, actor *principal.Principal, companyID string, req dto.CreateOrgUnitRequest) (*dto.BranchResponse, error) {
@@ -51,7 +53,14 @@ func (uc *BranchUseCase) Create(ctx context.Context, actor *principal.Principal,
 		if err := uc.deps.Branches.Save(ctx, b); err != nil {
 			return err
 		}
-		return uc.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchCreated, b))
+		if err := uc.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchCreated, b)); err != nil {
+			return err
+		}
+		if b.Status != valueobject.OrgStatusActive {
+			return nil
+		}
+		// Solution ber-batas cabang: cabang baru langsung aktif selama masih ada ruang.
+		return uc.deps.SolutionBranches.BranchCreated(ctx, b.CompanyID, b.ID)
 	})
 	if err != nil {
 		return nil, mapCompanyDomainError(err)
@@ -124,7 +133,8 @@ func (uc *BranchUseCase) Update(ctx context.Context, actor *principal.Principal,
 	return &resp, nil
 }
 
-// Delete menghapus branch (soft delete). Role assignment ber-scope branch ini ikut dihapus.
+// Delete menghapus branch (soft delete). Role assignment ber-scope branch ini dan aktivasinya di solution
+// ber-batas cabang ikut dihapus.
 //
 // Required — auth: user (platform admin, atau member dengan permission branch.manage di branch / company-nya) atau service | scope: org:write
 func (uc *BranchUseCase) Delete(ctx context.Context, actor *principal.Principal, branchID string) error {
@@ -138,6 +148,9 @@ func (uc *BranchUseCase) Delete(ctx context.Context, actor *principal.Principal,
 			return err
 		}
 		if err := uc.deps.RoleAssignments.DeleteByScope(ctx, branchScopeType, b.ID); err != nil {
+			return err
+		}
+		if err := uc.deps.SolutionBranches.BranchDeleted(ctx, b.ID); err != nil {
 			return err
 		}
 		return uc.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchDeleted, b))

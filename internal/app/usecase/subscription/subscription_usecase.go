@@ -55,6 +55,17 @@ type SubscriptionDeps struct {
 	Trials             subrepo.TrialRepository
 	Usage              *usageservice.CurrentUsage
 	Overrides          entrepo.OverrideRepository
+	// Branches mengaktifkan cabang solution ber-batas cabang (entitlement.BranchGuard).
+	Branches BranchFiller
+}
+
+// BranchFiller mengaktifkan cabang tertua sampai batas paket di solution ber-batas cabang. Dipanggil di
+// dalam transaksi; solution yang tidak membatasi cabang dilewati.
+type BranchFiller interface {
+	// Fill — langganan baru company.
+	Fill(ctx context.Context, companyID, solutionID string) error
+	// FillSolution — solution mulai membatasi cabang (access_mode menjadi subscription).
+	FillSolution(ctx context.Context, solutionID string) error
 }
 
 type SubscriptionUseCase struct {
@@ -138,6 +149,9 @@ func (uc *SubscriptionUseCase) create(ctx context.Context, p entity.NewSubscript
 		return nil, err
 	}
 	if err := uc.deps.CompanyAdmin.GrantForSubscription(ctx, s.CompanyID, s.SolutionID, now); err != nil {
+		return nil, err
+	}
+	if err := uc.deps.Branches.Fill(ctx, s.CompanyID, s.SolutionID); err != nil {
 		return nil, err
 	}
 	return s, uc.deps.Outbox.Append(ctx,

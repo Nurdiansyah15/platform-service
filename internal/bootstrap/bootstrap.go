@@ -40,6 +40,7 @@ import (
 	"platform-service/internal/app/usecase/webhook"
 	"platform-service/internal/config"
 	authzservice "platform-service/internal/domain/authz/service"
+	benefitrepo "platform-service/internal/domain/benefit/repository"
 	entservice "platform-service/internal/domain/entitlement/service"
 	orgservice "platform-service/internal/domain/organization/service"
 	solutionservice "platform-service/internal/domain/solution/service"
@@ -168,6 +169,8 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	loginGuard := persistence.NewPostgresLoginGuard(opts.DB, cfg.Auth.LockoutMaxAttempts, cfg.Auth.LockoutDuration)
 	gate := newGate(cfg, opts.DB)
 	companyAdmin := authz.NewCompanyAdminGranter(roleRepo, assignmentRepo, companyRepo, consoleLocator, gate, outbox)
+	// Cabang aktif solution ber-batas cabang (benefit platform.branches hard).
+	branchGuard := newBranchGuard(cfg, opts.DB, benefitRepo, outbox)
 
 	webhookCipher, err := crypto.NewAESCipher(cfg.Webhook.SecretKey)
 	if err != nil {
@@ -230,6 +233,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Addons:             addonRepo,
 		Solutions:          solutionRepo,
 		Query:              subscriptionQuery,
+		Branches:           branchGuard,
 	})
 	companySubscriptionUC := subscription.NewCompanySubscriptionUseCase(subscription.CompanySubscriptionDeps{
 		Subscriptions: subscriptionUC, Admin: adminPolicy, Requests: persistence.NewPostgresPlanRequestRepository(opts.DB),
@@ -303,11 +307,16 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Admin:        adminPolicy,
 		CompanyAdmin: companyAdmin,
 		Passwords:    passwords,
+
+		Solutions:        solutionRepo,
+		SolutionBranches: branchGuard,
 	}
 	companyUC := organization.NewCompanyUseCase(orgDeps)
 	memberUC := organization.NewCompanyMemberUseCase(orgDeps)
 	branchUC := organization.NewBranchUseCase(orgDeps)
-	benefitUC := benefit.NewBenefitUseCase(benefit.BenefitDeps{Tx: transactor, Audit: auditLog, Repo: benefitRepo, Query: benefitQuery, Solutions: solutionRepo})
+	solutionBranchUC := organization.NewSolutionBranchUseCase(orgDeps)
+	benefitUC := benefit.NewBenefitUseCase(benefit.BenefitDeps{Tx: transactor, Audit: auditLog, Repo: benefitRepo, Query: benefitQuery, Solutions: solutionRepo,
+		Branches: branchGuard})
 	planUC := plan.NewPlanUseCase(plan.PlanDeps{
 		Audit:        auditLog,
 		Tx:           transactor,
@@ -445,6 +454,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			Recovery:            api.NewRecoveryHandler(recoveryUC),
 			Client:              api.NewSolutionClientHandler(clientUC),
 			Org:                 api.NewOrganizationHandler(companyUC, memberUC, branchUC),
+			SolutionBranch:      api.NewSolutionBranchHandler(solutionBranchUC),
 			Benefit:             api.NewBenefitHandler(benefitUC),
 			Plan:                api.NewPlanHandler(planUC),
 			Addon:               api.NewAddonHandler(addonUC),
@@ -580,6 +590,11 @@ func accessRules(cfg *config.Config) subservice.AccessRules {
 
 func newGate(cfg *config.Config, db *sql.DB) *subservice.Gate {
 	return subservice.NewGate(persistence.NewPostgresSubscriptionRepository(db), accessRules(cfg), cfg.Auth.ConsoleSolutionCode)
+}
+
+func newBranchGuard(cfg *config.Config, db *sql.DB, benefits benefitrepo.BenefitRepository, outbox port.EventOutbox) *entitlement.BranchGuard {
+	return entitlement.NewBranchGuard(benefits, newResolver(cfg, db), persistence.NewPostgresPlatformUsageRepository(db),
+		persistence.NewPostgresSolutionBranchRepository(db), outbox)
 }
 
 func newResolver(cfg *config.Config, db *sql.DB) *entservice.Resolver {

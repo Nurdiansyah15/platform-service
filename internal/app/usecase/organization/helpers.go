@@ -10,11 +10,13 @@ import (
 	authzconstant "platform-service/internal/domain/authz/constant"
 	authzentity "platform-service/internal/domain/authz/entity"
 	authzservice "platform-service/internal/domain/authz/service"
+	entconstant "platform-service/internal/domain/entitlement/constant"
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/organization/constant"
 	"platform-service/internal/domain/organization/entity"
 	orgrepo "platform-service/internal/domain/organization/repository"
 	"platform-service/internal/domain/organization/service"
+	solutionconstant "platform-service/internal/domain/solution/constant"
 	userconstant "platform-service/internal/domain/user/constant"
 )
 
@@ -49,13 +51,18 @@ func mapCompanyDomainError(err error) error {
 		return apperror.Internal(string(apperror.CodeInternal), err)
 	}
 	switch de.Code {
-	case constant.CodeCompanyNotFound, constant.CodeBranchNotFound, constant.CodeMemberNotFound, constant.CodeInvitationNotFound:
+	case constant.CodeCompanyNotFound, constant.CodeBranchNotFound, constant.CodeMemberNotFound, constant.CodeInvitationNotFound,
+		solutionconstant.CodeSolutionNotFound:
 		return apperror.NotFound(string(de.Code))
 	case constant.CodeCompanyNotSelected:
 		return apperror.Forbidden(apperror.MsgCompanyNotSelected)
 	case constant.CodeCompanyAccessDenied, constant.CodeCompanyNotActive, constant.CodeCompanyStatusForbidden, authzconstant.CodeAdminPermissionDenied,
 		constant.CodeMemberSelfForbidden, userconstant.CodeResetTargetProtected:
 		return apperror.Forbidden(string(de.Code))
+	case entconstant.CodeBranchLimitReached:
+		return apperror.BranchLimitReached(err)
+	case constant.CodeSolutionBranchesNotLimited:
+		return apperror.Conflict(string(de.Code), err)
 	case authzconstant.CodeLastCompanyAdmin, constant.CodeCompanySlugDuplicate, constant.CodeMemberAlreadyExists, constant.CodeBranchCodeDuplicate,
 		userconstant.CodeUserEmailDuplicate, userconstant.CodeUserPhoneDuplicate, userconstant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
@@ -63,6 +70,7 @@ func mapCompanyDomainError(err error) error {
 		userconstant.CodeUserEmailMissing, userconstant.CodeMailDisabled, userconstant.CodeUserPasswordReused,
 		constant.CodeCompanyNameInvalid, constant.CodeCompanySlugInvalid, constant.CodeCompanyStatusInvalid,
 		constant.CodeMemberStatusInvalid, constant.CodeMemberUserNotFound, constant.CodeMemberIdentityRequired,
+		constant.CodeBranchInactive, constant.CodeBranchNotActiveForSolution,
 		constant.CodeTimezoneInvalid, constant.CodeOrgCodeInvalid, constant.CodeOrgNameInvalid, constant.CodeOrgStatusInvalid,
 		userconstant.CodeUserPhoneInvalid, userconstant.CodeUserUsernameInvalid, userconstant.CodeUserIdentifierRequired,
 		userconstant.CodeUserEmailInvalid, userconstant.CodeUserNameInvalid, userconstant.CodeUserPasswordInvalid:
