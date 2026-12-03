@@ -24,6 +24,8 @@ const busy = ref(false)
 const sub = computed(() => state.value?.subscription ?? null)
 const canManage = computed(() => perms.can('subscription.manage'))
 const visibleUsage = computed(() => usage.value.filter(u => u.granted || Number(u.used) > 0))
+// Benefit jumlah cabang yang ditegakkan: aplikasi hanya memakai cabang yang diaktifkan.
+const branchUsage = computed(() => usage.value.find(u => u.usage_source === 'platform.branches' && u.enforcement === 'hard') ?? null)
 
 async function load() {
   if (!ctx.canAccess.value) return
@@ -185,6 +187,14 @@ const decided = computed(() => requests.value.filter(r => r.status !== 'pending'
       <SectionCard v-if="visibleUsage.length" title="Pemakaian">
         <UsageList :items="visibleUsage" />
       </SectionCard>
+
+      <SolutionBranchesCard
+        v-if="branchUsage && solution?.access_mode === 'subscription'"
+        :company-id="ctx.companyId.value"
+        :solution-id="solutionId"
+        :usage="branchUsage"
+        @changed="load"
+      />
 
       <SectionCard title="Pilihan plan" :description="canManage ? undefined : 'Kamu tidak punya izin mengelola langganan.'">
         <UEmpty v-if="!plans.length" icon="i-lucide-package" title="Belum ada plan" variant="naked" />

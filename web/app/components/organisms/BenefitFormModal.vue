@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import type { BenefitResponse, BenefitValueType } from '~/types/api'
+import type { BenefitEnforcement, BenefitResponse, BenefitValueType } from '~/types/api'
 
 // Modal buat / ubah benefit manual (platform admin). Benefit hasil sync tidak lewat sini.
 const props = defineProps<{ solutionId: string; benefit?: BenefitResponse | null }>()
@@ -14,7 +14,7 @@ const formRef = useTemplateRef('formRef')
 
 const state = reactive({
   code: '', name: '', description: '', value_type: 'boolean' as BenefitValueType, aggregation_strategy: 'any_true', unit: '',
-  metering: 'none', usage_reset: 'never', usage_source: 'reported', group_name: '', sort_order: 0,
+  metering: 'none', usage_reset: 'never', usage_source: 'reported', enforcement: 'report' as BenefitEnforcement, group_name: '', sort_order: 0,
 })
 const saving = ref(false)
 const isEdit = computed(() => !!props.benefit)
@@ -43,7 +43,8 @@ watch(open, (v) => {
   Object.assign(state, {
     code: b?.code ?? '', name: b?.name ?? '', description: b?.description ?? '', value_type: b?.value_type ?? 'boolean',
     aggregation_strategy: b?.aggregation_strategy ?? 'any_true', unit: b?.unit ?? '', metering: b?.metering ?? 'none',
-    usage_reset: b?.usage_reset ?? 'never', usage_source: b?.usage_source ?? 'reported', group_name: b?.group_name ?? '', sort_order: b?.sort_order ?? 0,
+    usage_reset: b?.usage_reset ?? 'never', usage_source: b?.usage_source ?? 'reported', enforcement: b?.enforcement ?? 'report',
+    group_name: b?.group_name ?? '', sort_order: b?.sort_order ?? 0,
   })
 })
 // Pilihan yang tidak lagi berlaku untuk jenis nilainya dikembalikan ke yang sah.
@@ -57,6 +58,12 @@ const usageSources = [
 ]
 const canUsePlatform = computed(() => state.value_type === 'integer' && state.metering === 'gauge')
 watch(canUsePlatform, (ok) => { if (!ok) state.usage_source = 'reported' })
+// Penegakan batas hanya untuk jumlah cabang: aplikasi hanya memakai cabang yang diaktifkan.
+const enforcements = [
+  { label: 'Hanya dilaporkan', value: 'report' }, { label: 'Batasi cabang aktif aplikasi', value: 'hard' },
+]
+const limitsBranches = computed(() => state.usage_source === 'platform.branches')
+watch(limitsBranches, (ok) => { if (!ok) state.enforcement = 'report' })
 watch(() => state.metering, (m) => { if (m !== 'counter') state.usage_reset = 'never' })
 
 function validate(s: typeof state): FormError[] {
@@ -73,7 +80,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   const d = e.data
   const body = {
     name: d.name.trim(), description: d.description.trim(), aggregation_strategy: d.aggregation_strategy, unit: d.unit.trim(),
-    usage_reset: d.usage_reset, group_name: d.group_name.trim(), sort_order: d.sort_order || 0,
+    usage_reset: d.usage_reset, group_name: d.group_name.trim(), sort_order: d.sort_order || 0, enforcement: d.enforcement,
   }
   try {
     if (props.benefit) await api.patch(`/api/v1/benefits/${props.benefit.id}`, body)
@@ -120,6 +127,14 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
           </UFormField>
           <UFormField v-if="canUsePlatform" label="Sumber pemakaian" name="usage_source">
             <USelect v-model="state.usage_source" :items="usageSources" :disabled="isEdit" class="w-full" />
+          </UFormField>
+          <UFormField
+            v-if="limitsBranches"
+            label="Penegakan batas"
+            name="enforcement"
+            help="Dibatasi: perusahaan memilih cabang yang aktif di aplikasi, sebanyak batas plan."
+          >
+            <USelect v-model="state.enforcement" :items="enforcements" class="w-full" />
           </UFormField>
           <UFormField v-if="state.metering === 'counter'" label="Diulang dari nol" name="usage_reset">
             <USelect v-model="state.usage_reset" :items="resets" class="w-full" />

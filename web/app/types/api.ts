@@ -774,10 +774,28 @@ export interface BenefitResponse {
   metering: string
   usage_reset: string
   usage_source: string
+  enforcement: BenefitEnforcement
   source: 'sync' | 'manual'
   status: 'active' | 'deprecated'
   group_name: string | null
   sort_order: number
+}
+
+/** report: batas hanya dilaporkan; hard: platform menolak melewati batas (hanya platform.branches). */
+export type BenefitEnforcement = 'report' | 'hard'
+
+/** Cabang company beserta keadaannya di satu solution (GET .../solutions/{id}/branches). */
+export interface SolutionBranchResponse {
+  branch_id: string
+  company_id: string
+  name: string
+  code: string
+  status: 'active' | 'inactive'
+  active: boolean
+  activated_at: string | null
+  activated_by: string | null
+  /** Solution membatasi cabang aktif; false = semua cabang aktif. */
+  limited: boolean
 }
 
 export interface AssignedBenefitResponse {
@@ -914,6 +932,9 @@ export interface UsageItemResponse {
   benefit_code: string
   name: string
   unit: string | null
+  usage_source: string
+  /** hard: batas ditegakkan platform (cabang aktif solution). */
+  enforcement: BenefitEnforcement
   granted: boolean
   unlimited: boolean
   limit: string | null
