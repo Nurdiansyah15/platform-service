@@ -29,11 +29,11 @@ Kode benefit HR dipakai apa adanya, sehingga gate di HR tidak berubah.
 | `payroll` | Payroll | `boolean` | `any_true` | `none` | — |
 | `max_employees` | Karyawan aktif | `integer` | `sum` | `gauge` | `reported` |
 | `max_devices` | Mesin absensi | `integer` | `sum` | `gauge` | `reported` |
-| `max_branches` | Cabang | `integer` | `sum` | `gauge` | `platform.branches` |
+| `max_branches` | Cabang | `integer` | `sum` | `gauge` | `platform.branches` (`enforcement: hard`) |
 | `max_users` | Akun pengguna | `integer` | `sum` | `gauge` | `platform.members` |
 
 - `max_users` memakai kursi platform: role HR **pertama** untuk seorang user ditolak 409 `SEAT_LIMIT_REACHED` bila batas terlampaui. Hitungannya member yang tidak dikeluarkan (termasuk undangan) dan memegang role HR. Ini sedikit berbeda dari hitungan HR sekarang (akun aktif); perbedaannya diterima.
-- `max_branches` hanya dilaporkan platform (pembuatan cabang tidak dibatasi, K12). Penegakannya diputuskan di plan HR.
+- `max_branches` ditegakkan platform sebagai **cabang aktif per solution** (`enforcement: hard`, sama dengan POS): pembuatan cabang tetap bebas (K12), company memilih di console cabang mana yang aktif untuk HR sampai batas plan. HR hanya memakai cabang aktif: cabang lain dicerminkan nonaktif, dan karyawan tidak dapat ditempatkan di sana (422 `BRANCH_NOT_ACTIVE`). Karyawan yang sudah ada di cabang yang kemudian dinonaktifkan tetap di sana.
 
 ## 3. Plan
 

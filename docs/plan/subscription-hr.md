@@ -33,7 +33,7 @@ Pelengkap [plan platform](subscription.md), khusus HR-SYSTEM-API (`development` 
 | Override berupa satu kumpulan; yang terbaru menggantikan semuanya | Satu per benefit | Pecah saat impor |
 | Downgrade ditentukan dari harga per bulan | Ditentukan dari benefit yang berkurang | Tidak ada; hasilnya dapat berbeda |
 | Kuota 0 = tidak termasuk | Batas 0 | Perlakukan sama: penambahan ditolak |
-| `max_branches` menolak pembuatan cabang | Tidak dibatasi platform (K12) | Batasi cabang yang **dipakai** di HR: tolak karyawan di cabang melebihi batas |
+| `max_branches` menolak pembuatan cabang | Pembuatan cabang tidak dibatasi (K12); batasnya **cabang aktif per solution** (`enforcement: hard`), dipilih di console | HR mengirim `max_branches` ber-`enforcement: hard`; cabang yang tidak aktif untuk HR dicerminkan nonaktif, dan penempatan karyawan di cabang nonaktif ditolak 422 `BRANCH_NOT_ACTIVE`. Model yang sama dengan POS (menggantikan hitungan "cabang berisi karyawan" di HR, 2026-12-03) |
 | `max_employees`, `max_devices` dihitung lokal | Ditegakkan solution | Tetap lokal; kirim laporan `gauge` setelah perubahan agar console menampilkan pemakaian |
 | Masa tenggang dari config billing | Config platform | Pakai `access_mode`, jangan menghitung sendiri |
 | Status tenant `trial`, `past_due`, `expired` | Status company dan subscription terpisah | Turunkan dari entitlement |
