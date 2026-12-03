@@ -32,6 +32,8 @@ type Benefit struct {
 	UsageReset          valueobject.UsageReset
 	// UsageSource selain reported dihitung platform (hanya integer gauge).
 	UsageSource valueobject.UsageSource
+	// Enforcement — report (default) atau hard (hanya platform.branches: cabang aktif per solution).
+	Enforcement valueobject.Enforcement
 	Source      valueobject.Source
 	Status      valueobject.Status
 	// GroupName & SortOrder hanya untuk tampilan.
@@ -54,6 +56,7 @@ type NewBenefitParams struct {
 	GroupName           *string
 	SortOrder           int
 	UsageSource         string // kosong → reported
+	Enforcement         string // kosong → report
 }
 
 func NewBenefit(p NewBenefitParams, now time.Time) (*Benefit, error) {
@@ -80,9 +83,14 @@ func NewBenefit(p NewBenefitParams, now time.Time) (*Benefit, error) {
 	if usageSource.IsPlatform() && (valueType != valueobject.ValueTypeInteger || metering != valueobject.MeteringGauge) {
 		return nil, domainerr.New(constant.CodeBenefitUsageSourceInvalid)
 	}
+	enforcement, err := valueobject.NewEnforcement(p.Enforcement, usageSource)
+	if err != nil {
+		return nil, err
+	}
 	now = now.UTC()
 	b := &Benefit{
 		UsageSource: usageSource,
+		Enforcement: enforcement,
 		ID:          uuid.NewString(),
 		SolutionID:  p.SolutionID,
 		Code:        code,
@@ -151,6 +159,7 @@ type EditBenefitParams struct {
 	GroupName           *string
 	SortOrder           *int
 	Status              *string
+	Enforcement         *string
 }
 
 // Edit mengubah benefit manual. Code, value_type, metering, dan usage_source tidak dapat diubah karena dirujuk
@@ -184,6 +193,13 @@ func (b *Benefit) Edit(e EditBenefitParams, now time.Time) error {
 	if e.Description != nil {
 		b.Description = trimOptional(e.Description)
 	}
+	if e.Enforcement != nil {
+		enf, err := valueobject.NewEnforcement(*e.Enforcement, b.UsageSource)
+		if err != nil {
+			return err
+		}
+		b.Enforcement = enf
+	}
 	if e.Status != nil {
 		st, err := valueobject.NewStatus(*e.Status)
 		if err != nil {
@@ -207,9 +223,9 @@ func (b *Benefit) Apply(d *Benefit, now time.Time) (changed, reactivated bool, e
 	}
 	if b.Name != d.Name || !equalOptional(b.Description, d.Description) || !equalOptional(b.Unit, d.Unit) ||
 		!equalOptional(b.GroupName, d.GroupName) || b.AggregationStrategy != d.AggregationStrategy ||
-		b.UsageReset != d.UsageReset || b.SortOrder != d.SortOrder {
+		b.UsageReset != d.UsageReset || b.SortOrder != d.SortOrder || b.Enforcement != d.Enforcement {
 		b.Name, b.Description, b.Unit, b.GroupName = d.Name, d.Description, d.Unit, d.GroupName
-		b.AggregationStrategy, b.UsageReset, b.SortOrder = d.AggregationStrategy, d.UsageReset, d.SortOrder
+		b.AggregationStrategy, b.UsageReset, b.SortOrder, b.Enforcement = d.AggregationStrategy, d.UsageReset, d.SortOrder, d.Enforcement
 		changed = true
 	}
 	if changed {
@@ -229,6 +245,11 @@ func (b *Benefit) Deprecate(now time.Time) bool {
 }
 
 func (b *Benefit) IsActive() bool { return b.Status == valueobject.StatusActive }
+
+// LimitsBranches — benefit active yang membatasi cabang aktif per solution (platform.branches + hard).
+func (b *Benefit) LimitsBranches() bool {
+	return b.IsActive() && b.UsageSource == valueobject.UsageSourceBranches && b.Enforcement == valueobject.EnforcementHard
+}
 
 // IsMetered — benefit yang pemakaiannya dilaporkan solution (counter / gauge).
 func (b *Benefit) IsMetered() bool {

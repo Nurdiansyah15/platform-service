@@ -50,6 +50,7 @@ func TestOutbox_EveryEventMapped(t *testing.T) {
 		"role.":                 roleevent.RolePayload{ID: "x"},
 		"company.":              orgevent.CompanyPayload{ID: "x"},
 		"branch.":               orgevent.BranchPayload{ID: "x"},
+		"solution_branch.":      orgevent.SolutionBranchPayload{BranchID: "x"},
 		"company_member.":       orgevent.CompanyMemberPayload{UserID: "x"},
 		"subscription.":         subevent.SubscriptionPayload{ID: "x"},
 		"subscription_addon.":   subevent.SubscriptionAddonPayload{SubscriptionID: "x"},

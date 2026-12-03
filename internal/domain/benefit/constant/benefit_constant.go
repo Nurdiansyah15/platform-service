@@ -17,6 +17,7 @@ const (
 	CodeBenefitAssignmentUnknown   domainerr.Code = "DOMAIN_BENEFIT_ASSIGNMENT_UNKNOWN"
 	CodeBenefitSolutionMismatch    domainerr.Code = "DOMAIN_BENEFIT_SOLUTION_MISMATCH"
 	CodeBenefitUsageSourceInvalid  domainerr.Code = "DOMAIN_BENEFIT_USAGE_SOURCE_INVALID"
+	CodeBenefitEnforcementInvalid  domainerr.Code = "DOMAIN_BENEFIT_ENFORCEMENT_INVALID"
 	CodeBenefitStatusInvalid       domainerr.Code = "DOMAIN_BENEFIT_STATUS_INVALID"
 	CodeBenefitGroupInvalid        domainerr.Code = "DOMAIN_BENEFIT_GROUP_INVALID"
 	CodeBenefitImmutable           domainerr.Code = "DOMAIN_BENEFIT_IMMUTABLE"

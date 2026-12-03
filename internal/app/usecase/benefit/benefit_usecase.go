@@ -53,6 +53,7 @@ func (uc *BenefitUseCase) Create(ctx context.Context, solutionID string, req dto
 		Metering:            req.Metering,
 		UsageReset:          req.UsageReset,
 		UsageSource:         req.UsageSource,
+		Enforcement:         req.Enforcement,
 		GroupName:           req.GroupName,
 		SortOrder:           req.SortOrder,
 	}, uc.now())
@@ -125,7 +126,7 @@ func (uc *BenefitUseCase) Update(ctx context.Context, benefitID string, req dto.
 		wasActive := b.IsActive()
 		if err := b.Edit(entity.EditBenefitParams{
 			Name: req.Name, Description: req.Description, AggregationStrategy: req.AggregationStrategy, Unit: req.Unit,
-			UsageReset: req.UsageReset, GroupName: req.GroupName, SortOrder: req.SortOrder, Status: req.Status,
+			UsageReset: req.UsageReset, GroupName: req.GroupName, SortOrder: req.SortOrder, Status: req.Status, Enforcement: req.Enforcement,
 		}, uc.now()); err != nil {
 			return err
 		}
@@ -168,7 +169,7 @@ func (uc *BenefitUseCase) Sync(ctx context.Context, actor *principal.Principal, 
 		b, err := entity.NewBenefit(entity.NewBenefitParams{
 			SolutionID: solutionID, Code: d.Code, Name: d.Name, Description: d.Description, ValueType: d.ValueType,
 			AggregationStrategy: d.AggregationStrategy, Unit: d.Unit, Metering: d.Metering, UsageReset: d.UsageReset,
-			UsageSource: d.UsageSource, GroupName: d.Group, SortOrder: i,
+			UsageSource: d.UsageSource, Enforcement: d.Enforcement, GroupName: d.Group, SortOrder: i,
 		}, now)
 		if err != nil {
 			return nil, mapBenefitDomainError(err)

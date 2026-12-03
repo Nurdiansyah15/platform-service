@@ -21,6 +21,7 @@ var EventTypes = []string{
 	"company.created", "company.updated", "company.deleted",
 	"company_member.added", "company_member.updated", "company_member.removed",
 	"branch.created", "branch.updated", "branch.deleted",
+	"solution_branch.activated", "solution_branch.deactivated",
 	"subscription.created", "subscription.updated", "subscription.renewed", "subscription.plan_changed", "subscription.status_changed",
 	"subscription_addon.added", "subscription_addon.updated", "subscription_addon.removed",
 	"entitlement.changed",

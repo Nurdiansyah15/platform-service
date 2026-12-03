@@ -12,6 +12,9 @@ const (
 	TypeCompanyMemberAdded   = "company_member.added"
 	TypeCompanyMemberUpdated = "company_member.updated"
 	TypeCompanyMemberRemoved = "company_member.removed"
+	// solution_branch.* — cabang mulai / berhenti aktif di solution ber-batas cabang (dikirim ke solution itu saja).
+	TypeSolutionBranchActivated   = "solution_branch.activated"
+	TypeSolutionBranchDeactivated = "solution_branch.deactivated"
 )
 
 type CompanyPayload struct {
@@ -39,4 +42,14 @@ type CompanyMemberPayload struct {
 	UserID    string    `json:"user_id"`
 	Status    string    `json:"status"`
 	JoinedAt  time.Time `json:"joined_at"`
+}
+
+// SolutionBranchPayload adalah payload solution_branch.*. ActivatedBy kosong = sistem; ActivatedAt kosong
+// pada deactivated.
+type SolutionBranchPayload struct {
+	CompanyID   string     `json:"company_id"`
+	SolutionID  string     `json:"solution_id"`
+	BranchID    string     `json:"branch_id"`
+	ActivatedAt *time.Time `json:"activated_at"`
+	ActivatedBy *string    `json:"activated_by"`
 }

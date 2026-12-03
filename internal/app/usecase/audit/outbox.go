@@ -58,6 +58,9 @@ func entryOf(ev port.OutboxEvent) port.AuditEntry {
 	case orgevent.BranchPayload:
 		e.TargetType, e.TargetID = constant.TargetBranch, p.ID
 		e.Metadata = map[string]any{"code": p.Code, "name": p.Name, "status": p.Status, "timezone": p.Timezone}
+	case orgevent.SolutionBranchPayload:
+		e.TargetType, e.TargetID = constant.TargetBranch, p.BranchID
+		e.Metadata = map[string]any{"activated_by": p.ActivatedBy}
 	case orgevent.CompanyMemberPayload:
 		e.TargetType, e.TargetID = constant.TargetUser, p.UserID
 		e.Metadata = map[string]any{"status": p.Status}

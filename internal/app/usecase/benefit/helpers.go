@@ -27,7 +27,7 @@ func mapBenefitDomainError(err error) error {
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeBenefitCodeInvalid, constant.CodeBenefitNameInvalid, constant.CodeBenefitUnitInvalid,
 		constant.CodeBenefitValueTypeInvalid, constant.CodeBenefitAggregationInvalid, constant.CodeBenefitMeteringInvalid,
-		constant.CodeBenefitStatusInvalid, constant.CodeBenefitUsageSourceInvalid, constant.CodeBenefitGroupInvalid,
+		constant.CodeBenefitStatusInvalid, constant.CodeBenefitUsageSourceInvalid, constant.CodeBenefitEnforcementInvalid, constant.CodeBenefitGroupInvalid,
 		constant.CodeBenefitDefinitionDuplicate, constant.CodeBenefitVersionInvalid, constant.CodeBenefitUsageResetInvalid, constant.CodeBenefitValueInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -48,6 +48,7 @@ func toBenefitResponse(b *entity.Benefit) dto.BenefitResponse {
 		Metering:            string(b.Metering),
 		UsageReset:          string(b.UsageReset),
 		UsageSource:         string(b.UsageSource),
+		Enforcement:         string(b.Enforcement),
 		Source:              string(b.Source),
 		Status:              string(b.Status),
 		GroupName:           b.GroupName,

@@ -178,6 +178,33 @@ func (r *PostgresPlatformUsageRepository) SeatsEnforced(ctx context.Context, sol
 	return ok, err
 }
 
+func (r *PostgresPlatformUsageRepository) SolutionBranches(ctx context.Context, companyID, solutionID string) (int64, error) {
+	var n int64
+	err := r.row(ctx, &n, `
+		SELECT CASE WHEN s.access_mode = 'subscription' THEN
+			(SELECT COUNT(*) FROM solution_branches sb JOIN branches b ON b.id = sb.branch_id AND b.deleted_at IS NULL
+				WHERE sb.company_id = $1 AND sb.solution_id = s.id)
+		ELSE (SELECT COUNT(*) FROM branches WHERE company_id = $1 AND deleted_at IS NULL) END
+		FROM solutions s WHERE s.id = $2`, companyID, solutionID)
+	return n, err
+}
+
+func (r *PostgresPlatformUsageRepository) LockBranches(ctx context.Context, companyID, solutionID string) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx,
+		`SELECT pg_advisory_xact_lock(hashtextextended('branches:' || $1::uuid::text || ':' || $2::uuid::text, 0))`, companyID, solutionID); err != nil {
+		return domainerr.Wrap(constant.CodeUsageQueryFailed, err)
+	}
+	return nil
+}
+
+func (r *PostgresPlatformUsageRepository) BranchesLimited(ctx context.Context, solutionID string) (bool, error) {
+	var ok bool
+	err := r.row(ctx, &ok, `SELECT EXISTS (SELECT 1 FROM solutions s JOIN benefits b ON b.solution_id = s.id
+		WHERE s.id = $1 AND s.access_mode = 'subscription'
+		  AND b.usage_source = 'platform.branches' AND b.enforcement = 'hard' AND b.status = 'active')`, solutionID)
+	return ok, err
+}
+
 func (r *PostgresPlatformUsageRepository) row(ctx context.Context, dst any, q string, args ...any) error {
 	if err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).Scan(dst); err != nil {
 		return domainerr.Wrap(constant.CodeUsageQueryFailed, err)

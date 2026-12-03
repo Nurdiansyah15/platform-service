@@ -32,3 +32,21 @@ type BranchRepository interface {
 	// FindByID mengabaikan branch yang sudah di-soft delete.
 	FindByID(ctx context.Context, id string) (*entity.Branch, error)
 }
+
+// SolutionBranchRepository — cabang aktif per solution ber-batas cabang (tabel solution_branches).
+type SolutionBranchRepository interface {
+	// Activate menyimpan baris; false bila cabang sudah aktif.
+	Activate(ctx context.Context, sb *entity.SolutionBranch) (bool, error)
+	// Deactivate menghapus baris; false bila cabang memang tidak aktif.
+	Deactivate(ctx context.Context, solutionID, branchID string) (bool, error)
+	IsActive(ctx context.Context, solutionID, branchID string) (bool, error)
+	// Inactive — ID cabang company (belum dihapus, status active) yang belum aktif di solution, tertua dulu.
+	// limit < 0 = semua.
+	Inactive(ctx context.Context, companyID, solutionID string, limit int) ([]string, error)
+	// RemoveBranch menghapus seluruh baris cabang (cabang dihapus).
+	RemoveBranch(ctx context.Context, branchID string) error
+	// LiveCompanies — company dengan langganan live di solution.
+	LiveCompanies(ctx context.Context, solutionID string) ([]string, error)
+	// LimitedSolutions — solution ber-batas cabang yang dilanggan live oleh company.
+	LimitedSolutions(ctx context.Context, companyID string) ([]string, error)
+}

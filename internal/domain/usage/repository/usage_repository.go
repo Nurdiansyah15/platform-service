@@ -35,4 +35,11 @@ type PlatformUsageRepository interface {
 	LockSeats(ctx context.Context, companyID, solutionID string) error
 	// SeatsEnforced — solution menegakkan batas langganan.
 	SeatsEnforced(ctx context.Context, solutionID string) (bool, error)
+	// SolutionBranches — cabang company yang aktif di solution: baris solution_branches bila solution
+	// menegakkan batas langganan, selain itu seluruh cabang (sama dengan Branches).
+	SolutionBranches(ctx context.Context, companyID, solutionID string) (int64, error)
+	// LockBranches menyerialkan aktivasi cabang company + solution sampai transaksi selesai.
+	LockBranches(ctx context.Context, companyID, solutionID string) error
+	// BranchesLimited — solution menegakkan batas langganan dan punya benefit platform.branches hard yang active.
+	BranchesLimited(ctx context.Context, solutionID string) (bool, error)
 }

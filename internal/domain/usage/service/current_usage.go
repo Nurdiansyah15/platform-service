@@ -30,7 +30,12 @@ func (c *CurrentUsage) Used(ctx context.Context, b *benefitentity.Benefit, compa
 	case benefitvo.UsageSourceMembers:
 		n, err = c.platform.Members(ctx, companyID, b.SolutionID)
 	case benefitvo.UsageSourceBranches:
-		n, err = c.platform.Branches(ctx, companyID)
+		if b.Enforcement == benefitvo.EnforcementHard {
+			// Batas cabang ditegakkan: yang dihitung hanya cabang aktif di solution.
+			n, err = c.platform.SolutionBranches(ctx, companyID, b.SolutionID)
+		} else {
+			n, err = c.platform.Branches(ctx, companyID)
+		}
 	default:
 		used := new(big.Rat)
 		u, err := c.reported.Get(ctx, companyID, b.ID, period.Start)

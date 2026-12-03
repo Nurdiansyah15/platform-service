@@ -121,3 +121,38 @@ func TestBenefit_ValidateValue(t *testing.T) {
 		})
 	}
 }
+
+func TestNewBenefit_Enforcement(t *testing.T) {
+	gauge := func(source, enforcement string) entity.NewBenefitParams {
+		p := params("integer", "sum", "gauge", "")
+		p.UsageSource, p.Enforcement = source, enforcement
+		return p
+	}
+	b, err := entity.NewBenefit(gauge("platform.branches", ""), time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, valueobject.EnforcementReport, b.Enforcement)
+	assert.False(t, b.LimitsBranches())
+
+	b, err = entity.NewBenefit(gauge("platform.branches", "hard"), time.Now())
+	require.NoError(t, err)
+	assert.True(t, b.LimitsBranches())
+
+	for _, source := range []string{"reported", "platform.members"} {
+		_, err = entity.NewBenefit(gauge(source, "hard"), time.Now())
+		testhelper.AssertDomainError(t, err, constant.CodeBenefitEnforcementInvalid)
+	}
+
+	// Benefit manual boleh diubah enforcement-nya; sync mengikuti katalog.
+	b, err = entity.NewBenefit(gauge("platform.branches", "hard"), time.Now())
+	require.NoError(t, err)
+	report := "report"
+	require.NoError(t, b.Edit(entity.EditBenefitParams{Enforcement: &report}, time.Now()))
+	assert.False(t, b.LimitsBranches())
+	d, err := entity.NewBenefit(gauge("platform.branches", "hard"), time.Now())
+	require.NoError(t, err)
+	b.Source = valueobject.SourceSync
+	changed, _, err := b.Apply(d, time.Now())
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, valueobject.EnforcementHard, b.Enforcement)
+}

@@ -31,6 +31,12 @@ const (
 
 	CodeBranchNotFound      domainerr.Code = "DOMAIN_BRANCH_NOT_FOUND"
 	CodeBranchCodeDuplicate domainerr.Code = "DOMAIN_BRANCH_CODE_DUPLICATE"
+	// CodeBranchNotActiveForSolution — cabang tidak aktif di solution ber-batas cabang.
+	CodeBranchNotActiveForSolution domainerr.Code = "DOMAIN_BRANCH_NOT_ACTIVE_FOR_SOLUTION"
+	// CodeBranchInactive — cabang berstatus inactive tidak dapat diaktifkan di solution.
+	CodeBranchInactive domainerr.Code = "DOMAIN_BRANCH_INACTIVE"
+	// CodeSolutionBranchesNotLimited — solution tidak membatasi cabang; seluruh cabang company aktif.
+	CodeSolutionBranchesNotLimited domainerr.Code = "DOMAIN_SOLUTION_BRANCHES_NOT_LIMITED"
 
 	CodeTimezoneInvalid      domainerr.Code = "DOMAIN_ORG_TIMEZONE_INVALID"
 	CodeOrgCodeInvalid       domainerr.Code = "DOMAIN_ORG_CODE_INVALID"

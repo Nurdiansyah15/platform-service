@@ -13,6 +13,8 @@ type CreateBenefitRequest struct {
 	UsageReset          string  `json:"usage_reset" binding:"omitempty,oneof=never billing_period monthly"`
 	// UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).
 	UsageSource string `json:"usage_source" binding:"omitempty,oneof=reported platform.members platform.branches"`
+	// Enforcement — report (default) atau hard (hanya platform.branches: cabang aktif per solution dibatasi).
+	Enforcement string `json:"enforcement" binding:"omitempty,oneof=report hard"`
 	// GroupName & SortOrder hanya untuk tampilan.
 	GroupName *string `json:"group_name" binding:"omitempty,max=100"`
 	SortOrder int     `json:"sort_order" binding:"min=-1000000,max=1000000"`
@@ -29,6 +31,7 @@ type UpdateBenefitRequest struct {
 	GroupName           *string `json:"group_name" binding:"omitempty,max=100"`
 	SortOrder           *int    `json:"sort_order" binding:"omitempty,min=-1000000,max=1000000"`
 	Status              *string `json:"status" binding:"omitempty,oneof=active deprecated"`
+	Enforcement         *string `json:"enforcement" binding:"omitempty,oneof=report hard"`
 }
 
 // SyncBenefitsRequest — katalog lengkap benefit solution. Urutan array menjadi sort_order.
@@ -48,7 +51,9 @@ type BenefitDefinition struct {
 	Metering            string  `json:"metering" binding:"omitempty,oneof=none counter gauge"`
 	UsageReset          string  `json:"usage_reset" binding:"omitempty,oneof=never billing_period monthly"`
 	// UsageSource — reported (default), platform.members, atau platform.branches (hanya integer gauge).
-	UsageSource string  `json:"usage_source" binding:"omitempty,oneof=reported platform.members platform.branches"`
+	UsageSource string `json:"usage_source" binding:"omitempty,oneof=reported platform.members platform.branches"`
+	// Enforcement — report (default) atau hard (hanya platform.branches).
+	Enforcement string  `json:"enforcement" binding:"omitempty,oneof=report hard"`
 	Group       *string `json:"group" binding:"omitempty,max=100"`
 }
 
@@ -84,6 +89,7 @@ type BenefitResponse struct {
 	Metering            string    `json:"metering"`
 	UsageReset          string    `json:"usage_reset"`
 	UsageSource         string    `json:"usage_source"`
+	Enforcement         string    `json:"enforcement"`
 	Source              string    `json:"source"`
 	Status              string    `json:"status"`
 	GroupName           *string   `json:"group_name"`
