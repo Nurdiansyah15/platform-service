@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F7 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F8–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F8 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -588,6 +588,13 @@ Hasil F7 (2026-12-14):
 | F8.4 | `docs/reference/api.md`, `docs/reference/database.md`, `docs/domain/events-webhooks.md` (`company.imported`, `origin`), `docs/roadmap.md`, `docs/decisions.md`, `make dev-swagger` | `docs/` |
 
 Selesai bila: alur bagian 3 bisa dijalankan dan diaudit hanya dari console + panduan.
+
+Hasil F8 (2026-12-14):
+- Console: tab **Impor** di halaman solution (`pages/admin/solutions/[solutionId]/imports.vue`): riwayat ber-filter status (`useListQuery`, URL tersinkron), aksi tandai selesai (`useConfirm`) dan revert (`danger` + `typeToConfirm` = ref company, toast berisi `revert_counts`), tautan ke company. `organisms/ImportDetail.vue`: run terakhir (status, waktu, hash bundle, jumlah per entitas, peringatan per path) dan refs berpaginasi per jenis. Label status `applied`/`completed`/`reverted` di `utils/status.ts`; tipe di `types/api.ts`.
+- Form client: peringatan saat `org:import` dipilih (scope dan deskripsinya sudah ada sejak F0).
+- Panduan `web/content/docs/16.impor-company.md` (persiapan, alur, bundle, akun, dry run, apply & retry, merge, status & revert, event, kode galat, checklist); `errors` dan `checklist-roadmap` digeser ke 17/18. Scope `org:import` di panduan token service, baris `IMPORT_*` di panduan error, butir checklist integrasi.
+- `make dev-swagger` dijalankan (endpoint impor F3–F7 masuk OpenAPI dan `web/public/openapi.json`); roadmap L10. `database.md`, `api.md`, `events-webhooks.md`, `decisions.md` sudah diperbarui di fase sebelumnya.
+- Penyimpangan: galat per path yang menolak bundle tidak ditampilkan di console karena run yang gagal tidak disimpan (aturan tanpa jejak); solution menerimanya di respons apply / dry run. Detail run menampilkan peringatan saja.
 
 ### F9 — Uji kontrak end-to-end
 

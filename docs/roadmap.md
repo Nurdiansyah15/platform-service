@@ -497,6 +497,13 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET /event-types` (2026-12-01, [plan C4](plan/auth-authz.md#c4--kelengkapan-spec))
 - [x] Pembersihan event, delivery, dan catatan pemakaian lama (2026-12-01, [plan S7](plan/subscription.md#s7--pemeliharaan))
 
+### L10 — Impor company dari solution standalone ([plan](plan/solution-import.md), [domain](domain/solution-import.md))
+- [x] Kontrak bundle v1, skema `GET /import-schemas/{version}`, fixture, decoder & validator (F0–F1, 2026-12-14)
+- [x] `POST /solutions/{solutionId}/imports` mode `create` & `merge`, idempotensi dan jalan ulang, dry run + `plan_fingerprint` (F2–F6, 2026-12-14)
+- [x] `GET /solutions/{solutionId}/imports`, `GET …/imports/{importId}/refs`, `POST …/complete`, `POST …/revert` (F7, 2026-12-14)
+- [x] Tab Impor di console solution, peringatan scope `org:import`, panduan [Impor company](../web/content/docs/16.impor-company.md) (F8, 2026-12-14)
+- [ ] Uji kontrak end-to-end dengan klien referensi dan data besar (F9)
+
 ### L9 — License
 - [ ] `GET /license/history`, `POST /license/activate`, `POST /license/checkin`, `GET /license/checkins`
 - [ ] Job check-in berkala di `cmd/worker`

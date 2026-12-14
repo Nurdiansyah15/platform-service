@@ -26,6 +26,9 @@ const STATUS: Record<string, StatusMeta> = {
   approved: { label: 'Disetujui', color: 'success' },
   rejected: { label: 'Ditolak', color: 'error' },
   deprecated: { label: 'Usang', color: 'warning' },
+  applied: { label: 'Diterapkan', color: 'info' },
+  completed: { label: 'Selesai', color: 'success' },
+  reverted: { label: 'Di-revert', color: 'neutral' },
 }
 
 export function statusMeta(status?: string | null): StatusMeta {

@@ -15,6 +15,7 @@ const navItems = computed(() => [
   { label: 'Benefit', icon: 'i-lucide-list-checks', to: `${base.value}/benefits` },
   { label: 'Client', icon: 'i-lucide-plug', to: `${base.value}/clients` },
   { label: 'Webhook', icon: 'i-lucide-webhook', to: `${base.value}/webhooks` },
+  { label: 'Impor', icon: 'i-lucide-import', to: `${base.value}/imports` },
 ])
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
   { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions' },

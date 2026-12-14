@@ -301,6 +301,48 @@ export const SERVICE_SCOPES = [
   'org:import',
 ] as const
 
+// ── Impor solution ──────────────────────────────────────────────────────────
+export type ImportStatus = 'applied' | 'completed' | 'reverted'
+
+export interface ImportListItem {
+  import_id: string
+  status: ImportStatus
+  company_id: string
+  mode: 'create' | 'merge'
+  source_system: string
+  source_instance: string
+  company_ref: string
+  run: number
+  bundle_hash: string
+  exported_at: string
+  created_at: string
+  updated_at: string
+  completed_at: string | null
+  reverted_at: string | null
+}
+
+export interface ImportFieldError {
+  path: string
+  code: string
+}
+
+/** Detail impor (run terakhir). counts: jenis entitas → aksi → jumlah. */
+export interface ImportResponse extends ImportListItem {
+  counts: Record<string, Record<string, number>>
+  warnings: ImportFieldError[]
+  refs: Record<'company' | 'branches' | 'roles' | 'users', Record<string, string | null>>
+  revert_counts?: Record<string, number>
+}
+
+export interface ImportRefItem {
+  entity_type: 'company' | 'branch' | 'role' | 'user' | 'assignment'
+  external_ref: string
+  platform_id: string
+  origin: 'created' | 'matched'
+  created_at: string
+  updated_at: string
+}
+
 // ── Company & Organization ──────────────────────────────────────────────────
 export interface CompanyResponse {
   id: string

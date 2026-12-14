@@ -1632,6 +1632,195 @@ definitions:
       username:
         type: string
     type: object
+  dto.ImportFieldError:
+    properties:
+      code:
+        type: string
+      path:
+        type: string
+    type: object
+  dto.ImportListItem:
+    properties:
+      bundle_hash:
+        type: string
+      company_id:
+        type: string
+      company_ref:
+        type: string
+      completed_at:
+        type: string
+      created_at:
+        type: string
+      exported_at:
+        type: string
+      import_id:
+        type: string
+      mode:
+        type: string
+      reverted_at:
+        type: string
+      run:
+        type: integer
+      source_instance:
+        type: string
+      source_system:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  dto.ImportPlan:
+    properties:
+      assignments:
+        items:
+          $ref: '#/definitions/dto.ImportPlanEntry'
+        type: array
+      branches:
+        items:
+          $ref: '#/definitions/dto.ImportPlanEntry'
+        type: array
+      company:
+        items:
+          $ref: '#/definitions/dto.ImportPlanEntry'
+        type: array
+      roles:
+        items:
+          $ref: '#/definitions/dto.ImportPlanEntry'
+        type: array
+      subscription:
+        $ref: '#/definitions/dto.ImportPlanSubscription'
+      users:
+        items:
+          $ref: '#/definitions/dto.ImportPlanEntry'
+        type: array
+    type: object
+  dto.ImportPlanEntry:
+    properties:
+      action:
+        type: string
+      fields:
+        items:
+          type: string
+        type: array
+      kept:
+        items:
+          type: string
+        type: array
+      member_status:
+        type: string
+      platform_id:
+        type: string
+      ref:
+        type: string
+    type: object
+  dto.ImportPlanSubscription:
+    properties:
+      action:
+        type: string
+      plan_code:
+        type: string
+    type: object
+  dto.ImportRefItem:
+    properties:
+      created_at:
+        type: string
+      entity_type:
+        type: string
+      external_ref:
+        type: string
+      origin:
+        type: string
+      platform_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  dto.ImportRefs:
+    properties:
+      branches:
+        additionalProperties:
+          type: string
+        type: object
+      company:
+        additionalProperties:
+          type: string
+        type: object
+      roles:
+        additionalProperties:
+          type: string
+        type: object
+      users:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  dto.ImportResponse:
+    properties:
+      bundle_hash:
+        type: string
+      company_id:
+        type: string
+      company_ref:
+        type: string
+      completed_at:
+        type: string
+      counts:
+        additionalProperties:
+          additionalProperties:
+            type: integer
+          type: object
+        type: object
+      created_at:
+        type: string
+      dry_run:
+        type: boolean
+      error_code:
+        type: string
+      errors:
+        items:
+          $ref: '#/definitions/dto.ImportFieldError'
+        type: array
+      exported_at:
+        type: string
+      import_id:
+        type: string
+      mode:
+        type: string
+      plan:
+        $ref: '#/definitions/dto.ImportPlan'
+      plan_fingerprint:
+        type: string
+      refs:
+        $ref: '#/definitions/dto.ImportRefs'
+      replay:
+        type: boolean
+      revert_counts:
+        additionalProperties:
+          type: integer
+        description: |-
+          RevertCounts — hanya pada respons revert yang membatalkan: jumlah per akibat, mis.
+          {"members_removed": 3, "company_closed": 1}.
+        type: object
+      reverted_at:
+        type: string
+      run:
+        type: integer
+      source_instance:
+        type: string
+      source_system:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+      valid:
+        type: boolean
+      warnings:
+        items:
+          $ref: '#/definitions/dto.ImportFieldError'
+        type: array
+    type: object
   dto.IntrospectResponse:
     properties:
       active:
@@ -8549,6 +8738,36 @@ paths:
       summary: List events (polling / replay)
       tags:
       - Events
+  /api/v1/import-schemas/{version}:
+    get:
+      description: JSON Schema 2020-12 bundle impor (kontrak resmi). Respons tanpa
+        envelope agar dapat dipakai validator JSON Schema langsung.
+      parameters:
+      - description: schema_version (1)
+        in: path
+        name: version
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Import bundle JSON Schema
+      tags:
+      - Solution Import
   /api/v1/oauth/introspect:
     post:
       consumes:
@@ -10823,6 +11042,437 @@ paths:
       summary: Preview subscription gate
       tags:
       - Subscriptions
+  /api/v1/solutions/{solutionId}/imports:
+    get:
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: applied | completed | reverted
+        in: query
+        name: status
+        type: string
+      - description: Company ID
+        in: query
+        name: company_id
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Limit (maks 100)
+        in: query
+        name: limit
+        type: integer
+      - description: created_at | updated_at
+        in: query
+        name: sort_by
+        type: string
+      - description: asc | desc
+        in: query
+        name: sort_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.ImportListItem'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List solution imports
+      tags:
+      - Solution Import
+    post:
+      consumes:
+      - application/json
+      description: 'Bundle impor v1 (docs/domain/solution-import.md, skema di GET
+        /import-schemas/1). Divalidasi penuh lalu diterapkan dalam satu transaksi.
+        201 impor pertama; 200 replay (bundle identik dengan run terakhir, tidak ada
+        yang ditulis) atau jalan ulang (bundle berbeda, disamakan per ref). Galat
+        per path: 422 IMPORT_INVALID dengan errors = [{path, code}]. expect_plan_fingerprint
+        (dari dry run): rencana berbeda → 409 IMPORT_PLAN_CHANGED dengan errors =
+        {plan_fingerprint, plan}. Body maks 10 MiB (413 IMPORT_TOO_LARGE).'
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: plan_fingerprint dari dry run
+        in: query
+        name: expect_plan_fingerprint
+        type: string
+      - description: Bundle impor v1
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Import a company from a standalone solution
+      tags:
+      - Solution Import
+  /api/v1/solutions/{solutionId}/imports/{importId}:
+    get:
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Import ID
+        in: path
+        name: importId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Get a solution import
+      tags:
+      - Solution Import
+  /api/v1/solutions/{solutionId}/imports/{importId}/complete:
+    post:
+      description: 'Menutup impor: platform menjadi sumber kebenaran; sesudahnya hanya
+        bundle identik (replay) yang diterima, bundle lain 409 IMPORT_ALREADY_COMPLETED.
+        Idempotent. Impor yang sudah di-revert → 409.'
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Import ID
+        in: path
+        name: importId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Complete a solution import
+      tags:
+      - Solution Import
+  /api/v1/solutions/{solutionId}/imports/{importId}/refs:
+    get:
+      description: 'Pemetaan ref lokal → entitas platform milik impor, termasuk penugasan.
+        origin: created (dibuat impor) / matched (ditautkan, mode merge). Impor yang
+        sudah di-revert tidak punya pemetaan.'
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Import ID
+        in: path
+        name: importId
+        required: true
+        type: string
+      - description: company | branch | role | user | assignment
+        in: query
+        name: entity_type
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: Limit (maks 500)
+        in: query
+        name: limit
+        type: integer
+      - description: entity_type | external_ref | created_at
+        in: query
+        name: sort_by
+        type: string
+      - description: asc | desc
+        in: query
+        name: sort_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.ImportRefItem'
+                  type: array
+                meta:
+                  $ref: '#/definitions/dto.Meta'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: List refs of a solution import
+      tags:
+      - Solution Import
+  /api/v1/solutions/{solutionId}/imports/{importId}/revert:
+    post:
+      description: 'Khusus platform admin. Membatalkan impor applied: mode create
+        menutup company (member dikeluarkan, langganan dibatalkan); mode merge hanya
+        mencabut yang ditambahkan impor. Akun yang dibuat impor tanpa keanggotaan
+        lain dinonaktifkan, pemetaan ref dilepas. Company yang sudah berubah di luar
+        impor → 409 IMPORT_REVERT_BLOCKED; impor completed → 409 IMPORT_ALREADY_COMPLETED.
+        Idempotent (revert_counts hanya pada pembatalan pertama).'
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Import ID
+        in: path
+        name: importId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Revert a solution import
+      tags:
+      - Solution Import
+  /api/v1/solutions/{solutionId}/imports/dry-run:
+    post:
+      consumes:
+      - application/json
+      description: Menjalankan kode apply yang sama di transaksi yang selalu di-rollback
+        dan mengembalikan rencana per entitas beserta plan_fingerprint. Tidak ada
+        yang tersimpan (data, run, event, audit). Galat bundle tetap 200 dengan valid
+        = false, errors, dan error_code; 4xx hanya untuk hak akses, JSON tidak terbaca,
+        versi skema, ukuran, dan kunci impor.
+      parameters:
+      - description: Solution ID
+        in: path
+        name: solutionId
+        required: true
+        type: string
+      - description: Bundle impor v1
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/respond.SuccessBody'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ImportResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/respond.ErrorBody'
+      security:
+      - BearerAuth: []
+      summary: Dry run a company import
+      tags:
+      - Solution Import
   /api/v1/solutions/{solutionId}/permission-groups:
     get:
       parameters:

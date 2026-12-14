@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F7 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dry run, `complete`/`revert`, dan riwayat sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports`, `GET …/imports/{id}`, `GET …/imports/{id}/refs`, `POST …/imports/{id}/complete`, `POST …/imports/{id}/revert`, `GET /import-schemas/{version}`). Belum: console dan panduan integrasi (F8), uji kontrak end-to-end (F9); lihat [plan impor](../plan/solution-import.md).
+> **Status: F0–F8 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dry run, `complete`/`revert`, dan riwayat sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports`, `GET …/imports/{id}`, `GET …/imports/{id}/refs`, `POST …/imports/{id}/complete`, `POST …/imports/{id}/revert`, `GET /import-schemas/{version}`). Console: tab Impor di halaman solution; panduan integrasi: `web/content/docs/16.impor-company.md`. Belum: uji kontrak end-to-end (F9); lihat [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 

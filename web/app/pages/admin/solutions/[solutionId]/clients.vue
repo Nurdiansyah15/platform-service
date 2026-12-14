@@ -207,6 +207,14 @@ const columns: TableColumn<SolutionClientResponse>[] = [
           <UFormField label="Scope" name="scopes" help="Berikan hanya scope yang benar-benar dibutuhkan.">
             <USelectMenu v-model="state.scopes" :items="scopeItems" value-key="value" multiple placeholder="Pilih scope" class="w-full" />
           </UFormField>
+          <UAlert
+            v-if="state.scopes.includes('org:import')"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="org:import hanya selama migrasi"
+            description="Client ini dapat membuat company, akun, dan langganan lewat impor, serta menggabungkan data ke company yang dapat diaksesnya. Cabut scope ini setelah semua company selesai dipindah (impor completed)."
+          />
           <div class="flex justify-end gap-2 pt-2">
             <UButton color="neutral" variant="ghost" @click="showForm = false">Batal</UButton>
             <UButton type="submit" :loading="saving">{{ editing ? 'Simpan' : 'Buat client' }}</UButton>
