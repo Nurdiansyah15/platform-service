@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F3 selesai.** Impor pertama mode `create` sudah berjalan (`POST /solutions/{sid}/imports`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: jalan ulang dengan bundle berbeda (F4; sementara 409 `IMPORT_IN_PROGRESS`), dry run (F5), mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
+> **Status: F0–F4 selesai.** Impor mode `create` beserta jalan ulang yang idempotent sudah berjalan (`POST /solutions/{sid}/imports`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: dry run (F5), mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -92,7 +92,7 @@ Per path (`errors[].code`):
 | Kelompok | Kode |
 |---|---|
 | Bentuk | `FIELD_REQUIRED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `TOO_FEW_ITEMS`, `TOO_MANY_ITEMS`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID` |
-| Rujukan | `REF_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE` |
+| Rujukan | `REF_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE` (juga sebagai peringatan untuk cabang/role) |
 | User | `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `IDENTIFIER_ACCOUNT_CONFLICT`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `OWNER_REQUIRED`, `OWNER_NOT_ACTIVE` |
 | Cabang dan role | `BRANCH_CODE_DUPLICATE`, `BRANCH_NOT_ACTIVE`, `ROLE_CODE_DUPLICATE`, `ROLE_FOREIGN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `PERMISSION_DUPLICATE`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE` |
 | Penugasan | `ASSIGNMENT_USER_NOT_ACTIVE`, `ASSIGNMENT_DUPLICATE` |
@@ -111,9 +111,9 @@ Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`
 | Identifier sudah ada | Akun **tidak diubah** (nama, password, identifier lain). Masuk company sebagai `invited` (peringatan `IMPORT_USER_EXISTING_INVITED`) dan harus menerima undangan. `existing_accounts: activate` (platform admin saja) langsung `active`. Bila status di bundle `inactive`, tidak dibuat keanggotaan; ref tetap dicatat (`origin = matched`). Identifier bundle yang menunjuk ke dua akun berbeda ditolak `IDENTIFIER_ACCOUNT_CONFLICT` |
 | Tanpa identifier sah | Ditolak. Solution mengisi `username` turunan sebelum ekspor |
 
-## Penerapan (F3)
+## Penerapan
 
-- Satu transaksi dengan urutan kunci: kunci impor (advisory) → katalog solution (`FOR SHARE`) → role `company_admin` → plan (`FOR SHARE`). Urutan tulis: company → baris impor → cabang → role custom + permission → user/member → owner (`company_admin`) → langganan → cabang aktif → penugasan → `external_refs` → run → `company.imported`.
+- Satu transaksi dengan urutan kunci: kunci impor (advisory) → katalog solution (`FOR SHARE`) → role `company_admin` → plan (`FOR SHARE`). Urutan tulis: company → baris impor → cabang → role custom + permission → user/member → owner (`company_admin`) → langganan → cabang aktif → penugasan → `external_refs` → run → `company.imported`. Jalan ulang memakai urutan yang sama; perubahan status member yang menghentikan akses dijalankan sesudah owner, dan pencabutan penugasan sebelum penugasan baru (kursi kembali dulu).
 - Pemeriksaan terhadap data platform (slug, plan, cycle, permission, role, identifier, gate) dikumpulkan sekaligus sebelum menulis. Galat saat menulis (mis. kursi atau cabang habis) menghentikan impor pada galat pertama, dipetakan ke path bundle, dan seluruh transaksi di-rollback.
 - Minimal satu owner harus berakhir `active` (bukan `invited`), selain itu 422 `owners OWNER_NOT_ACTIVE`.
 - `company.slug` kosong diturunkan dari nama (huruf ASCII, tanda hubung); bila sudah dipakai diberi akhiran `-2`, `-3`, …. Slug eksplisit yang sudah dipakai ditolak `SLUG_TAKEN`.
@@ -123,12 +123,31 @@ Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`
 
 ## Idempotensi
 
-- Kunci impor: `(solution, source.instance, company.ref)`. Kunci entitas: `(solution, source.instance, jenis, ref)`.
-- Bundle yang sama persis dengan run terakhir adalah **replay**: tidak ada tulis maupun event, dan respons berisi hasil run terakhir.
-- Bundle yang berbeda selama status `applied` membuat platform menyamakan data per ref: dibuat, diubah, atau tetap. Field yang sudah diubah di platform sesudah run sebelumnya tidak ditimpa. Entitas yang hilang dari bundle tidak dihapus, kecuali penugasan role yang dibuat impor.
-- Ref yang sama dengan identitas berbeda (code cabang, identifier user, code role) ditolak `REF_IDENTITY_CHANGED`.
+- Kunci impor: `(solution, source.instance, company.ref)`. Kunci entitas: `(solution, source.instance, jenis, ref)`. Ref yang sudah dipetakan ke company lain dari instance yang sama ditolak 409, tidak pernah menjadi baris kedua.
+- Bundle yang sama persis dengan run terakhir adalah **replay**: tidak ada tulis maupun event, dan respons berisi hasil run terakhir (`replay: true`, 200).
+- Bundle yang berbeda selama status `applied` (dan `exported_at` tidak mundur) disamakan per ref dalam satu transaksi: ref baru dibuat, ref lama diperbarui, sisanya tetap. Setiap run dicatat, termasuk run tanpa perubahan; event (termasuk `company.imported`) hanya ditulis bila ada perubahan nyata.
+- Ref yang sama dengan identitas berbeda (code cabang, identifier user, code role) ditolak `REF_IDENTITY_CHANGED` untuk seluruh impor.
 - Setelah `completed`: bundle identik 200, bundle berbeda 409.
 - Retry setelah timeout = kirim ulang bundle yang sama, bukan bundle baru dengan ref lain.
+
+### Yang disamakan pada jalan ulang
+
+| Entitas | Disamakan | Tidak disentuh |
+|---|---|---|
+| Company | `name`, `timezone` | `slug` (ditentukan sekali di run pertama; slug lain → `IMPORT_FIELD_IGNORED`), status |
+| Cabang | `name`, `status`, `timezone` | `code` (identitas) |
+| Role custom | `name`, `description`, daftar permission | `code` (identitas) |
+| User | status keanggotaan, lewat aturan transisi biasa | Akun (nama, password, identifier); nama berbeda → `IMPORT_FIELD_IGNORED` |
+| Owner | Owner baru diberi `company_admin` | Owner yang hilang dari bundle tidak dicabut |
+| Langganan | Dibuat bila belum ada dari impor sebelumnya | Langganan yang sudah dibuat impor dikelola platform; perubahan di bundle → `IMPORT_FIELD_IGNORED`. Company yang sudah berlangganan lewat platform → `IMPORT_PLATFORM_CHANGED_KEPT` |
+| `active_branches` | Cabang baru diaktifkan | Cabang yang hilang dari daftar tidak dinonaktifkan |
+| Penugasan | Milik impor disamakan penuh: baru ditambah, yang hilang dari bundle dicabut | Penugasan dari platform; penugasan milik impor yang sudah dicabut di platform tidak dibuat ulang |
+
+- **Nilai platform menang.** Field hanya ditulis bila nilai platform masih sama dengan nilai yang terakhir diimpor. Bila sudah diubah di platform, nilai platform dipertahankan dengan peringatan `IMPORT_PLATFORM_CHANGED_KEPT`, dan peringatan itu muncul lagi selama bundle membawa nilai yang berbeda.
+- **Entitas yang hilang dari bundle** (cabang, role, user) tidak dihapus: dihitung di `counts.<jenis>.missing_kept` dengan peringatan `IMPORT_ENTITY_MISSING_KEPT` di path `branches`, `roles`, atau `users`.
+- **Entitas yang dihapus di platform** tidak dihidupkan kembali. Company yang ditutup atau hilang → 422 `company REF_PLATFORM_GONE`. Cabang atau role yang dihapus → peringatan `REF_PLATFORM_GONE` di path entitas itu, dan penugasan baru yang menunjuknya ditolak `REF_PLATFORM_GONE`.
+- **Status member.** Transisi yang butuh persetujuan pemilik akun (`invited` → `active`, bergabung ulang setelah dikeluarkan) tidak dilakukan impor → `IMPORT_FIELD_IGNORED`. Perubahan yang menghentikan akses dijalankan sesudah owner baru diberi `company_admin`, sehingga owner bisa dipindah dalam satu run; company tanpa `company_admin` aktif ditolak `OWNER_NOT_ACTIVE` di path member tersebut.
+- `counts` pada jalan ulang: `company {updated, unchanged}`, `branches`/`roles {created, updated, unchanged, missing_kept}`, `users {created, linked, updated, unchanged, missing_kept}`, `assignments {created, removed, unchanged}`.
 
 ## Siklus hidup
 

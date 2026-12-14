@@ -2,6 +2,7 @@ package organization
 
 import (
 	"context"
+	"time"
 
 	"platform-service/internal/app/port"
 	auditconstant "platform-service/internal/domain/audit/constant"
@@ -62,4 +63,46 @@ func (w *ImportWriter) AddMember(ctx context.Context, m *entity.CompanyMember) e
 		return err
 	}
 	return w.deps.Outbox.Append(ctx, memberAddedEvent(m))
+}
+
+// LockCompany mengunci baris company lalu memuatnya (jalan ulang impor). Urutan kunci sama dengan
+// CompanyUseCase.Update: role company_admin (pemanggil) → company.
+func (w *ImportWriter) LockCompany(ctx context.Context, id string) (*entity.Company, error) {
+	if err := w.deps.Companies.Lock(ctx, id); err != nil {
+		return nil, err
+	}
+	return w.deps.Companies.FindByID(ctx, id)
+}
+
+// UpdateCompany menyimpan perubahan nama / zona waktu company (bukan status).
+func (w *ImportWriter) UpdateCompany(ctx context.Context, c *entity.Company) error {
+	if err := w.deps.Companies.Save(ctx, c); err != nil {
+		return err
+	}
+	return w.deps.Outbox.Append(ctx, companyEvent(event.TypeCompanyUpdated, c))
+}
+
+// FindBranch memuat cabang; terhapus → CodeBranchNotFound.
+func (w *ImportWriter) FindBranch(ctx context.Context, id string) (*entity.Branch, error) {
+	return w.deps.Branches.FindByID(ctx, id)
+}
+
+// UpdateBranch menyimpan perubahan cabang seperti BranchUseCase.Update.
+func (w *ImportWriter) UpdateBranch(ctx context.Context, b *entity.Branch) error {
+	if err := w.deps.Branches.Save(ctx, b); err != nil {
+		return err
+	}
+	return w.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchUpdated, b))
+}
+
+// MemberForUpdate memuat dan mengunci keanggotaan; tidak ada → CodeMemberNotFound.
+func (w *ImportWriter) MemberForUpdate(ctx context.Context, companyID, userID string) (*entity.CompanyMember, error) {
+	return w.deps.Members.FindForUpdate(ctx, companyID, userID)
+}
+
+// SaveMemberStatus menyimpan perubahan status member dengan akibat yang sama dengan jalur biasa
+// (saveStatus). Pemanggil wajib lebih dulu memanggil CompanyAdminGranter.EnsureNotLast bila status
+// baru menghentikan akses.
+func (w *ImportWriter) SaveMemberStatus(ctx context.Context, m *entity.CompanyMember, now time.Time) error {
+	return saveMemberStatus(ctx, w.deps, m, now)
 }

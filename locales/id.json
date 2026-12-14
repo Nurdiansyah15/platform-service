@@ -390,5 +390,9 @@
   "import.ROLE_FOREIGN": "Role tidak ada atau bukan role sistem solution ini.",
   "import.IDENTIFIER_ACCOUNT_CONFLICT": "Identifier user ini cocok dengan lebih dari satu akun platform.",
   "import.IMPORT_USER_EXISTING_INVITED": "Akun sudah ada di platform; ditambahkan sebagai invited.",
-  "import.IMPORT_FIELD_IGNORED": "Field ini diabaikan."
+  "import.IMPORT_FIELD_IGNORED": "Field ini diabaikan.",
+  "import.REF_IDENTITY_CHANGED": "Ref ini sudah diimpor dengan identitas lain (code atau identifier); id lokal yang dipakai ulang tidak diterima.",
+  "import.REF_PLATFORM_GONE": "Entitas platform yang dipetakan ke ref ini sudah dihapus atau ditutup.",
+  "import.IMPORT_PLATFORM_CHANGED_KEPT": "Field ini diubah di platform sesudah run sebelumnya; nilai platform dipertahankan.",
+  "import.IMPORT_ENTITY_MISSING_KEPT": "Entitas dari run sebelumnya tidak ada di bundle; tetap dipertahankan di platform."
 }

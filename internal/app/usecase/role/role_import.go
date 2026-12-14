@@ -31,3 +31,60 @@ func (uc *RoleUseCase) CreateCompanyRoleForImport(ctx context.Context, p entity.
 	}
 	return r, uc.applyPermissions(ctx, r, grants, current)
 }
+
+// LoadCompanyRoleForImport mengunci role lalu memuatnya beserta permission saat ini ({code: scope_type})
+// (per code permission) untuk jalan ulang impor. Role terhapus → CodeRoleNotFound.
+func (uc *RoleUseCase) LoadCompanyRoleForImport(ctx context.Context, roleID string) (*entity.Role, map[string]string, error) {
+	if err := uc.deps.Roles.Lock(ctx, roleID); err != nil {
+		return nil, nil, err
+	}
+	r, err := uc.deps.Roles.FindByID(ctx, roleID)
+	if err != nil {
+		return nil, nil, err
+	}
+	current, err := uc.deps.RolePermissions.Current(ctx, roleID)
+	if err != nil {
+		return nil, nil, err
+	}
+	catalog, err := uc.deps.Permissions.ListBySolution(ctx, r.SolutionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	codes := make(map[string]string, len(catalog))
+	for _, p := range catalog {
+		codes[p.ID] = p.Code.Value()
+	}
+	byCode := make(map[string]string, len(current))
+	for id, scope := range current {
+		byCode[codes[id]] = scope
+	}
+	return r, byCode, nil
+}
+
+// UpdateCompanyRoleForImport menerapkan perubahan role hasil impor (role sudah dikunci
+// LoadCompanyRoleForImport): nama / deskripsi yang tidak nil (deskripsi "" = dikosongkan), permission bila perms
+// tidak nil. Event sama dengan jalur biasa.
+func (uc *RoleUseCase) UpdateCompanyRoleForImport(ctx context.Context, r *entity.Role, name, description *string, perms []entity.PermissionInput) error {
+	if name != nil || description != nil {
+		if err := r.Update(name, description, uc.now()); err != nil {
+			return err
+		}
+		if err := uc.deps.Roles.Save(ctx, r); err != nil {
+			return err
+		}
+		if err := uc.deps.Outbox.Append(ctx, roleEvent(event.TypeRoleUpdated, r, nil)); err != nil {
+			return err
+		}
+	}
+	if perms == nil {
+		return nil
+	}
+	if err := r.EnsureEditable(); err != nil {
+		return err
+	}
+	grants, current, err := uc.resolvePermissions(ctx, r, perms)
+	if err != nil {
+		return err
+	}
+	return uc.applyPermissions(ctx, r, grants, current)
+}

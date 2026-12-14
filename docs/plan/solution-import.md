@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F3 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F4–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F4 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F5–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -484,6 +484,41 @@ Tujuan: bagian 5 berlaku penuh. Ini fase terpenting; kontrak tidak boleh dipubli
 | F4.9 | Konkurensi (R3): request kedua menunggu kunci lalu berjalan sebagai jalan ulang; 23505 pada `external_refs` diulang sekali sebagai jalan ulang |
 
 Test: `TestImport_Apply_SameBundleThreeTimes` (jumlah baris, event, audit identik setelah run 1), `TestImport_Apply_RetryAfterTimeout_NoDuplicate`, `TestImport_Apply_ConcurrentSameCompany` (dua goroutine), `TestImport_Apply_RefReused_Rejected`, `TestImport_Apply_PlatformEditKept`, `TestImport_Apply_StaleBundle`, `TestImport_Apply_EntityMissingKept`, `TestImport_Apply_AssignmentsConverge`, `TestImport_Apply_PlatformGone`, `TestImport_Apply_LastOwnerProtected`. Selesai bila: semua risiko R1–R25 punya test yang dirujuk namanya (bagian 5.3) atau dicatat sebagai tanggung jawab solution (R21).
+
+Hasil F4 (2026-12-14):
+- `ImportUseCase.rerun`: replay bila hash sama; selain itu `EnsureCanRun` (completed → 409, `exported_at` mundur → `IMPORT_STALE`) lalu applier yang sama dengan run pertama dalam mode jalan ulang (`solutionimport/rerun.go`). Kontrak "bundle berbeda → 409 sementara" dari F3 dihapus.
+- Pemetaan dimuat dari `external_refs` milik impor (`FindByImport`); ref yang dipetakan impor lain di instance yang sama tetap ditolak `Upsert` (409). Company dikunci (`ImportWriter.LockCompany`), role terpetakan dikunci (`RoleUseCase.LoadCompanyRoleForImport`, permission dipetakan id → code).
+- R7 per field (`applier.field`): tulis hanya bila nilai platform = hash impor terakhir; berbeda → `IMPORT_PLATFORM_CHANGED_KEPT`. Hash identitas user kini dari identifier bundle (sebelumnya akun platform untuk akun yang ditautkan) dan `member_status` disimpan juga untuk akun yang ditautkan, dengan `inactive` = tanpa keanggotaan.
+- Jalur domain baru: `ImportWriter.UpdateCompany/UpdateBranch/MemberForUpdate/SaveMemberStatus` (`saveMemberStatus` dipakai bersama `CompanyMemberUseCase.saveStatus`), `RoleUseCase.UpdateCompanyRoleForImport`, `AuthzUseCase.RevokeForImport`.
+- Keputusan baru (lihat [decisions](../decisions.md#impor-solution)): akun tidak diubah jalan ulang; owner hanya ditambah; langganan dibuat sekali lalu dikelola platform; `active_branches` hanya menambah; penugasan milik impor yang dicabut di platform tidak dibuat ulang; transisi member tanpa override; perubahan status yang menghentikan akses dijalankan sesudah owner.
+- F4.9: 23505 pada `external_refs` tidak perlu diulang. Advisory lock membuat request kedua menunggu lalu membaca impor pertama (replay / jalan ulang); 23505 hanya mungkin dari impor lain dan memang konflik (409).
+- Test handler bertambah 12 (total 28). Pemetaan risiko (5.3):
+
+| Risiko | Bukti |
+|---|---|
+| R1 | `TestImport_Apply_Atomic` |
+| R2 | `TestImport_Apply_RetryAfterTimeout_NoDuplicate`, `TestImport_Apply_SameBundleThreeTimes` |
+| R3 | `TestImport_Apply_ConcurrentSameCompany` (juga `-race`), `TestImportRepository_LockBlocksSameKey` |
+| R4 | `TestImport_Apply_RefsScopedByInstance` |
+| R5 | `TestImport_Apply_RefReused_Rejected` |
+| R6 | fixture `email/phone/username_duplicate_normalized`, `TestExternalRefRepository_UpsertFindDelete` (konflik ref) |
+| R7 | `TestImport_Apply_PlatformEditKept` |
+| R8 | `TestImport_Apply_StaleBundle`, `TestImport_RunRules` |
+| R9, R10 | `TestImport_Apply_ExistingAccount` |
+| R11 | fixture `*_duplicate_normalized`, `TestDecodeBundle_Normalization` |
+| R12 | fixture `duplicate_key`, `ref_number`; `TestDecodeBundle_InvalidFixtures` |
+| R13, R14 | fixture `text_*`, `time_without_offset` |
+| R15 | fixture `password_*`, `plaintext_password`; login di `TestImport_Apply_Success`; `TestFixtureHashes_ReadableByGoBcrypt` |
+| R16 | Validasi ulang di transaksi berkunci (`TestImport_Apply_Atomic`); fingerprint di F5 |
+| R17 | `TestImport_Apply_PlatformGone` |
+| R18 | Urutan kunci tetap (bagian 6, `docs/domain/solution-import.md#penerapan`); tidak ada test deadlock |
+| R19 | `TestImport_Apply_Success` (origin), `TestImport_Apply_RerunUnchanged_NoEvents` (ID8) |
+| R20 | `TestImport_Apply_Replay` (refs lengkap); `GET …/refs` di F7 |
+| R21 | Tanggung jawab solution (bagian 9) |
+| R22 | fixture `assignment_user_not_active`, `assignment_branch_inactive`, `active_branch_inactive` |
+| R23 | `TestImport_Apply_LastOwnerProtected`, `TestImport_Apply_OwnerWouldBeInvited`, `TestImport_Apply_MemberStatusSynced` |
+| R24 | Galat hanya `{path, code}` (`TestImport_Apply_InvalidPayload`); body tidak di-log |
+| R25 | F7 |
 
 ### F5 — Dry run dan fingerprint
 

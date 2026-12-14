@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
@@ -17,6 +18,7 @@ import (
 	entconstant "platform-service/internal/domain/entitlement/constant"
 	domainerr "platform-service/internal/domain/errors"
 	orgconstant "platform-service/internal/domain/organization/constant"
+	orgvo "platform-service/internal/domain/organization/valueobject"
 	roleconstant "platform-service/internal/domain/role/constant"
 	solutionconstant "platform-service/internal/domain/solution/constant"
 	"platform-service/internal/domain/solutionimport/constant"
@@ -143,6 +145,10 @@ func fieldCodeOf(err error) (constant.FieldCode, string, bool) {
 		return constant.RoleForeign, "role", true
 	case authzconstant.CodeAssignmentNotMember:
 		return constant.AssignmentUserNotActive, "user_ref", true
+	case authzconstant.CodeLastCompanyAdmin:
+		return constant.OwnerNotActive, "", true
+	case roleconstant.CodeRoleScopeInUse:
+		return constant.ScopeValuesIncomplete, "permissions", true
 	}
 	return "", "", false
 }
@@ -256,6 +262,57 @@ func sharesIdentifier(a, b userentity.Identifiers) bool {
 	return (a.Email.Value() != "" && a.Email == b.Email) ||
 		(a.Phone.Value() != "" && a.Phone == b.Phone) ||
 		(a.Username.Value() != "" && a.Username == b.Username)
+}
+
+func hasIdentifier(ids userentity.Identifiers) bool {
+	return ids.Email.Value() != "" || ids.Phone.Value() != "" || ids.Username.Value() != ""
+}
+
+// Identitas ref (R5): yang tidak boleh berubah untuk ref yang sama.
+func companyIdentity(ref string) string    { return vo.ValueHash("company:" + ref) }
+func branchIdentity(code string) string    { return vo.ValueHash("branch:" + code) }
+func roleIdentity(code string) string      { return vo.ValueHash("role:" + code) }
+func assignmentIdentity(ref string) string { return vo.ValueHash("assignment:" + ref) }
+
+// memberHash — hash status keanggotaan; inactive disamakan dengan tanpa keanggotaan.
+func memberHash(s orgvo.MemberStatus) string {
+	if s == orgvo.MemberStatusInactive {
+		s = ""
+	}
+	return vo.ValueHash(string(s))
+}
+
+// subscriptionHash — hash langganan bundle; "" = tanpa langganan.
+func subscriptionHash(s *vo.Subscription) string {
+	if s == nil {
+		return ""
+	}
+	trial := ""
+	if s.TrialEndsAt != nil {
+		trial = s.TrialEndsAt.UTC().Format(time.RFC3339)
+	}
+	return vo.ValueHash(strings.Join([]string{
+		s.PlanCode, s.Cycle, s.Status, s.CurrentPeriodStart.UTC().Format(time.RFC3339),
+		s.CurrentPeriodEnd.UTC().Format(time.RFC3339), trial,
+	}, "|"))
+}
+
+// clearable — nil (tidak diisi bundle) menjadi "" agar nilai platform dikosongkan.
+func clearable(v *string) *string {
+	if v == nil {
+		empty := ""
+		return &empty
+	}
+	return v
+}
+
+// currentPermissionsHash — permissionsHash untuk permission role di platform ({code: scope_type}).
+func currentPermissionsHash(current map[string]string) string {
+	perms := make([]vo.RolePermission, 0, len(current))
+	for code, scope := range current {
+		perms = append(perms, vo.RolePermission{Code: code, ScopeType: scope})
+	}
+	return permissionsHash(perms)
 }
 
 // identityHash — hash identifier ternormalisasi user (R5); nilainya tidak disimpan.

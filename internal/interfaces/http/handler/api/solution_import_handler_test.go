@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -369,28 +371,371 @@ func TestImport_Apply_Replay(t *testing.T) {
 	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
 }
 
-// Bundle berbeda untuk kunci impor yang sama belum didukung (jalan ulang F4); bundle lebih tua = basi.
-func TestImport_Apply_Conflict(t *testing.T) {
-	s := newImportSolution(t)
+// ── Jalan ulang ─────────────────────────────────────────────────────────────
+
+// nextRun memajukan exported_at satu jam, menerapkan mutate pada bundle (kumulatif), lalu menyusunnya.
+func nextRun(t *testing.T, m map[string]any, mutate func(m map[string]any)) []byte {
+	t.Helper()
+	src := m["source"].(map[string]any)
+	at, err := time.Parse(time.RFC3339, src["exported_at"].(string))
+	require.NoError(t, err)
+	src["exported_at"] = at.Add(time.Hour).Format(time.RFC3339)
+	if mutate != nil {
+		mutate(m)
+	}
+	raw, err := json.Marshal(m)
+	require.NoError(t, err)
+	return raw
+}
+
+func fullBundle(t *testing.T) (map[string]any, []byte) {
+	t.Helper()
 	var m map[string]any
-	raw := importBundle(t, "valid/minimal.json", func(b map[string]any) { m = b })
+	raw := importBundle(t, "valid/full.json", func(b map[string]any) { m = b })
+	return m, raw
+}
+
+// companyFootprint — jumlah baris yang ditulis impor untuk satu company.
+func companyFootprint(t *testing.T, companyID, importID string) map[string]int {
+	t.Helper()
+	return map[string]int{
+		"branches":    countRows(t, `SELECT COUNT(*) FROM branches WHERE company_id = $1`, companyID),
+		"roles":       countRows(t, `SELECT COUNT(*) FROM roles WHERE company_id = $1`, companyID),
+		"members":     countRows(t, `SELECT COUNT(*) FROM company_members WHERE company_id = $1`, companyID),
+		"assignments": countRows(t, `SELECT COUNT(*) FROM user_role_assignments WHERE company_id = $1`, companyID),
+		"events":      countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1`, companyID),
+		"audit":       countRows(t, `SELECT COUNT(*) FROM audit_logs WHERE company_id = $1 OR target_id = $1::text`, companyID),
+		"refs":        countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1`, importID),
+		"runs":        countRows(t, `SELECT COUNT(*) FROM solution_import_runs WHERE import_id = $1`, importID),
+	}
+}
+
+type importWarning = struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+// Bundle yang sama tiga kali: data, event, dan audit identik dengan sesudah run pertama (ID2).
+func TestImport_Apply_SameBundleThreeTimes(t *testing.T) {
+	s := newImportSolution(t)
+	_, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	after := companyFootprint(t, first.CompanyID, first.ImportID)
+
+	for range 2 {
+		again := mustImport(t, s, raw, 200)
+		assert.True(t, again.Replay)
+		assert.Equal(t, first.Refs, again.Refs)
+	}
+	assert.Equal(t, after, companyFootprint(t, first.CompanyID, first.ImportID))
+}
+
+// Bundle yang hanya berbeda exported_at: run baru dicatat, tanpa tulis maupun event (ID8).
+func TestImport_Apply_RerunUnchanged_NoEvents(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	before := companyFootprint(t, first.CompanyID, first.ImportID)
+
+	got := mustImport(t, s, nextRun(t, m, nil), 200)
+	assert.False(t, got.Replay)
+	assert.Equal(t, 2, got.Run)
+	assert.Equal(t, first.Refs, got.Refs)
+	assert.Equal(t, map[string]int{"updated": 0, "unchanged": 1}, got.Counts["company"])
+	assert.Equal(t, map[string]int{"created": 0, "updated": 0, "unchanged": 3, "missing_kept": 0}, got.Counts["branches"])
+	assert.Equal(t, map[string]int{"created": 0, "linked": 0, "updated": 0, "unchanged": 5, "missing_kept": 0}, got.Counts["users"])
+	assert.Equal(t, map[string]int{"created": 0, "removed": 0, "unchanged": 4}, got.Counts["assignments"])
+
+	after := companyFootprint(t, first.CompanyID, first.ImportID)
+	before["runs"]++
+	assert.Equal(t, before, after, "hanya run yang bertambah")
+}
+
+// Client timeout setelah server commit lalu mengirim ulang bundle yang sama: tidak ada data dobel (R2).
+func TestImport_Apply_RetryAfterTimeout_NoDuplicate(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+
+	changed := nextRun(t, m, func(m map[string]any) {
+		m["branches"] = append(m["branches"].([]any), map[string]any{"ref": "34", "code": "B34", "name": "Cabang Baru", "status": "active", "timezone": nil})
+	})
+	second := mustImport(t, s, changed, 200)
+	assert.Equal(t, 1, second.Counts["branches"]["created"])
+	retry := mustImport(t, s, changed, 200)
+	assert.True(t, retry.Replay)
+	assert.Equal(t, second.Refs, retry.Refs)
+	assert.Equal(t, 4, countRows(t, `SELECT COUNT(*) FROM branches WHERE company_id = $1`, first.CompanyID))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
+}
+
+// Dua request bersamaan untuk company yang sama: satu membuat, satu replay; tidak ada data dobel (R3).
+func TestImport_Apply_ConcurrentSameCompany(t *testing.T) {
+	s := newImportSolution(t)
+	_, raw := fullBundle(t)
+
+	codes := make([]int, 2)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i] = testSrv.POSTRaw(importPath(s.id), raw, s.svc).Code
+		}()
+	}
+	wg.Wait()
+	assert.ElementsMatch(t, []int{201, 200}, codes)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
+	assert.Equal(t, 1+3+3+5+4, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE solution_id = $1`, s.id))
+}
+
+// Ref yang sama dari instance sumber lain adalah entitas lain (R4); di instance yang sama, ref yang sudah
+// dipetakan ke company lain tidak pernah menjadi baris kedua (ID1).
+func TestImport_Apply_RefsScopedByInstance(t *testing.T) {
+	s := newImportSolution(t)
+	a := mustImport(t, s, importBundle(t, "valid/full.json", nil), 201)
+	b := mustImport(t, s, importBundle(t, "valid/full.json", nil), 201)
+	assert.NotEqual(t, a.CompanyID, b.CompanyID)
+	assert.NotEqual(t, a.Refs.Branches["31"], b.Refs.Branches["31"])
+
+	var instance string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(),
+		`SELECT source_instance FROM solution_imports WHERE id = $1`, a.ImportID).Scan(&instance))
+	other := importBundle(t, "valid/full.json", func(m map[string]any) {
+		m["source"].(map[string]any)["instance"] = instance
+		m["company"].(map[string]any)["ref"] = "13"
+	})
+	w := testSrv.POSTRaw(importPath(s.id), other, s.svc)
+	require.Equal(t, 409, w.Code, w.Body.String())
+	assert.Equal(t, 2, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
+}
+
+// Ref yang sama dengan identitas lain (id lokal dipakai ulang di sumber) ditolak seluruhnya (R5).
+func TestImport_Apply_RefReused_Rejected(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	before := companyFootprint(t, first.CompanyID, first.ImportID)
+
+	w := testSrv.POSTRaw(importPath(s.id), nextRun(t, m, func(m map[string]any) {
+		m["branches"].([]any)[0].(map[string]any)["code"] = "B99"
+		m["roles"].([]any)[1].(map[string]any)["code"] = "lain"
+		bundleUser(m, 0)["email"] = testhelper.UniqueEmail("lain")
+	}), s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{
+		{Path: "branches[0].code", Code: "REF_IDENTITY_CHANGED"},
+		{Path: "roles[1].code", Code: "REF_IDENTITY_CHANGED"},
+		{Path: "users[0]", Code: "REF_IDENTITY_CHANGED"},
+	}, errs)
+	assert.Equal(t, before, companyFootprint(t, first.CompanyID, first.ImportID))
+}
+
+// Field yang diubah di platform sesudah run sebelumnya tidak ditimpa; field lain tetap disamakan (R7).
+func TestImport_Apply_PlatformEditKept(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	ctx := context.Background()
+	_, err := testSrv.DB.ExecContext(ctx, `UPDATE branches SET name = 'Diubah Admin' WHERE id = $1`, first.Refs.Branches["31"])
+	require.NoError(t, err)
+
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		m["company"].(map[string]any)["name"] = "Toko Maju Jaya"
+		branches := m["branches"].([]any)
+		branches[0].(map[string]any)["name"] = "Pusat Baru"
+		branches[1].(map[string]any)["name"] = "Bandung Kota"
+		branches[1].(map[string]any)["timezone"] = "Asia/Makassar"
+		role := m["roles"].([]any)[0].(map[string]any)
+		role["description"] = "Kasir toko"
+		role["permissions"] = []any{map[string]any{"code": "sales.create", "scope_type": "branch"}}
+	}), 200)
+
+	assert.Equal(t, map[string]int{"updated": 1, "unchanged": 0}, got.Counts["company"])
+	assert.Equal(t, map[string]int{"created": 0, "updated": 1, "unchanged": 2, "missing_kept": 0}, got.Counts["branches"])
+	assert.Equal(t, 1, got.Counts["roles"]["updated"])
+	assert.Contains(t, got.Warnings, importWarning{Path: "branches[0].name", Code: "IMPORT_PLATFORM_CHANGED_KEPT"})
+
+	var company, pusat, bandung, tz string
+	require.NoError(t, testSrv.DB.QueryRowContext(ctx, `SELECT name FROM companies WHERE id = $1`, first.CompanyID).Scan(&company))
+	require.NoError(t, testSrv.DB.QueryRowContext(ctx, `SELECT name FROM branches WHERE id = $1`, first.Refs.Branches["31"]).Scan(&pusat))
+	require.NoError(t, testSrv.DB.QueryRowContext(ctx, `SELECT name, timezone FROM branches WHERE id = $1`, first.Refs.Branches["32"]).Scan(&bandung, &tz))
+	assert.Equal(t, "Toko Maju Jaya", company)
+	assert.Equal(t, "Diubah Admin", pusat, "nilai platform menang")
+	assert.Equal(t, "Bandung Kota", bandung)
+	assert.Equal(t, "Asia/Makassar", tz)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM role_permissions WHERE role_id = $1`, first.Refs.Roles["7"]))
+
+	// Event hanya untuk perubahan nyata, ber-origin; satu ringkasan per run yang mengubah data.
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND event_type = 'branch.updated'
+		AND payload->>'origin' = 'import'`, first.CompanyID))
+	assert.Equal(t, 1, countEvents(t, "company.updated", first.CompanyID))
+	assert.Equal(t, 2, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND event_type = 'role.permissions_changed'
+		AND payload->>'origin' = 'import' AND payload->>'id' = $2`, first.CompanyID, first.Refs.Roles["7"]),
+		"satu saat dibuat, satu saat disamakan")
+	assert.Equal(t, 2, countEvents(t, "company.imported", first.CompanyID))
+
+	// Run berikutnya dengan nilai yang sama tidak menulis lagi; peringatan tetap muncul.
+	again := mustImport(t, s, nextRun(t, m, nil), 200)
+	assert.Equal(t, 0, again.Counts["branches"]["updated"])
+	assert.Contains(t, again.Warnings, importWarning{Path: "branches[0].name", Code: "IMPORT_PLATFORM_CHANGED_KEPT"})
+	assert.Equal(t, 2, countEvents(t, "company.imported", first.CompanyID))
+}
+
+// Bundle lebih tua dari run terakhir ditolak; data tidak mundur (R8).
+func TestImport_Apply_StaleBundle(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
 	mustImport(t, s, raw, 201)
 
-	m["company"].(map[string]any)["name"] = "Nama Baru"
-	changed, err := json.Marshal(m)
-	require.NoError(t, err)
-	w := testSrv.POSTRaw(importPath(s.id), changed, s.svc)
-	require.Equal(t, 409, w.Code, w.Body.String())
-	code, _ := importErrors(t, w.Body.Bytes())
-	assert.Equal(t, "IMPORT_IN_PROGRESS", code)
-
+	m["company"].(map[string]any)["name"] = "Nama Lama"
 	m["source"].(map[string]any)["exported_at"] = "2020-01-01T00:00:00Z"
 	stale, err := json.Marshal(m)
 	require.NoError(t, err)
-	w = testSrv.POSTRaw(importPath(s.id), stale, s.svc)
+	w := testSrv.POSTRaw(importPath(s.id), stale, s.svc)
 	require.Equal(t, 409, w.Code, w.Body.String())
-	code, _ = importErrors(t, w.Body.Bytes())
+	code, _ := importErrors(t, w.Body.Bytes())
 	assert.Equal(t, "IMPORT_STALE", code)
+}
+
+// Cabang, role, dan user yang hilang dari bundle tidak dihapus (ID5).
+func TestImport_Apply_EntityMissingKept(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		m["branches"] = m["branches"].([]any)[:2]
+		m["roles"] = m["roles"].([]any)[:2]
+		m["users"] = m["users"].([]any)[:4]
+	}), 200)
+	assert.Equal(t, 1, got.Counts["branches"]["missing_kept"])
+	assert.Equal(t, 1, got.Counts["roles"]["missing_kept"])
+	assert.Equal(t, 1, got.Counts["users"]["missing_kept"])
+	for _, key := range []string{"branches", "roles", "users"} {
+		assert.Contains(t, got.Warnings, importWarning{Path: key, Code: "IMPORT_ENTITY_MISSING_KEPT"})
+	}
+	assert.Equal(t, 3, countRows(t, `SELECT COUNT(*) FROM branches WHERE company_id = $1 AND deleted_at IS NULL`, first.CompanyID))
+	assert.Equal(t, 3, countRows(t, `SELECT COUNT(*) FROM roles WHERE company_id = $1 AND deleted_at IS NULL`, first.CompanyID))
+	assert.Equal(t, first.Refs.Users, got.Refs.Users, "pemetaan dipertahankan")
+}
+
+// Penugasan milik impor disamakan penuh; penugasan dari platform (company_admin owner) tidak disentuh.
+func TestImport_Apply_AssignmentsConverge(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	sari, budi := first.Refs.Users["102"], first.Refs.Users["101"]
+
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		as := m["assignments"].([]any)
+		as = append(as[:2], as[3:]...) // Sari tidak lagi kasir di Bandung
+		as = append(as, map[string]any{"user_ref": "101", "role": map[string]any{"ref": "7"},
+			"scope_values": map[string]any{"branch": map[string]any{"ref": "31"}}})
+		m["assignments"] = as
+	}), 200)
+	assert.Equal(t, map[string]int{"created": 1, "removed": 1, "unchanged": 3}, got.Counts["assignments"])
+
+	kasir := first.Refs.Roles["7"]
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM user_role_assignments WHERE user_id = $1 AND role_id = $2
+		AND scope_values->>'branch' = $3`, sari, kasir, first.Refs.Branches["32"]))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM user_role_assignments WHERE user_id = $1 AND role_id = $2`, budi, kasir))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+		WHERE ura.company_id = $1 AND ura.user_id = $2 AND r.code = 'company_admin'`, first.CompanyID, budi))
+	assert.Equal(t, 4, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1 AND entity_type = 'assignment'`, first.ImportID))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND event_type = 'role_assignment.deleted'
+		AND payload->>'origin' = 'import'`, first.CompanyID))
+}
+
+// Entitas yang dihapus / ditutup di platform tidak dihidupkan kembali (R17).
+func TestImport_Apply_PlatformGone(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	ctx := context.Background()
+	_, err := testSrv.DB.ExecContext(ctx, `UPDATE branches SET deleted_at = now() WHERE id = $1`, first.Refs.Branches["32"])
+	require.NoError(t, err)
+
+	// Penugasan baru ke cabang yang sudah dihapus ditolak.
+	w := testSrv.POSTRaw(importPath(s.id), nextRun(t, m, func(m map[string]any) {
+		m["assignments"] = append(m["assignments"].([]any), map[string]any{"user_ref": "101", "role": map[string]any{"ref": "7"},
+			"scope_values": map[string]any{"branch": map[string]any{"ref": "32"}}})
+	}), s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{{Path: "assignments[4].scope_values.branch", Code: "REF_PLATFORM_GONE"}}, errs)
+
+	// Tanpa rujukan baru: diterima dengan peringatan, cabang tetap terhapus.
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		m["assignments"] = m["assignments"].([]any)[:4]
+		m["branches"].([]any)[1].(map[string]any)["name"] = "Bandung Lagi"
+	}), 200)
+	assert.Contains(t, got.Warnings, importWarning{Path: "branches[1]", Code: "REF_PLATFORM_GONE"})
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM branches WHERE id = $1 AND deleted_at IS NOT NULL`, first.Refs.Branches["32"]))
+
+	// Company yang ditutup ditolak.
+	_, err = testSrv.DB.ExecContext(ctx, `UPDATE companies SET status = 'closed' WHERE id = $1`, first.CompanyID)
+	require.NoError(t, err)
+	w = testSrv.POSTRaw(importPath(s.id), nextRun(t, m, nil), s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs = importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{{Path: "company", Code: "REF_PLATFORM_GONE"}}, errs)
+}
+
+// Status member disamakan lewat aturan transisi biasa; owner dapat dipindah dalam satu run.
+func TestImport_Apply_MemberStatusSynced(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		m["owners"] = []any{"102"}
+		bundleUser(m, 0)["member_status"] = "suspended" // Budi: owner lama
+		bundleUser(m, 2)["member_status"] = "active"    // Andi: suspended → active
+		bundleUser(m, 3)["member_status"] = "active"    // Dewi: invited → active butuh persetujuan
+		bundleUser(m, 1)["name"] = "Sari Baru"          // akun tidak diubah
+	}), 200)
+	assert.Equal(t, 2, got.Counts["users"]["updated"])
+	assert.Contains(t, got.Warnings, importWarning{Path: "users[3].member_status", Code: "IMPORT_FIELD_IGNORED"})
+	assert.Contains(t, got.Warnings, importWarning{Path: "users[1].name", Code: "IMPORT_FIELD_IGNORED"})
+
+	statuses := map[string]string{}
+	for _, ref := range []string{"101", "102", "103", "104"} {
+		var st string
+		require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM company_members
+			WHERE company_id = $1 AND user_id = $2`, first.CompanyID, first.Refs.Users[ref]).Scan(&st))
+		statuses[ref] = st
+	}
+	assert.Equal(t, map[string]string{"101": "suspended", "102": "active", "103": "active", "104": "invited"}, statuses)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+		WHERE ura.company_id = $1 AND ura.user_id = $2 AND r.code = 'company_admin'`, first.CompanyID, first.Refs.Users["102"]))
+	var name string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM users WHERE id = $1`, first.Refs.Users["102"]).Scan(&name))
+	assert.Equal(t, "Sari", name)
+}
+
+// Jalan ulang tidak boleh meninggalkan company tanpa company_admin aktif (R23).
+func TestImport_Apply_LastOwnerProtected(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	// Owner pengganti disuspend di platform: pemberian company_admin padanya tidak menghasilkan admin aktif.
+	_, err := testSrv.DB.ExecContext(context.Background(), `UPDATE company_members SET status = 'suspended'
+		WHERE company_id = $1 AND user_id = $2`, first.CompanyID, first.Refs.Users["102"])
+	require.NoError(t, err)
+
+	w := testSrv.POSTRaw(importPath(s.id), nextRun(t, m, func(m map[string]any) {
+		m["owners"] = []any{"102"}
+		bundleUser(m, 0)["member_status"] = "suspended"
+	}), s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{{Path: "users[0].member_status", Code: "OWNER_NOT_ACTIVE"}}, errs)
+	var st string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM company_members
+		WHERE company_id = $1 AND user_id = $2`, first.CompanyID, first.Refs.Users["101"]).Scan(&st))
+	assert.Equal(t, "active", st)
 }
 
 // Akun yang identifier-nya sudah ada tidak diubah dan masuk sebagai invited (K9); platform admin dengan

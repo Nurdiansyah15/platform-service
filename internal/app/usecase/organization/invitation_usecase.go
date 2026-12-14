@@ -161,22 +161,27 @@ func (uc *CompanyMemberUseCase) ResendInvitation(ctx context.Context, actor *pri
 // saveStatus menyimpan perubahan status beserta akibatnya (panggil di dalam transaksi): tidak
 // active → sesi dilepas dari company; dikeluarkan → role dihapus; event ditulis.
 func (uc *CompanyMemberUseCase) saveStatus(ctx context.Context, m *entity.CompanyMember, now time.Time) error {
-	if err := uc.deps.Members.Save(ctx, m); err != nil {
+	return saveMemberStatus(ctx, uc.deps, m, now)
+}
+
+// saveMemberStatus — isi saveStatus, dipakai juga ImportWriter.
+func saveMemberStatus(ctx context.Context, deps OrganizationDeps, m *entity.CompanyMember, now time.Time) error {
+	if err := deps.Members.Save(ctx, m); err != nil {
 		return err
 	}
 	if !m.IsActive() {
-		if err := uc.deps.Sessions.DetachCompany(ctx, m.CompanyID, &m.UserID); err != nil {
+		if err := deps.Sessions.DetachCompany(ctx, m.CompanyID, &m.UserID); err != nil {
 			return err
 		}
 	}
 	eventType := event.TypeCompanyMemberUpdated
 	if m.IsRemoved() {
-		if err := uc.deps.RoleAssignments.DeleteByMember(ctx, m.CompanyID, m.UserID); err != nil {
+		if err := deps.RoleAssignments.DeleteByMember(ctx, m.CompanyID, m.UserID); err != nil {
 			return err
 		}
 		eventType = event.TypeCompanyMemberRemoved
 	}
-	return uc.deps.Outbox.Append(ctx, memberEvent(eventType, m, now))
+	return deps.Outbox.Append(ctx, memberEvent(eventType, m, now))
 }
 
 // inviterOf — user pengundang; token service tidak punya user.

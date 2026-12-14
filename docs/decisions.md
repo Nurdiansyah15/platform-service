@@ -110,6 +110,10 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F3 | Akun lama yang `inactive` di bundle tidak dibuatkan keanggotaan, ref tetap dicatat (2026-12-14) | Tidak menambah akses yang tidak dipakai; jalan ulang tetap mengenali user itu |
 | F3 | Minimal satu owner berakhir `active` (2026-12-14) | Company hasil impor selalu punya admin yang bisa masuk |
 | F3 | Slug kosong diturunkan dari nama dengan akhiran `-n` (2026-12-14) | Solution tanpa konsep slug tetap bisa impor tanpa bentrok |
+| F4 | Jalan ulang tidak mengubah akun user; hanya status keanggotaan yang disamakan (2026-12-14) | Sesudah dibuat, akun milik user; nama yang diubah user tidak ditimpa sumber |
+| F4 | Owner, `active_branches`, dan langganan hanya ditambah/dibuat oleh impor, tidak dicabut (2026-12-14) | Pencabutan hak admin, cabang, atau langganan terlalu berisiko dilakukan otomatis; dikelola lewat console |
+| F4 | Penugasan milik impor disamakan penuh, tetapi yang sudah dicabut di platform tidak dibuat ulang (2026-12-14) | Bundle pemilik penugasan yang dibuatnya; keputusan platform tetap menang |
+| F4 | Status member hanya lewat transisi biasa, tanpa override (2026-12-14) | Impor tidak dapat mengaktifkan undangan atau memasukkan kembali member tanpa persetujuan pemilik akun |
 
 ## Event dan teknis
 

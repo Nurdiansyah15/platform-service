@@ -88,12 +88,22 @@ const (
 	PermissionDeprecated      FieldCode = "PERMISSION_DEPRECATED"
 	RoleForeign               FieldCode = "ROLE_FOREIGN"
 	IdentifierAccountConflict FieldCode = "IDENTIFIER_ACCOUNT_CONFLICT"
+	// RefIdentityChanged — ref yang sudah dipetakan kini membawa identitas lain (code, identifier): id
+	// lokal dipakai ulang di sumber (R5).
+	RefIdentityChanged FieldCode = "REF_IDENTITY_CHANGED"
+	// RefPlatformGone — entitas yang dipetakan sudah dihapus / ditutup di platform (R17). Galat untuk
+	// company dan rujukan baru; peringatan untuk entitas itu sendiri.
+	RefPlatformGone FieldCode = "REF_PLATFORM_GONE"
 )
 
 // Peringatan: tidak menolak impor, dikembalikan di respons sukses.
 const (
 	WarnUserExistingInvited FieldCode = "IMPORT_USER_EXISTING_INVITED"
 	WarnFieldIgnored        FieldCode = "IMPORT_FIELD_IGNORED"
+	// WarnPlatformChangedKept — field diubah di platform sesudah run sebelumnya; nilai platform dipertahankan (R7).
+	WarnPlatformChangedKept FieldCode = "IMPORT_PLATFORM_CHANGED_KEPT"
+	// WarnEntityMissingKept — entitas dari run sebelumnya tidak ada lagi di bundle; tidak dihapus (ID5).
+	WarnEntityMissingKept FieldCode = "IMPORT_ENTITY_MISSING_KEPT"
 )
 
 // SchemaVersion1 — satu-satunya versi bundle yang dikenal.
@@ -129,7 +139,8 @@ var FieldCodes = []FieldCode{
 	BranchNotActive, RoleCodeDuplicate, PermissionDuplicate, ScopeValuesIncomplete, AssignmentUserNotActive,
 	AssignmentDuplicate, PeriodInvalid, SlugTaken, PlanUnknown, CycleUnknown, SubscriptionRequired,
 	SubscriptionLiveExists, SeatLimitReached, BranchLimitReached, PermissionUnknown, PermissionDeprecated, RoleForeign,
-	IdentifierAccountConflict, WarnUserExistingInvited, WarnFieldIgnored,
+	IdentifierAccountConflict, RefIdentityChanged, RefPlatformGone, WarnUserExistingInvited, WarnFieldIgnored,
+	WarnPlatformChangedKept, WarnEntityMissingKept,
 }
 
 // TranslationKey — key locales untuk kode galat per path.

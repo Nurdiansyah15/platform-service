@@ -41,22 +41,32 @@ type OrgWriter interface {
 	CreateBranch(ctx context.Context, b *orgentity.Branch) error
 	CreateAccountMember(ctx context.Context, u *userentity.User, m *orgentity.CompanyMember) error
 	AddMember(ctx context.Context, m *orgentity.CompanyMember) error
+	LockCompany(ctx context.Context, id string) (*orgentity.Company, error)
+	UpdateCompany(ctx context.Context, c *orgentity.Company) error
+	FindBranch(ctx context.Context, id string) (*orgentity.Branch, error)
+	UpdateBranch(ctx context.Context, b *orgentity.Branch) error
+	MemberForUpdate(ctx context.Context, companyID, userID string) (*orgentity.CompanyMember, error)
+	SaveMemberStatus(ctx context.Context, m *orgentity.CompanyMember, now time.Time) error
 }
 
 // RoleCreator — role.RoleUseCase.
 type RoleCreator interface {
 	CreateCompanyRoleForImport(ctx context.Context, p roleentity.NewRoleParams, perms []roleentity.PermissionInput) (*roleentity.Role, error)
+	LoadCompanyRoleForImport(ctx context.Context, roleID string) (*roleentity.Role, map[string]string, error)
+	UpdateCompanyRoleForImport(ctx context.Context, r *roleentity.Role, name, description *string, perms []roleentity.PermissionInput) error
 }
 
 // RoleAssigner — authz.AuthzUseCase.
 type RoleAssigner interface {
 	AssignForImport(ctx context.Context, actor *principal.Principal, companyID, userID, roleID string, values, labels map[string]string) (string, bool, error)
+	RevokeForImport(ctx context.Context, actor *principal.Principal, companyID, assignmentID string) (bool, error)
 }
 
 // CompanyAdminGranter — authz.CompanyAdminGranter.
 type CompanyAdminGranter interface {
 	LockCompanyAdminRole(ctx context.Context) (bool, error)
 	GrantCompanyAdmin(ctx context.Context, companyID, userID string, now time.Time) error
+	EnsureNotLast(ctx context.Context, companyID, userID string) error
 }
 
 // SubscriptionCreator — subscription.SubscriptionUseCase.
@@ -143,12 +153,12 @@ func (uc *ImportUseCase) Apply(ctx context.Context, actor *principal.Principal, 
 		existing, err := uc.deps.Imports.FindLiveByKey(ctx, sol.ID, b.Source.Instance, b.Company.Ref)
 		switch {
 		case err == nil:
-			resp, err = uc.rerun(ctx, existing, b)
+			resp, err = uc.rerun(ctx, actor, who, sol, existing, b)
 			return err
 		case !isDomainCode(err, constant.CodeImportNotFound):
 			return err
 		}
-		a := newApplier(uc, actor, who, sol, b)
+		a := newApplier(uc, actor, who, sol, b, nil)
 		if resp, err = a.run(ctx); err != nil {
 			return err
 		}
@@ -161,9 +171,11 @@ func (uc *ImportUseCase) Apply(ctx context.Context, actor *principal.Principal, 
 	return resp, created, nil
 }
 
-// rerun — kunci impor sudah punya impor live. Bundle identik = replay; selain itu jalan ulang belum
-// didukung (F4) dan ditolak tanpa menulis.
-func (uc *ImportUseCase) rerun(ctx context.Context, i *entity.Import, b vo.Bundle) (*dto.ImportResponse, error) {
+// rerun — kunci impor sudah punya impor live. Bundle identik dengan run terakhir = replay (tanpa tulis,
+// tanpa event, ID2); selain itu bundle disamakan per ref (ID3) selama impor applied dan exported_at tidak
+// mundur (R8).
+func (uc *ImportUseCase) rerun(ctx context.Context, actor *principal.Principal, who entity.Actor, sol *solutionentity.Solution,
+	i *entity.Import, b vo.Bundle) (*dto.ImportResponse, error) {
 	if i.IsReplay(b.Hash()) {
 		resp, err := uc.response(ctx, i)
 		if err != nil {
@@ -175,7 +187,7 @@ func (uc *ImportUseCase) rerun(ctx context.Context, i *entity.Import, b vo.Bundl
 	if err := i.EnsureCanRun(b.Source.ExportedAt); err != nil {
 		return nil, err
 	}
-	return nil, domainerr.New(constant.CodeImportInProgress)
+	return newApplier(uc, actor, who, sol, b, i).run(ctx)
 }
 
 // Get mengambil ringkasan impor beserta run terakhir dan pemetaan ref.

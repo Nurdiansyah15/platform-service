@@ -390,5 +390,9 @@
   "import.ROLE_FOREIGN": "The role does not exist or is not a system role of this solution.",
   "import.IDENTIFIER_ACCOUNT_CONFLICT": "This user's identifiers match more than one platform account.",
   "import.IMPORT_USER_EXISTING_INVITED": "The account already exists on the platform; added as invited.",
-  "import.IMPORT_FIELD_IGNORED": "This field is ignored."
+  "import.IMPORT_FIELD_IGNORED": "This field is ignored.",
+  "import.REF_IDENTITY_CHANGED": "This ref was imported earlier with a different identity (code or identifier); a reused local id is not accepted.",
+  "import.REF_PLATFORM_GONE": "The platform entity mapped to this ref has been deleted or closed.",
+  "import.IMPORT_PLATFORM_CHANGED_KEPT": "This field was changed on the platform after the previous run; the platform value is kept.",
+  "import.IMPORT_ENTITY_MISSING_KEPT": "Entities from a previous run are missing from the bundle; they are kept on the platform."
 }

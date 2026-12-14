@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"platform-service/internal/app/principal"
+	"platform-service/internal/domain/authz/constant"
 )
 
 // AssignForImport memberi role ke member hasil impor solution (usecase solutionimport) lewat jalur
@@ -29,4 +30,31 @@ func (uc *AuthzUseCase) AssignForImport(ctx context.Context, actor *principal.Pr
 		return "", false, err
 	}
 	return a.ID, true, nil
+}
+
+// RevokeForImport mencabut penugasan milik impor yang tidak ada lagi di bundle, lewat jalur pencabutan
+// biasa (kunci member, event). Sudah tidak ada (dicabut di platform, member dikeluarkan) → false.
+// Penugasan company lain tidak disentuh.
+func (uc *AuthzUseCase) RevokeForImport(ctx context.Context, actor *principal.Principal, companyID, assignmentID string) (bool, error) {
+	a, err := uc.deps.Assignments.FindByID(ctx, assignmentID)
+	if err != nil {
+		if isDomainCode(err, constant.CodeAssignmentNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	if a.CompanyID != companyID {
+		return false, nil
+	}
+	if err := uc.lockMemberIfAny(ctx, a.CompanyID, a.UserID); err != nil {
+		return false, err
+	}
+	current, err := uc.deps.Assignments.FindByID(ctx, assignmentID)
+	if err != nil {
+		if isDomainCode(err, constant.CodeAssignmentNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, uc.revoke(ctx, actor, current)
 }
