@@ -27,10 +27,13 @@ const (
 	ScopeCatalogSync      = "catalog:sync"
 	ScopeEventsRead       = "events:read"
 	ScopeLicenseRead      = "license:read"
+	// ScopeOrgImport — impor company dari solution standalone (docs/domain/solution-import.md). Hak besar:
+	// diberikan platform admin hanya selama masa migrasi.
+	ScopeOrgImport = "org:import"
 )
 
 // AllScopes adalah seluruh scope yang dikenal, urut sesuai spec.
 var AllScopes = []string{
 	ScopeUsersRead, ScopeUsersWrite, ScopeOrgRead, ScopeOrgWrite, ScopeAuthzCheck, ScopeRolesWrite,
-	ScopeEntitlementsRead, ScopeUsageWrite, ScopeCatalogSync, ScopeEventsRead, ScopeLicenseRead,
+	ScopeEntitlementsRead, ScopeUsageWrite, ScopeCatalogSync, ScopeEventsRead, ScopeLicenseRead, ScopeOrgImport,
 }

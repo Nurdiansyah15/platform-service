@@ -375,5 +375,20 @@
   "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "Ref atau entitas platform sudah dipetakan ke pasangan lain.",
   "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX": "Kunci impor hanya dapat diambil di dalam transaksi.",
   "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED": "Gagal menyimpan data impor.",
-  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Gagal memuat data impor."
+  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Gagal memuat data impor.",
+  "DOMAIN_SOLUTION_IMPORT_FORBIDDEN": "Tidak boleh mengimpor ke solution ini.",
+  "DOMAIN_SOLUTION_IMPORT_ACTIVATE_FORBIDDEN": "existing_accounts: activate hanya untuk platform admin.",
+  "import.SLUG_TAKEN": "Slug company sudah dipakai.",
+  "import.PLAN_UNKNOWN": "Plan tidak ada atau tidak aktif di solution ini.",
+  "import.CYCLE_UNKNOWN": "Siklus tidak ada atau tidak aktif di plan ini.",
+  "import.SUBSCRIPTION_REQUIRED": "Solution ini mewajibkan langganan.",
+  "import.SUBSCRIPTION_LIVE_EXISTS": "Company sudah punya langganan yang berjalan di solution ini.",
+  "import.SEAT_LIMIT_REACHED": "Jumlah pengguna melewati batas paket.",
+  "import.BRANCH_LIMIT_REACHED": "Jumlah cabang aktif melewati batas paket.",
+  "import.PERMISSION_UNKNOWN": "Permission tidak ada di katalog solution.",
+  "import.PERMISSION_DEPRECATED": "Permission sudah deprecated.",
+  "import.ROLE_FOREIGN": "Role tidak ada atau bukan role sistem solution ini.",
+  "import.IDENTIFIER_ACCOUNT_CONFLICT": "Identifier user ini cocok dengan lebih dari satu akun platform.",
+  "import.IMPORT_USER_EXISTING_INVITED": "Akun sudah ada di platform; ditambahkan sebagai invited.",
+  "import.IMPORT_FIELD_IGNORED": "Field ini diabaikan."
 }

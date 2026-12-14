@@ -11,6 +11,7 @@ import (
 	entevent "platform-service/internal/domain/entitlement/event"
 	orgevent "platform-service/internal/domain/organization/event"
 	roleevent "platform-service/internal/domain/role/event"
+	importevent "platform-service/internal/domain/solutionimport/event"
 	subevent "platform-service/internal/domain/subscription/event"
 	userevent "platform-service/internal/domain/user/event"
 )
@@ -87,6 +88,11 @@ func entryOf(ev port.OutboxEvent) port.AuditEntry {
 	case subevent.SubscriptionAddonPayload:
 		e.TargetType, e.TargetID = constant.TargetSubscription, p.SubscriptionID
 		e.Metadata = map[string]any{"addon_id": p.AddonID, "quantity": p.Quantity, "status": p.Status}
+	case importevent.CompanyImportedPayload:
+		// Ringkasan run impor (satu catatan per run): ref lokal dan jumlah, tanpa identifier.
+		e.TargetType, e.TargetID = constant.TargetCompany, p.CompanyID
+		e.Metadata = map[string]any{"import_id": p.ImportID, "source_system": p.SourceSystem, "source_instance": p.SourceInstance,
+			"company_ref": p.CompanyRef, "mode": p.Mode, "run": p.Run, "counts": p.Counts}
 	}
 	return e
 }

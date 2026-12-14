@@ -33,6 +33,7 @@ const SCOPE_HELP: Record<string, string> = {
   'catalog:sync': 'Sinkron katalog permission',
   'events:read': 'Baca event',
   'license:read': 'Baca license (on-prem)',
+  'org:import': 'Impor company dari solution standalone (hanya selama migrasi)',
 }
 const scopeItems = SERVICE_SCOPES.map(s => ({ label: s, value: s, description: SCOPE_HELP[s] }))
 

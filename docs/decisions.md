@@ -106,6 +106,10 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F0 | User tanpa identifier sah ditolak; solution yang mengisi username (2026-12-14) | Aturan pembuatan nama tetap di solution yang mengenal datanya |
 | F0 | Impor sinkron dengan batas ukuran, tanpa job asinkron di v1 (2026-12-14) | Cukup untuk ukuran company yang diketahui; asinkron dibuat bila ada yang butuh |
 | F0 | Revert ditolak bila sudah ada aktivitas lain setelah impor (2026-12-14) | Revert tidak menghapus data yang sudah dipakai |
+| F3 | Impor tidak mengirim email aktivasi maupun undangan (2026-12-14) | Pindah sistem tidak membanjiri user dengan email; aktivasi dikirim lewat jalur biasa bila perlu |
+| F3 | Akun lama yang `inactive` di bundle tidak dibuatkan keanggotaan, ref tetap dicatat (2026-12-14) | Tidak menambah akses yang tidak dipakai; jalan ulang tetap mengenali user itu |
+| F3 | Minimal satu owner berakhir `active` (2026-12-14) | Company hasil impor selalu punya admin yang bisa masuk |
+| F3 | Slug kosong diturunkan dari nama dengan akhiran `-n` (2026-12-14) | Solution tanpa konsep slug tetap bisa impor tanpa bentrok |
 
 ## Event dan teknis
 

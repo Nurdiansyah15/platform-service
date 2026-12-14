@@ -89,6 +89,18 @@ func (r *PostgresSolutionRepository) LockCatalog(ctx context.Context, id string)
 	return nil
 }
 
+func (r *PostgresSolutionRepository) ShareCatalog(ctx context.Context, id string) error {
+	var found string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `SELECT id FROM solutions WHERE id = $1 FOR SHARE`, id).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domainerr.New(constant.CodeSolutionNotFound)
+	}
+	if err != nil {
+		return domainerr.Wrap(constant.CodeSolutionQueryFailed, err)
+	}
+	return nil
+}
+
 func (r *PostgresSolutionRepository) ListLaunchable(ctx context.Context) ([]*entity.Solution, error) {
 	return r.list(ctx, `SELECT `+solutionColumns+` FROM solutions WHERE status = 'active' AND launch_url IS NOT NULL ORDER BY name, id`)
 }

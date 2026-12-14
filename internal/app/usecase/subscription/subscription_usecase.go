@@ -133,6 +133,11 @@ func (uc *SubscriptionUseCase) lockForCreate(ctx context.Context, companyID stri
 // create menyimpan subscription baru beserta trial, snapshot, role turunan company_admin, dan event.
 // Panggil setelah lockForCreate.
 func (uc *SubscriptionUseCase) create(ctx context.Context, p entity.NewSubscriptionParams, now time.Time) (*entity.Subscription, error) {
+	return uc.createWith(ctx, p, now, true)
+}
+
+// createWith — create; fill = false bila pemanggil sendiri yang memilih cabang aktif (impor).
+func (uc *SubscriptionUseCase) createWith(ctx context.Context, p entity.NewSubscriptionParams, now time.Time, fill bool) (*entity.Subscription, error) {
 	s, err := entity.NewSubscription(p, now)
 	if err != nil {
 		return nil, err
@@ -151,8 +156,10 @@ func (uc *SubscriptionUseCase) create(ctx context.Context, p entity.NewSubscript
 	if err := uc.deps.CompanyAdmin.GrantForSubscription(ctx, s.CompanyID, s.SolutionID, now); err != nil {
 		return nil, err
 	}
-	if err := uc.deps.Branches.Fill(ctx, s.CompanyID, s.SolutionID); err != nil {
-		return nil, err
+	if fill {
+		if err := uc.deps.Branches.Fill(ctx, s.CompanyID, s.SolutionID); err != nil {
+			return nil, err
+		}
 	}
 	return s, uc.deps.Outbox.Append(ctx,
 		subscriptionEvent(event.TypeSubscriptionCreated, s, "", ""),

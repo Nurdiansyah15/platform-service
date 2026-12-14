@@ -55,6 +55,27 @@ func (r *PostgresCompanyRepository) Lock(ctx context.Context, id string) error {
 	return nil
 }
 
+func (r *PostgresCompanyRepository) SlugsWithPrefix(ctx context.Context, base string) ([]string, error) {
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx,
+		`SELECT slug FROM companies WHERE slug = $1 OR starts_with(slug, $1 || '-')`, base)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeCompanyQueryFailed, err)
+	}
+	return out, nil
+}
+
 func (r *PostgresCompanyRepository) FindByID(ctx context.Context, id string) (*entity.Company, error) {
 	var (
 		c            entity.Company

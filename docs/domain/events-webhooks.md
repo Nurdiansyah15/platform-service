@@ -15,7 +15,7 @@ Klaim memakai `FOR UPDATE SKIP LOCKED` dan lease, sehingga worker aman dijalanka
 | Grup | Ditulis saat ini | Terdaftar, belum ditulis |
 |---|---|---|
 | User | `user.updated`, `user.status_changed`, `user.sessions_revoked` | — |
-| Company | `company.created`, `.updated` | `company.deleted` |
+| Company | `company.created`, `.updated`, `company.imported` (ber-`solution_id`: hanya ke solution pengimpor) | `company.deleted` |
 | Member | `company_member.added`, `.updated`, `.removed` | — |
 | Branch | `branch.created`, `.updated`, `.deleted` | — |
 | Cabang solution | `solution_branch.activated`, `.deactivated` (ber-`solution_id`: hanya ke solution itu) | — |
@@ -88,6 +88,7 @@ Kirim ulang yang bersamaan menang atas penghapusan. Setelah dihapus, event tidak
 | `user.*` | `user_id`, `email`, `phone`, `username` (masing-masing boleh null), `name`, `status`, `is_platform_admin`, `updated_at` |
 | `user.sessions_revoked` | `user_id`, `session_ids`, `reason`, `revoked_at` |
 | `company.*` | `id`, `slug`, `name`, `status`, `timezone`, `updated_at` |
+| `company.imported` | `import_id`, `solution_id`, `company_id`, `source_system`, `source_instance`, `company_ref`, `mode`, `run`, `counts`, `occurred_at` |
 | `company_member.*` | `company_id`, `user_id`, `status`, `joined_at`. `added` juga dikirim untuk undangan: baca `status`, jangan menganggap `added` = aktif |
 | `branch.*` | `id`, `company_id`, `code`, `name`, `status`, `timezone`, `updated_at` |
 | `subscription.*` | `id`, `company_id`, `solution_id`, `plan_id`, `status`, `previous_plan_id`, `previous_status`, `updated_at` |
@@ -96,6 +97,7 @@ Kirim ulang yang bersamaan menang atas penghapusan. Setelah dihapus, event tidak
 | `role.*` | `id`, `solution_id`, `company_id`, `code`, `name`, `is_system`, `updated_at`; `permissions` (`[{code, scope_type}]`) pada `role.permissions_changed` |
 | `role_assignment.*` | `id`, `company_id`, `user_id`, `role_id`, `role_code`, `solution_id`, `scope_values`, `scope_labels`, `created_at` |
 
+- Event yang ditulis oleh [impor solution](solution-import.md) membawa tambahan `origin: "import"` dan `import_id` di payload. Field lain tidak berubah; key yang sudah ada tidak ditimpa. Event impor tetap ikut dikirim seperti event biasa, jadi penerima dapat mengabaikan event ber-`origin` yang ia hasilkan sendiri.
 - Penerima memakai `updated_at`, bila ada, untuk mengabaikan event yang lebih lama.
 - `entitlement.changed` dipicu perubahan snapshot, status atau jadwal langganan, override, dan habisnya masa tenggang.
 - Spec awal memuat `company.status_changed`; event itu tidak ada di katalog, dan perubahan status company memakai `company.updated`.

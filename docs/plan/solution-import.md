@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F2 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F3–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F3 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F4–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -459,6 +459,13 @@ Tujuan: satu company standalone bisa diimpor sekali, lengkap dan atomik. Jalan u
 | F3.6 | `GET /import-schemas/1` menyajikan file skema F0.3 (embed) | sama |
 
 Test (`solution_import_handler_test.go`): `Unauthenticated`, `Forbidden` (tanpa `org:import`, solution lain, user biasa), `InvalidPayload` (setiap fixture `invalid/*` lewat HTTP → path + kode), `TooLarge`, `Duplicate` (slug eksplisit, identifier sudah ada → `invited`), sukses `valid/full.json` (cek SQL: jumlah baris per tabel, `external_refs`, member status, `company_admin` + role solution ber-`grant_to_company_admin`, langganan dengan periode bundle, cabang aktif), login `POST /auth/login` dengan password asli dari hash `$2y$`, event ber-`origin`, satu audit ringkasan, atomik (galat di langkah terakhir → nol baris di semua tabel). Selesai bila: semua hijau, `docs/reference/api.md` memuat dua endpoint.
+
+Hasil F3 (2026-12-14):
+- Endpoint `POST /solutions/{sid}/imports` (201 baru, 200 replay), `GET …/imports/{id}`, `GET /import-schemas/{version}` (skema di-embed di `domain/solutionimport/schema`, diuji sama dengan salinan docs). Scope `org:import` di katalog scope client dan console.
+- Jalur impor di domain lain, tanpa menduplikasi aturan: `organization.ImportWriter` (company/cabang/akun+member tanpa `password_history`), `RoleUseCase.CreateCompanyRoleForImport`, `AuthzUseCase.AssignForImport` (kunci member, gate, `Seats.Reserve`), `SubscriptionUseCase.CreateForImport` (`lockForCreate` → `createWith`, `Fill` cabang hanya bila `active_branches` kosong). Prasyarat baru: `SolutionRepository.ShareCatalog`, `CompanyRepository.SlugsWithPrefix`.
+- `origin`/`import_id` lewat context (`port.WithEventOrigin`), digabungkan outbox Postgres ke payload objek tanpa menimpa key. `company.imported` ber-`solution_id` sehingga routing yang ada sudah mengirimnya hanya ke solution pengimpor; `eventRoutedToSolution` tidak diubah.
+- Keputusan baru: impor tidak mengirim email (aktivasi/undangan); akun lama berstatus `inactive` di bundle tidak dibuatkan keanggotaan; minimal satu owner `active`; slug turunan dari nama dengan akhiran; `actor_client_id` dicari dari `client_id` token. Sementara sampai fasenya: bundle berbeda → 409 `IMPORT_IN_PROGRESS` (F4), `merge` → 422 (F6). Pemeriksaan lisensi `on_prem` menunggu tabel lisensi.
+- Test handler 16 skenario (termasuk setiap fixture invalid lewat HTTP, atomik, replay, akun lama, slug turunan, login dengan hash `$2y$`, event ber-`origin`, satu audit ringkasan). Panduan integrasi `web/content/docs` ditunda ke F8.
 
 ### F4 — Idempotensi dan jalan ulang
 

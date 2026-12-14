@@ -19,6 +19,9 @@ type SolutionRepository interface {
 	// LockCatalog menyerialkan perubahan katalog (plan, add-on, benefit) satu solution tanpa menghalangi
 	// penyimpanan subscription yang merujuk solution ini.
 	LockCatalog(ctx context.Context, id string) error
+	// ShareCatalog menahan katalog solution (permission, plan, add-on, benefit) tetap selama transaksi
+	// tanpa saling menghalangi pembaca lain yang juga menahan (impor bersamaan).
+	ShareCatalog(ctx context.Context, id string) error
 	// ListLaunchable — solution active yang punya launch_url (launcher / menu apps), urut nama.
 	ListLaunchable(ctx context.Context) ([]*entity.Solution, error)
 	// ListActive — semua solution active (sumber allowlist origin CORS).

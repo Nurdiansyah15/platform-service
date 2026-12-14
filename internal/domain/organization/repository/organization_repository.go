@@ -12,6 +12,8 @@ type CompanyRepository interface {
 	FindByID(ctx context.Context, id string) (*entity.Company, error)
 	// Lock mengunci baris company sampai transaksi selesai.
 	Lock(ctx context.Context, id string) error
+	// SlugsWithPrefix — slug yang sudah dipakai: sama dengan base atau berawalan base + "-".
+	SlugsWithPrefix(ctx context.Context, base string) ([]string, error)
 }
 
 type CompanyMemberRepository interface {

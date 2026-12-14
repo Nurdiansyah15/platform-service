@@ -36,6 +36,7 @@ type Handlers struct {
 	Audit               *api.AuditHandler
 	Webhook             *api.WebhookHandler
 	Dash                *api.DashboardHandler
+	Import              *api.SolutionImportHandler
 }
 
 type Deps struct {
@@ -132,4 +133,5 @@ func registerDomainRoutes(r Routes, h Handlers) {
 	RegisterWebhookRoutes(r, h.Webhook)
 	RegisterAuditRoutes(r, h.Audit)
 	RegisterDashboardRoutes(r, h.Dash)
+	RegisterSolutionImportRoutes(r, h.Import)
 }

@@ -1,6 +1,6 @@
 # Referensi API
 
-Base URL `/api/v1`. Dokumen ini mencantumkan 102 endpoint yang terdaftar di router beserta aksesnya. Skema request dan response ada di [OpenAPI](../swagger/swagger.yaml) atau console pada `/docs/api-reference`. Endpoint yang belum dibuat ada di [roadmap](../roadmap.md).
+Base URL `/api/v1`. Dokumen ini mencantumkan 105 endpoint yang terdaftar di router beserta aksesnya. Skema request dan response ada di [OpenAPI](../swagger/swagger.yaml) atau console pada `/docs/api-reference`. Endpoint yang belum dibuat ada di [roadmap](../roadmap.md).
 
 ## Konvensi
 
@@ -265,6 +265,16 @@ Semua path berawalan `/companies/{companyId}/solutions/{solutionId}`, kecuali ya
 | GET | `/companies/{companyId}/permission-holders` |  | Member, atau service `authz:check` | Pemegang permission pada scope |
 | POST | `/authz/check` | ✓ | User (diri sendiri), atau service `authz:check` |  |
 | POST | `/authz/check-batch` | ✓ | User (diri sendiri), atau service `authz:check` | 1–100 cek |
+
+## Impor solution
+
+Kontrak dan aturan di [impor solution](../domain/solution-import.md). Belum untuk dipakai solution sebelum jalan ulang (F4) selesai.
+
+| Method | Path | MVP | Akses | Catatan |
+|---|---|:-:|---|---|
+| GET | `/import-schemas/{version}` |  | Token valid | JSON Schema bundle (`application/schema+json`), tanpa envelope; 404 versi tidak dikenal |
+| POST | `/solutions/{solutionId}/imports` |  | Service `org:import` milik solution, atau platform admin | Body maks 10 MiB (413). 201 impor baru, 200 replay (bundle sama). 422 `IMPORT_INVALID` dengan `errors` = `[{path, code}]`. `existing_accounts: activate` hanya platform admin. Mode `merge` belum (422) |
+| GET | `/solutions/{solutionId}/imports/{importId}` |  | Service `org:import` milik solution, atau platform admin | Hasil run terakhir dan refs; 404 bila milik solution lain |
 
 ## Event, webhook, admin
 

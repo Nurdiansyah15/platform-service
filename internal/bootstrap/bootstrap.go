@@ -33,6 +33,7 @@ import (
 	"platform-service/internal/app/usecase/signingkey"
 	"platform-service/internal/app/usecase/solution"
 	"platform-service/internal/app/usecase/solutionclient"
+	"platform-service/internal/app/usecase/solutionimport"
 	"platform-service/internal/app/usecase/subscription"
 	"platform-service/internal/app/usecase/system"
 	"platform-service/internal/app/usecase/usage"
@@ -406,6 +407,30 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Members:       memberRepo,
 	})
 
+	importUC := solutionimport.NewImportUseCase(solutionimport.ImportDeps{
+		Tx:               transactor,
+		Outbox:           outbox,
+		Imports:          persistence.NewPostgresImportRepository(opts.DB, 0),
+		Refs:             persistence.NewPostgresExternalRefRepository(opts.DB),
+		CallingCode:      cfg.Auth.PhoneCallingCode,
+		Solutions:        solutionRepo,
+		Clients:          clientRepo,
+		Console:          consoleLocator,
+		Companies:        companyRepo,
+		Users:            userRepo,
+		Plans:            planRepo,
+		Roles:            roleRepo,
+		Permissions:      permissionRepo,
+		ScopeTypes:       scopeTypeRepo,
+		Org:              organization.NewImportWriter(orgDeps),
+		RoleWriter:       roleUC,
+		Assigner:         authzUC,
+		CompanyAdmin:     companyAdmin,
+		Subscriptions:    subscriptionUC,
+		SolutionBranches: branchGuard,
+		InvitationTTL:    cfg.Auth.InvitationTTL,
+	})
+
 	webhookUC := webhook.NewWebhookUseCase(webhook.WebhookDeps{
 		Endpoints:        persistence.NewPostgresWebhookEndpointRepository(opts.DB),
 		Solutions:        solutionRepo,
@@ -474,6 +499,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 			Dash: api.NewDashboardHandler(dashboard.NewDashboardUseCase(dashboard.DashboardDeps{
 				Query: persistence.NewPostgresDashboardQuery(opts.DB),
 			})),
+			Import: api.NewSolutionImportHandler(importUC),
 		},
 	})
 

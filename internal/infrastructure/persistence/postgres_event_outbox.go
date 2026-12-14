@@ -41,6 +41,11 @@ func (o *PostgresEventOutbox) Append(ctx context.Context, events ...port.OutboxE
 		if err != nil {
 			return fmt.Errorf("outbox: marshal payload %s: %w", ev.EventType, err)
 		}
+		if origin, ok := port.EventOriginFrom(ctx); ok {
+			if payload, err = withOrigin(payload, origin); err != nil {
+				return fmt.Errorf("outbox: origin %s: %w", ev.EventType, err)
+			}
+		}
 		id := ev.ID
 		if id == "" {
 			id = uuid.NewString()
@@ -54,6 +59,32 @@ func (o *PostgresEventOutbox) Append(ctx context.Context, events ...port.OutboxE
 		}
 	}
 	return nil
+}
+
+// withOrigin menambahkan origin dan import_id ke payload objek; field yang sudah ada tidak ditimpa.
+func withOrigin(payload []byte, o port.EventOrigin) ([]byte, error) {
+	if len(payload) == 0 || payload[0] != '{' {
+		return payload, nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return nil, err
+	}
+	add := func(key, value string) error {
+		if _, exists := fields[key]; exists || value == "" {
+			return nil
+		}
+		raw, err := json.Marshal(value)
+		fields[key] = raw
+		return err
+	}
+	if err := add("origin", o.Origin); err != nil {
+		return nil, err
+	}
+	if err := add("import_id", o.ImportID); err != nil {
+		return nil, err
+	}
+	return json.Marshal(fields)
 }
 
 func nullString(s *string) sql.NullString {

@@ -29,7 +29,11 @@ const (
 	// CodeImportRefConflict — ref atau entitas platform sudah dipetakan ke pasangan lain.
 	CodeImportRefConflict domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT"
 	// CodeImportRequiresTx — kunci impor hanya bermakna di dalam transaksi.
-	CodeImportRequiresTx        domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX"
+	CodeImportRequiresTx domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX"
+	// CodeImportForbidden — pelaku tidak boleh mengimpor ke solution ini (solution lain, console).
+	CodeImportForbidden domainerr.Code = "DOMAIN_SOLUTION_IMPORT_FORBIDDEN"
+	// CodeImportActivateForbidden — existing_accounts: activate hanya untuk platform admin.
+	CodeImportActivateForbidden domainerr.Code = "DOMAIN_SOLUTION_IMPORT_ACTIVATE_FORBIDDEN"
 	CodeImportPersistenceFailed domainerr.Code = "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED"
 	CodeImportQueryFailed       domainerr.Code = "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED"
 )
@@ -71,6 +75,27 @@ const (
 	PeriodInvalid           FieldCode = "PERIOD_INVALID"
 )
 
+// Keadaan platform (dicek di dalam transaksi impor).
+const (
+	SlugTaken                 FieldCode = "SLUG_TAKEN"
+	PlanUnknown               FieldCode = "PLAN_UNKNOWN"
+	CycleUnknown              FieldCode = "CYCLE_UNKNOWN"
+	SubscriptionRequired      FieldCode = "SUBSCRIPTION_REQUIRED"
+	SubscriptionLiveExists    FieldCode = "SUBSCRIPTION_LIVE_EXISTS"
+	SeatLimitReached          FieldCode = "SEAT_LIMIT_REACHED"
+	BranchLimitReached        FieldCode = "BRANCH_LIMIT_REACHED"
+	PermissionUnknown         FieldCode = "PERMISSION_UNKNOWN"
+	PermissionDeprecated      FieldCode = "PERMISSION_DEPRECATED"
+	RoleForeign               FieldCode = "ROLE_FOREIGN"
+	IdentifierAccountConflict FieldCode = "IDENTIFIER_ACCOUNT_CONFLICT"
+)
+
+// Peringatan: tidak menolak impor, dikembalikan di respons sukses.
+const (
+	WarnUserExistingInvited FieldCode = "IMPORT_USER_EXISTING_INVITED"
+	WarnFieldIgnored        FieldCode = "IMPORT_FIELD_IGNORED"
+)
+
 // SchemaVersion1 — satu-satunya versi bundle yang dikenal.
 const SchemaVersion1 = "1"
 
@@ -93,6 +118,7 @@ var DomainCodes = []domainerr.Code{
 	CodeImportMalformed, CodeImportSchemaUnsupported, CodeImportTooLarge, CodeImportInvalid, CodeImportNotFound,
 	CodeImportInProgress, CodeImportAlreadyCompleted, CodeImportStale, CodeImportStatusInvalid, CodeImportCompanyTaken,
 	CodeImportRefConflict, CodeImportRequiresTx, CodeImportPersistenceFailed, CodeImportQueryFailed,
+	CodeImportForbidden, CodeImportActivateForbidden,
 }
 
 // FieldCodes — semua kode galat per path (dipakai test terjemahan).
@@ -101,7 +127,9 @@ var FieldCodes = []FieldCode{
 	TimeInvalid, RefInvalid, IdentifierRequired, PasswordHashInvalid, PasswordPlaintextUsed, ScopeNotAllowed,
 	RefDuplicate, RefUnknown, IdentifierInvalid, IdentifierDuplicate, OwnerNotActive, BranchCodeDuplicate,
 	BranchNotActive, RoleCodeDuplicate, PermissionDuplicate, ScopeValuesIncomplete, AssignmentUserNotActive,
-	AssignmentDuplicate, PeriodInvalid,
+	AssignmentDuplicate, PeriodInvalid, SlugTaken, PlanUnknown, CycleUnknown, SubscriptionRequired,
+	SubscriptionLiveExists, SeatLimitReached, BranchLimitReached, PermissionUnknown, PermissionDeprecated, RoleForeign,
+	IdentifierAccountConflict, WarnUserExistingInvited, WarnFieldIgnored,
 }
 
 // TranslationKey — key locales untuk kode galat per path.

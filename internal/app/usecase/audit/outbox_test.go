@@ -21,6 +21,7 @@ import (
 	authzevent "platform-service/internal/domain/authz/event"
 	orgevent "platform-service/internal/domain/organization/event"
 	roleevent "platform-service/internal/domain/role/event"
+	importevent "platform-service/internal/domain/solutionimport/event"
 	subevent "platform-service/internal/domain/subscription/event"
 	userevent "platform-service/internal/domain/user/event"
 )
@@ -49,6 +50,7 @@ func TestOutbox_EveryEventMapped(t *testing.T) {
 		"role_assignment.":      authzevent.RoleAssignmentPayload{UserID: "x"},
 		"role.":                 roleevent.RolePayload{ID: "x"},
 		"company.":              orgevent.CompanyPayload{ID: "x"},
+		"company.imported":      importevent.CompanyImportedPayload{CompanyID: "x"},
 		"branch.":               orgevent.BranchPayload{ID: "x"},
 		"solution_branch.":      orgevent.SolutionBranchPayload{BranchID: "x"},
 		"company_member.":       orgevent.CompanyMemberPayload{UserID: "x"},

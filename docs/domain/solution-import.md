@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: kontrak (F0) + decoder dan validator (F1) + tabel dan repository (F2).** Endpoint belum ada. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
+> **Status: F0–F3 selesai.** Impor pertama mode `create` sudah berjalan (`POST /solutions/{sid}/imports`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: jalan ulang dengan bundle berbeda (F4; sementara 409 `IMPORT_IN_PROGRESS`), dry run (F5), mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -93,7 +93,7 @@ Per path (`errors[].code`):
 |---|---|
 | Bentuk | `FIELD_REQUIRED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `TOO_FEW_ITEMS`, `TOO_MANY_ITEMS`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID` |
 | Rujukan | `REF_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE` |
-| User | `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `OWNER_REQUIRED`, `OWNER_NOT_ACTIVE` |
+| User | `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `IDENTIFIER_ACCOUNT_CONFLICT`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `OWNER_REQUIRED`, `OWNER_NOT_ACTIVE` |
 | Cabang dan role | `BRANCH_CODE_DUPLICATE`, `BRANCH_NOT_ACTIVE`, `ROLE_CODE_DUPLICATE`, `ROLE_FOREIGN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `PERMISSION_DUPLICATE`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE` |
 | Penugasan | `ASSIGNMENT_USER_NOT_ACTIVE`, `ASSIGNMENT_DUPLICATE` |
 | Company dan langganan | `SLUG_TAKEN`, `PLAN_UNKNOWN`, `CYCLE_UNKNOWN`, `PERIOD_INVALID`, `SUBSCRIPTION_REQUIRED`, `SUBSCRIPTION_LIVE_EXISTS`, `SEAT_LIMIT_REACHED`, `BRANCH_LIMIT_REACHED` |
@@ -107,9 +107,19 @@ Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`
 | Kasus | Perlakuan |
 |---|---|
 | Identifier belum ada di platform | Akun baru dibuat dengan hash dari bundle. Hash tetap sah selamanya; kebijakan password berlaku saat user mengganti password berikutnya. Tidak tercatat sebagai perubahan password (`password_history`, `user.sessions_revoked`) |
-| `password: null` | Akun dibuat tanpa password; user menerima tautan aktivasi lewat jalur yang ada |
-| Identifier sudah ada | Akun **tidak diubah** (nama, password, identifier lain). Masuk company sebagai `invited` dan harus menerima undangan. `existing_accounts: activate` (platform admin saja) langsung `active` |
+| `password: null` | Akun dibuat tanpa password. Impor tidak mengirim email apa pun (aktivasi maupun undangan); company atau platform admin mengirim tautan aktivasi lewat jalur yang ada bila perlu |
+| Identifier sudah ada | Akun **tidak diubah** (nama, password, identifier lain). Masuk company sebagai `invited` (peringatan `IMPORT_USER_EXISTING_INVITED`) dan harus menerima undangan. `existing_accounts: activate` (platform admin saja) langsung `active`. Bila status di bundle `inactive`, tidak dibuat keanggotaan; ref tetap dicatat (`origin = matched`). Identifier bundle yang menunjuk ke dua akun berbeda ditolak `IDENTIFIER_ACCOUNT_CONFLICT` |
 | Tanpa identifier sah | Ditolak. Solution mengisi `username` turunan sebelum ekspor |
+
+## Penerapan (F3)
+
+- Satu transaksi dengan urutan kunci: kunci impor (advisory) → katalog solution (`FOR SHARE`) → role `company_admin` → plan (`FOR SHARE`). Urutan tulis: company → baris impor → cabang → role custom + permission → user/member → owner (`company_admin`) → langganan → cabang aktif → penugasan → `external_refs` → run → `company.imported`.
+- Pemeriksaan terhadap data platform (slug, plan, cycle, permission, role, identifier, gate) dikumpulkan sekaligus sebelum menulis. Galat saat menulis (mis. kursi atau cabang habis) menghentikan impor pada galat pertama, dipetakan ke path bundle, dan seluruh transaksi di-rollback.
+- Minimal satu owner harus berakhir `active` (bukan `invited`), selain itu 422 `owners OWNER_NOT_ACTIVE`.
+- `company.slug` kosong diturunkan dari nama (huruf ASCII, tanda hubung); bila sudah dipakai diberi akhiran `-2`, `-3`, …. Slug eksplisit yang sudah dipakai ditolak `SLUG_TAKEN`.
+- `active_branches` diabaikan dengan peringatan `IMPORT_FIELD_IGNORED` bila solution tidak membatasi cabang.
+- Event yang ditulis membawa `origin: "import"` dan `import_id`; ringkasan diaudit sekali lewat `company.imported`.
+- Mode `on_prem`: belum ada pemeriksaan lisensi (tabel lisensi belum ada).
 
 ## Idempotensi
 

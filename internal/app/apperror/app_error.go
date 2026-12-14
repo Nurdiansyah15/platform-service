@@ -33,6 +33,16 @@ const (
 
 	// CodeBranchLimitReached — aktivasi cabang solution melewati batas paket (platform.branches hard). 409.
 	CodeBranchLimitReached Code = "BRANCH_LIMIT_REACHED"
+
+	// Impor solution (docs/domain/solution-import.md#kode-galat). IMPORT_INVALID membawa daftar
+	// {path, code} di Details.
+	CodeImportInvalid           Code = "IMPORT_INVALID"
+	CodeImportSchemaUnsupported Code = "IMPORT_SCHEMA_UNSUPPORTED"
+	CodeImportTooLarge          Code = "IMPORT_TOO_LARGE"
+	CodeImportNotFound          Code = "IMPORT_NOT_FOUND"
+	CodeImportInProgress        Code = "IMPORT_IN_PROGRESS"
+	CodeImportAlreadyCompleted  Code = "IMPORT_ALREADY_COMPLETED"
+	CodeImportStale             Code = "IMPORT_STALE"
 )
 
 // Message key lintas domain (key terjemahan di locales/*.json).

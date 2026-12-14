@@ -295,6 +295,21 @@ func (s *TestServer) POST(path string, body any, headers ...map[string]string) *
 	return s.do(http.MethodPost, path, body, mergeHeaders(headers))
 }
 
+// POSTRaw mengirim body apa adanya (mis. JSON tidak sah atau berkunci ganda) sebagai application/json.
+func (s *TestServer) POSTRaw(path string, body []byte, headers ...map[string]string) *httptest.ResponseRecorder {
+	req, err := http.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+	if err != nil {
+		panic("testhelper: new request: " + err.Error())
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range mergeHeaders(headers) {
+		req.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	s.Engine.ServeHTTP(w, req)
+	return w
+}
+
 func (s *TestServer) PUT(path string, body any, headers ...map[string]string) *httptest.ResponseRecorder {
 	return s.do(http.MethodPut, path, body, mergeHeaders(headers))
 }

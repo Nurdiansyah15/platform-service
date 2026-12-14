@@ -85,3 +85,26 @@ func TestPostgresEventOutbox_Append_RejectsEmptyType(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
+
+func TestPostgresEventOutbox_Append_Origin(t *testing.T) {
+	testhelper.WithTestTx(t, testDB, func(ctx context.Context) {
+		importID := uuid.NewString()
+		ctx = port.WithEventOrigin(ctx, port.EventOrigin{Origin: port.EventOriginImport, ImportID: importID})
+		withOrigin, kept, plain := uuid.NewString(), uuid.NewString(), uuid.NewString()
+		require.NoError(t, persistence.NewPostgresEventOutbox().Append(ctx,
+			port.OutboxEvent{ID: withOrigin, EventType: "branch.created", Payload: map[string]any{"name": "Pusat"}},
+			port.OutboxEvent{ID: kept, EventType: "company.imported", Payload: map[string]any{"origin": "other"}},
+			port.OutboxEvent{ID: plain, EventType: "x.list", Payload: []string{"a"}},
+		))
+
+		payload := func(id string) string {
+			var raw string
+			require.NoError(t, persistence.TxFromContext(ctx).QueryRowContext(ctx,
+				`SELECT payload::text FROM events WHERE id = $1`, id).Scan(&raw))
+			return raw
+		}
+		assert.JSONEq(t, `{"name":"Pusat","origin":"import","import_id":"`+importID+`"}`, payload(withOrigin))
+		assert.JSONEq(t, `{"origin":"other","import_id":"`+importID+`"}`, payload(kept), "field yang sudah ada tidak ditimpa")
+		assert.JSONEq(t, `["a"]`, payload(plain), "payload bukan objek dibiarkan")
+	})
+}

@@ -298,6 +298,7 @@ export const SERVICE_SCOPES = [
   'catalog:sync',
   'events:read',
   'license:read',
+  'org:import',
 ] as const
 
 // ── Company & Organization ──────────────────────────────────────────────────

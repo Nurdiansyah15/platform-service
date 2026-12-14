@@ -20,3 +20,26 @@ type OutboxEvent struct {
 type EventOutbox interface {
 	Append(ctx context.Context, events ...OutboxEvent) error
 }
+
+// EventOrigin — asal perubahan selain jalur biasa (mis. impor). Payload setiap event yang ditulis
+// dengan context ini diberi field "origin" dan "import_id" (K12 impor), tanpa mengubah struct payload.
+type EventOrigin struct {
+	Origin   string
+	ImportID string
+}
+
+// EventOriginImport — event hasil impor solution.
+const EventOriginImport = "import"
+
+type eventOriginKey struct{}
+
+// WithEventOrigin menandai event yang ditulis dengan ctx ini.
+func WithEventOrigin(ctx context.Context, o EventOrigin) context.Context {
+	return context.WithValue(ctx, eventOriginKey{}, o)
+}
+
+// EventOriginFrom — asal event di ctx, bila ada.
+func EventOriginFrom(ctx context.Context) (EventOrigin, bool) {
+	o, ok := ctx.Value(eventOriginKey{}).(EventOrigin)
+	return o, ok && o.Origin != ""
+}

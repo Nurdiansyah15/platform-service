@@ -54,7 +54,8 @@ func (r *fakeSolutionRepo) FindByID(_ context.Context, id string) (*solentity.So
 func (r *fakeSolutionRepo) SetAccessMode(context.Context, string, solvo.AccessMode) error {
 	return nil
 }
-func (r *fakeSolutionRepo) LockCatalog(context.Context, string) error { return nil }
+func (r *fakeSolutionRepo) LockCatalog(context.Context, string) error  { return nil }
+func (r *fakeSolutionRepo) ShareCatalog(context.Context, string) error { return nil }
 func (r *fakeSolutionRepo) FindByIDForUpdate(ctx context.Context, id string) (*solentity.Solution, error) {
 	return r.FindByID(ctx, id)
 }

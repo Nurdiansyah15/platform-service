@@ -375,5 +375,20 @@
   "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "The ref or platform entity is already mapped to something else.",
   "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX": "Import lock requires a transaction.",
   "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED": "Failed to save import data.",
-  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Failed to load import data."
+  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Failed to load import data.",
+  "DOMAIN_SOLUTION_IMPORT_FORBIDDEN": "You may not import into this solution.",
+  "DOMAIN_SOLUTION_IMPORT_ACTIVATE_FORBIDDEN": "existing_accounts: activate is for platform admins only.",
+  "import.SLUG_TAKEN": "The company slug is already taken.",
+  "import.PLAN_UNKNOWN": "The plan does not exist or is not active in this solution.",
+  "import.CYCLE_UNKNOWN": "The cycle does not exist or is not active in this plan.",
+  "import.SUBSCRIPTION_REQUIRED": "This solution requires a subscription.",
+  "import.SUBSCRIPTION_LIVE_EXISTS": "The company already has a running subscription in this solution.",
+  "import.SEAT_LIMIT_REACHED": "The number of users exceeds the plan limit.",
+  "import.BRANCH_LIMIT_REACHED": "The number of active branches exceeds the plan limit.",
+  "import.PERMISSION_UNKNOWN": "The permission is not in the solution catalog.",
+  "import.PERMISSION_DEPRECATED": "The permission is deprecated.",
+  "import.ROLE_FOREIGN": "The role does not exist or is not a system role of this solution.",
+  "import.IDENTIFIER_ACCOUNT_CONFLICT": "This user's identifiers match more than one platform account.",
+  "import.IMPORT_USER_EXISTING_INVITED": "The account already exists on the platform; added as invited.",
+  "import.IMPORT_FIELD_IGNORED": "This field is ignored."
 }
