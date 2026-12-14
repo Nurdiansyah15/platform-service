@@ -11,6 +11,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/authz"
 	"platform-service/internal/app/usecase/subscription"
 	authzservice "platform-service/internal/domain/authz/service"
 	domainerr "platform-service/internal/domain/errors"
@@ -66,7 +67,7 @@ type RoleCreator interface {
 
 // RoleAssigner — authz.AuthzUseCase.
 type RoleAssigner interface {
-	AssignForImport(ctx context.Context, actor *principal.Principal, companyID, userID, roleID string, values, labels map[string]string) (string, bool, error)
+	AssignForImport(ctx context.Context, st *authz.ImportAssignState, actor *principal.Principal, companyID, userID, roleID string, values, labels map[string]string) (string, bool, error)
 	RevokeForImport(ctx context.Context, actor *principal.Principal, companyID, assignmentID string) (bool, error)
 }
 

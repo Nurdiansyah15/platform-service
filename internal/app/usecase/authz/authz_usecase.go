@@ -320,6 +320,12 @@ func (uc *AuthzUseCase) ensureCanGrant(ctx context.Context, actor *principal.Pri
 	if err != nil {
 		return err
 	}
+	return uc.ensureCanGrantWith(ctx, actor, companyID, r, roleScopes, grants, values)
+}
+
+// ensureCanGrantWith — ensureCanGrant dengan permission role yang sudah dimuat.
+func (uc *AuthzUseCase) ensureCanGrantWith(ctx context.Context, actor *principal.Principal, companyID string, r *roleentity.Role,
+	roleScopes []string, grants []roleentity.PermissionGrant, values map[string]string) error {
 	perms := make([]authzservice.PermissionAt, 0, len(grants))
 	for _, g := range grants {
 		perms = append(perms, authzservice.PermissionAt{Code: g.Code, Scope: authzservice.AssignmentScope(companyID, g.ScopeType, values)})

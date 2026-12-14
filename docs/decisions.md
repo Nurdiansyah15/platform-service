@@ -123,6 +123,8 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F7 | Penghalang revert dihitung dari event company sejak impor dibuat, bukan sejak run terakhir (2026-12-14) | Perubahan console di antara run juga akan dibuang revert; lebih aman ditolak dan diperbaiki manual |
 | F7 | Revert menyimpan pemetaan user yang dibuat impor; impor ulang memakai kembali akunnya (2026-12-14) | Tanpa itu akun yang dinonaktifkan dikenali sebagai akun yang sudah ada dan owner menjadi `invited`, sehingga "revert lalu impor ulang" tidak mungkin berhasil |
 | F7 | Revert merge hanya mencabut yang ditambahkan impor; mengeluarkan `company_admin` aktif terakhir ditolak (2026-12-14) | Company tujuan tetap hidup dan milik pelanggan |
+| F9 | Batas impor tetap (1.000 cabang, 5.000 user, 20.000 penugasan), diproses sinkron; timeout proxy/klien ≥ 120 detik (2026-12-14) | Bundle batas penuh selesai sekitar 35 detik setelah optimasi; jalur asinkron belum diperlukan |
+| F9 | Pemberian role saat impor memuat hal yang tetap selama transaksi sekali per run (`ImportAssignState`) (2026-12-14) | Kunci member/role dipegang sampai commit, jadi hasilnya tidak berubah; penugasan turun dari sekitar 4 ms menjadi 1,2 ms tanpa melewati pemeriksaan per penugasan |
 
 ## Event dan teknis
 

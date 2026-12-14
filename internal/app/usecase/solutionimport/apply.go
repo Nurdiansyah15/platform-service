@@ -8,6 +8,7 @@ import (
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
+	"platform-service/internal/app/usecase/authz"
 	"platform-service/internal/app/usecase/subscription"
 	orgentity "platform-service/internal/domain/organization/entity"
 	orgvo "platform-service/internal/domain/organization/valueobject"
@@ -702,6 +703,7 @@ func (a *applier) writeAssignments(ctx context.Context) error {
 	if err := a.revokeMissingAssignments(ctx); err != nil {
 		return err
 	}
+	st := authz.NewImportAssignState()
 	for i, as := range a.b.Assignments {
 		path := index("assignments", i)
 		if r := a.mapped(entity.EntityAssignment, as.AssignmentRef()); r != nil {
@@ -724,7 +726,7 @@ func (a *applier) writeAssignments(ctx context.Context) error {
 				labels[scope] = *v.Label
 			}
 		}
-		id, created, err := a.uc.deps.Assigner.AssignForImport(ctx, a.actor, a.company.ID, a.users[as.UserRef], roleID, values, labels)
+		id, created, err := a.uc.deps.Assigner.AssignForImport(ctx, st, a.actor, a.company.ID, a.users[as.UserRef], roleID, values, labels)
 		if err != nil {
 			return a.fail(path, err)
 		}

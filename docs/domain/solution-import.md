@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F8 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dry run, `complete`/`revert`, dan riwayat sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports`, `GET …/imports/{id}`, `GET …/imports/{id}/refs`, `POST …/imports/{id}/complete`, `POST …/imports/{id}/revert`, `GET /import-schemas/{version}`). Console: tab Impor di halaman solution; panduan integrasi: `web/content/docs/16.impor-company.md`. Belum: uji kontrak end-to-end (F9); lihat [plan impor](../plan/solution-import.md).
+> **Status: F0–F9 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dry run, `complete`/`revert`, dan riwayat sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports`, `GET …/imports/{id}`, `GET …/imports/{id}/refs`, `POST …/imports/{id}/complete`, `POST …/imports/{id}/revert`, `GET /import-schemas/{version}`). Console: tab Impor di halaman solution; panduan integrasi: `web/content/docs/16.impor-company.md`. Uji kontrak end-to-end: bagian [Uji kontrak](#uji-kontrak); catatan pengerjaan di [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -248,7 +248,39 @@ Respons apply dan dry run sama-sama membawa `plan` dan `plan_fingerprint` (repla
 | `assignments` | 20.000 |
 | Tunggu kunci impor company | 30 detik |
 
-Batas ditinjau ulang dari uji beban F9. Impor diproses sinkron dalam satu request; tidak ada jalur asinkron di v1.
+Angka di atas final setelah uji beban F9 ([Uji kontrak](#uji-kontrak)): bundle di batas penuh selesai sekitar 35 detik. Impor diproses sinkron dalam satu request; tidak ada jalur asinkron di v1.
+
+**Timeout.** Platform tidak memasang batas waktu request. Reverse proxy di depan platform dan klien adapter perlu timeout baca minimal **120 detik** untuk `POST …/imports` dan `POST …/imports/dry-run` (kira-kira 3× waktu terukur). Timeout 60 detik bawaan beberapa proxy memutus impor besar. Bila koneksi terputus setelah commit, kirim ulang bundle yang sama: hasilnya replay.
+
+## Uji kontrak
+
+Uji end-to-end F9 tanpa solution sungguhan: `internal/interfaces/http/handler/api/solution_import_e2e_test.go` (build tag `e2e`) memanggil server lewat HTTP sungguhan memakai klien referensi `internal/testhelper/importclient`. Klien ini bisa dijadikan contoh perilaku adapter: dry run, lalu apply dengan `expect_plan_fingerprint`, lalu simpan `refs` (halaman 500). Saat galat transport, 5xx, atau `IMPORT_IN_PROGRESS`, klien mengirim ulang byte bundle yang sama dengan jeda bertambah.
+
+```bash
+go test -tags e2e ./internal/interfaces/http/handler/api/ -run TestImportE2E -v -timeout 30m
+IMPORT_E2E_SCALE=small …                  # bundle besar diperkecil (CI)
+IMPORT_E2E_SHAPE="cabang,role,user,penugasan" … -run TestImportE2E_LargeBundle   # ukuran lain
+```
+
+| # | Skenario | Test | Hasil |
+|---|---|---|---|
+| F9.1 | Bundle bangkitan di batas: 1.000 cabang, 20 role, 5.000 user, 20.000 penugasan (2,86 MB) | `TestImportE2E_LargeBundle` | Lulus; angka di bawah |
+| F9.2 | Dry run → apply → `refs` → `complete` (dua kali, idempotent); user impor login dengan password asli (hash PHP `$2y$`); owner login ke console, `switch-company`, lalu SSO ke solution | `TestImportE2E_FullFlow` | Lulus |
+| F9.3 | Koneksi diputus setelah commit → kirim ulang = replay (3 percobaan, satu run). Dua klien bersamaan → 201 + 200 dengan import yang sama. Bundle lama setelah bundle baru → 409 `IMPORT_STALE` | `TestImportE2E_Retry` | Lulus |
+| F9.4 | Cabang diubah di console lalu jalan ulang → `keep_platform`. Revert oleh client ditolak, oleh platform admin berhasil, lalu impor ulang memakai kembali akun owner (bisa login). `complete` lalu bundle berbeda → 409; revert setelah `complete` → 409 | `TestImportE2E_Lifecycle` | Lulus |
+| F9.5 | Merge dari solution A ke company yang memakai solution B (ber-webhook, sudah punya satu cabang yang sama). Dispatcher hanya mengirim entitas baru ke B: `branch.created` ×2 dan `company_member.added` ×2, semua `origin = import` | `TestImportE2E_MergeWebhooks` | Lulus |
+
+**Angka beban (F9.1).** Diukur di laptop pengembang, PostgreSQL 16 testcontainers, satu request.
+
+| Ukuran (cabang / role / user / penugasan) | Dry run | Apply (= lama kunci impor) | Puncak heap | Replay | Refs |
+|---|---|---|---|---|---|
+| 1.000 / 20 / 5.000 / 20.000 | 33,5 s | 33,1 s | 93 MiB | 0,46 s | 26.021 baris, 2,8 s |
+| 10 / 500 / 1.000 / 4.000 | 7,9 s | 9,3 s | 19 MiB | 0,10 s | 0,2 s |
+| 10 / 20 / 2.000 / 8.000 | 12,5 s | 13,2 s | 34 MiB | 0,19 s | 0,5 s |
+
+Biaya per baris: user sekitar 1,8 ms (akun, identifier, keanggotaan, event, audit), penugasan sekitar 1,2 ms, cabang sekitar 2 ms. Sebelum optimasi F9, penugasan sekitar 4 ms dan bundle batas penuh 77 detik: setiap penugasan mengunci dan memuat ulang member, role, gate, kursi, dan permission role. Sekarang hal yang tetap selama transaksi dimuat sekali per run (`authz.ImportAssignState`). Pemeriksaan per penugasan (nilai scope, cabang aktif, izin pelaku, unik, event) tetap dijalankan setiap kali.
+
+Selama apply, request impor lain untuk company yang sama menunggu kunci paling lama 30 detik lalu mendapat `IMPORT_IN_PROGRESS`. Klien mengulang dengan bundle yang sama; setelah run pertama selesai, ulangan itu menjadi replay.
 
 ## Hak akses
 

@@ -502,7 +502,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `POST /solutions/{solutionId}/imports` mode `create` & `merge`, idempotensi dan jalan ulang, dry run + `plan_fingerprint` (F2–F6, 2026-12-14)
 - [x] `GET /solutions/{solutionId}/imports`, `GET …/imports/{importId}/refs`, `POST …/complete`, `POST …/revert` (F7, 2026-12-14)
 - [x] Tab Impor di console solution, peringatan scope `org:import`, panduan [Impor company](../web/content/docs/16.impor-company.md) (F8, 2026-12-14)
-- [ ] Uji kontrak end-to-end dengan klien referensi dan data besar (F9)
+- [x] Uji kontrak end-to-end dengan klien referensi dan data besar (F9, 2026-12-14, [hasil](domain/solution-import.md#uji-kontrak))
 
 ### L9 — License
 - [ ] `GET /license/history`, `POST /license/activate`, `POST /license/checkin`, `GET /license/checkins`

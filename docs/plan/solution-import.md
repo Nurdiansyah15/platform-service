@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F8 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F9 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -609,6 +609,12 @@ Tanpa solution sungguhan. Klien referensi kecil di repo ini (`scripts/import-cli
 | F9.5 | Mode `merge` ke company yang sudah memakai solution lain, dengan webhook solution lain tercatat (hanya entitas baru yang terkirim) |
 
 Selesai bila: semua skenario lulus dan tercatat di `docs/domain/solution-import.md`; angka batas final.
+
+Hasil F9 (2026-12-14):
+- Klien referensi `internal/testhelper/importclient` (`client.go`: dry run, apply dengan fingerprint, retry byte yang sama, refs berhalaman, complete/revert; `generate.go`: bundle bangkitan deterministik) dan suite `solution_import_e2e_test.go` (build tag `e2e`, HTTP sungguhan lewat `httptest.NewServer`). F9.1–F9.5 lulus; hasil dan perintahnya di [domain: Uji kontrak](../domain/solution-import.md#uji-kontrak).
+- Pengukuran pertama F9.1 di batas penuh: apply 77 detik, dry run 83 detik. Penyebabnya penugasan sekitar 4 ms per baris. Optimasi: `AuthzUseCase.AssignForImport` menerima `ImportAssignState` per run. Kunci member, gate dan role (`roleForAssign`), kursi per user per solution, dan role terkunci beserta scope_type, permission, dan status company_admin-nya (`prepareRole`) dimuat sekali per transaksi. Jalur pemberian biasa memakai `prepareRole` + `assignPrepared` yang sama, perilakunya tidak berubah. Hasil: apply 33 detik, dry run 34 detik, puncak heap 93 MiB.
+- Angka batas F0.2 final tanpa perubahan. Direkomendasikan timeout baca proxy/klien ≥ 120 detik untuk endpoint impor; platform sendiri tidak memasang timeout request.
+- Penyimpangan: klien referensi ditaruh sebagai paket Go di `internal/testhelper/importclient`, bukan `scripts/import-client/`, agar dipakai langsung oleh test `e2e`.
 
 ## 9. Di luar cakupan: plan per solution
 

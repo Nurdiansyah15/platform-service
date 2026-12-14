@@ -350,26 +350,60 @@ func (uc *AuthzUseCase) assignableRole(ctx context.Context, actor *principal.Pri
 // nilai scope sudah ada.
 func (uc *AuthzUseCase) assign(ctx context.Context, actor *principal.Principal, companyID, userID string, r *roleentity.Role,
 	rawValues, rawLabels map[string]string) (*entity.RoleAssignment, bool, error) {
-	// Kunci role sebelum membaca scope_type-nya: perubahan permission role yang berjalan
-	// bersamaan tidak boleh membuat nilai scope assignment ini tidak lengkap.
+	p, err := uc.prepareRole(ctx, r)
+	if err != nil {
+		return nil, false, err
+	}
+	return uc.assignPrepared(ctx, actor, companyID, userID, p, rawValues, rawLabels)
+}
+
+// prepareRole mengunci role lalu memuat scope_type, permission, dan status company_admin-nya. Kunci role
+// sebelum membaca scope_type-nya: perubahan permission role yang berjalan bersamaan tidak boleh membuat
+// nilai scope assignment ini tidak lengkap.
+func (uc *AuthzUseCase) prepareRole(ctx context.Context, r *roleentity.Role) (*preparedRole, error) {
 	if err := uc.deps.Roles.Lock(ctx, r.ID); err != nil {
 		if isDomainCode(err, roleconstant.CodeRoleNotFound) {
-			return nil, false, domainerr.New(constant.CodeAssignmentRoleUnavailable)
+			return nil, domainerr.New(constant.CodeAssignmentRoleUnavailable)
 		}
-		return nil, false, err
+		return nil, err
 	}
 	roleScopes, err := uc.deps.RolePermissions.ScopeTypes(ctx, r.ID)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, roleScopes, rawValues, rawLabels)
+	grants, err := uc.deps.RolePermissions.Grants(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	isAdmin, err := uc.deps.CompanyAdmin.IsCompanyAdminRole(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return &preparedRole{role: r, scopes: roleScopes, grants: grants, isAdmin: isAdmin}, nil
+}
+
+// preparedRole — role yang sudah dikunci beserta scope_type, permission, dan status company_admin-nya.
+// Berlaku selama transaksi yang memegang kunci role.
+type preparedRole struct {
+	role    *roleentity.Role
+	scopes  []string
+	grants  []roleentity.PermissionGrant
+	isAdmin bool
+}
+
+// assignPrepared — bagian assign setelah role dikunci: nilai scope, izin pelaku, simpan, event, dan
+// role turunan company_admin.
+func (uc *AuthzUseCase) assignPrepared(ctx context.Context, actor *principal.Principal, companyID, userID string, p *preparedRole,
+	rawValues, rawLabels map[string]string) (*entity.RoleAssignment, bool, error) {
+	r := p.role
+	values, labels, err := uc.resolveScopeValues(ctx, r.SolutionID, companyID, p.scopes, rawValues, rawLabels)
 	if err != nil {
 		return nil, false, err
 	}
-	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, roleScopes, values)); err != nil {
+	if err := uc.ensureCanAssign(ctx, actor, companyID, r.SolutionID, assignScope(companyID, p.scopes, values)); err != nil {
 		return nil, false, err
 	}
-	if err := uc.ensureCanGrant(ctx, actor, companyID, r, roleScopes, values); err != nil {
+	if err := uc.ensureCanGrantWith(ctx, actor, companyID, r, p.scopes, p.grants, values); err != nil {
 		return nil, false, err
 	}
 
@@ -383,11 +417,7 @@ func (uc *AuthzUseCase) assign(ctx context.Context, actor *principal.Principal, 
 	if err := uc.deps.Outbox.Append(ctx, assignmentEvent(event.TypeRoleAssignmentCreated, a, now)); err != nil {
 		return nil, false, err
 	}
-	isAdmin, err := uc.deps.CompanyAdmin.IsCompanyAdminRole(ctx, r)
-	if err != nil {
-		return nil, false, err
-	}
-	if isAdmin {
+	if p.isAdmin {
 		if err := uc.deps.CompanyAdmin.GrantLinkedRoles(ctx, companyID, userID, now); err != nil {
 			return nil, false, err
 		}
