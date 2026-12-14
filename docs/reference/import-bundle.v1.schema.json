@@ -103,7 +103,7 @@
           "phone": { "type": ["string", "null"], "minLength": 6, "maxLength": 30, "description": "Dinormalisasi platform ke E.164 (0812… → +62812…)" },
           "username": { "type": ["string", "null"], "minLength": 3, "maxLength": 50, "description": "Huruf kecil setelah normalisasi: ^[a-z][a-z0-9._-]{2,49}$" },
           "password": {
-            "description": "null = tanpa password (user menerima tautan aktivasi). Password mentah tidak diterima",
+            "description": "null = tanpa password (user menerima tautan aktivasi). Hash bcrypt atau Argon2id; password mentah tidak diterima",
             "oneOf": [
               { "type": "null" },
               {
@@ -111,9 +111,26 @@
                 "additionalProperties": false,
                 "required": ["algorithm", "hash"],
                 "properties": {
-                  "algorithm": { "const": "bcrypt" },
-                  "hash": { "type": "string", "pattern": "^\\$2[aby]\\$(0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}$" }
-                }
+                  "algorithm": { "enum": ["bcrypt", "argon2id"] },
+                  "hash": { "type": "string" }
+                },
+                "allOf": [
+                  {
+                    "if": { "properties": { "algorithm": { "const": "bcrypt" } } },
+                    "then": { "properties": { "hash": { "pattern": "^\\$2[aby]\\$(0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}$" } } }
+                  },
+                  {
+                    "if": { "properties": { "algorithm": { "const": "argon2id" } } },
+                    "then": {
+                      "properties": {
+                        "hash": {
+                          "description": "Format PHC versi 19, salt dan key base64 tanpa padding. Platform juga membatasi m 8192–131072 KiB, t 1–10, p 1–16, salt 8–64 byte, key 16–64 byte",
+                          "pattern": "^\\$argon2id\\$v=19\\$m=[1-9][0-9]*,t=[1-9][0-9]*,p=[1-9][0-9]*\\$[A-Za-z0-9+/]{11,86}\\$[A-Za-z0-9+/]{22,86}$"
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             ]
           },

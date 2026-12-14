@@ -5,7 +5,7 @@ Tabel: `users`, `companies`, `company_members`, `branches` ([skema](../reference
 ## User
 
 - **Identifier login:** email, nomor telepon, dan username. Masing-masing unik di **seluruh platform** (bukan per company) dan minimal satu terisi; keduanya dijaga constraint database. Email dan username disimpan lowercase, telepon disimpan E.164 (`0812…`, `62812…`, dan `+62812…` adalah nomor yang sama; kode negara default `DEFAULT_PHONE_CALLING_CODE`). Username diawali huruf, sehingga tidak bisa menyerupai telepon atau email.
-- Telepon dan username tidak diverifikasi dan tidak menjadi jalur pemulihan akun. Password mengikuti [kebijakan](authentication.md#pemulihan-akun) dan disimpan sebagai hash bcrypt.
+- Telepon dan username tidak diverifikasi dan tidak menjadi jalur pemulihan akun. Password mengikuti [kebijakan](authentication.md#pemulihan-akun) dan disimpan sebagai hash bcrypt (akun hasil impor boleh tetap ber-hash Argon2id sampai password diganti; lihat [impor](solution-import.md#akun-dan-password)).
 - Status: `active`, `inactive`, `suspended`. Hanya user `active` yang dapat memakai sesi.
 - User dibuat platform admin (`POST /users`) atau oleh pengelola company (`POST /companies/{companyId}/users`), yang sekaligus menjadikannya member.
 - User mengubah telepon dan username sendiri lewat `PATCH /users/me`. Email baru membutuhkan password lama dan baru aktif setelah dikonfirmasi lewat tautan ke alamat itu.

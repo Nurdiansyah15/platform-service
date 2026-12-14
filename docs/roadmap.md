@@ -503,6 +503,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] `GET /solutions/{solutionId}/imports`, `GET …/imports/{importId}/refs`, `POST …/complete`, `POST …/revert` (F7, 2026-12-14)
 - [x] Tab Impor di console solution, peringatan scope `org:import`, panduan [Impor company](../web/content/docs/16.impor-company.md) (F8, 2026-12-14)
 - [x] Uji kontrak end-to-end dengan klien referensi dan data besar (F9, 2026-12-14, [hasil](domain/solution-import.md#uji-kontrak))
+- [x] Hash password Argon2id di bundle impor dan login (2026-12-14, [aturan](domain/solution-import.md#akun-dan-password))
 
 ### L9 — License
 - [ ] `GET /license/history`, `POST /license/activate`, `POST /license/checkin`, `GET /license/checkins`

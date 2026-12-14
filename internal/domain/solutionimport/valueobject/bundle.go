@@ -88,7 +88,14 @@ type User struct {
 // CanHoldRoles — member yang boleh menerima penugasan role (active atau suspended).
 func (u User) CanHoldRoles() bool { return u.MemberStatus == "active" || u.MemberStatus == "suspended" }
 
-// Password — hash bcrypt dari sistem asal.
+// Algoritma hash password yang diterima.
+const (
+	PasswordBcrypt   = "bcrypt"
+	PasswordArgon2id = "argon2id"
+)
+
+// Password — hash dari sistem asal: bcrypt ($2a$/$2b$/$2y$) atau Argon2id format PHC (versi 19, parameter
+// dalam batas user/valueobject.ParseArgon2id).
 type Password struct {
 	Algorithm string `json:"algorithm"`
 	Hash      string `json:"hash"`

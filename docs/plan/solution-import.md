@@ -616,6 +616,12 @@ Hasil F9 (2026-12-14):
 - Angka batas F0.2 final tanpa perubahan. Direkomendasikan timeout baca proxy/klien ≥ 120 detik untuk endpoint impor; platform sendiri tidak memasang timeout request.
 - Penyimpangan: klien referensi ditaruh sebagai paket Go di `internal/testhelper/importclient`, bukan `scripts/import-client/`, agar dipakai langsung oleh test `e2e`.
 
+**Tambahan setelah F9 (2026-12-14): hash Argon2id.** Ditemukan saat menyusun [handoff HR](../handoff/import-hr-system.md): HR menyimpan password sebagai Argon2id, sehingga K8 (bcrypt saja) memaksa semua user HR reset. Kontrak v1 diperluas tanpa versi baru (tambahan nilai, bundle lama tetap sah):
+- `password.algorithm` menerima `argon2id` dengan hash format PHC versi 19. Batas parameter m 8.192–131.072 KiB, t 1–10, p 1–16, salt 8–64 byte, key 16–64 byte. Parser di `user/valueobject.ParseArgon2id`, dipakai decoder impor dan verifikasi login.
+- `crypto.BcryptHasher.Verify` mengenali `$argon2id$` (hash di luar batas ditolak tanpa dihitung). `Hash` tetap bcrypt, jadi password berikutnya disimpan bcrypt. Tidak ada rehash otomatis saat login: sejalan dengan Q1, hash impor sah sampai user mengganti password.
+- Skema (`allOf` per algoritma), salinan embed, fixture `valid/argon2id.json` dan `invalid/password_argon2id_params.json` (tahap decoder). `password_algorithm_unknown.json` kini memakai `scrypt`.
+- Test: `TestParseArgon2id_*`, `TestBcryptHasher_VerifyArgon2id` (hash Go dan PHP `password_hash(PASSWORD_ARGON2ID)`), `TestImport_Apply_Argon2idPassword` (impor, login dengan password asli, ganti password menjadi bcrypt).
+
 ## 9. Di luar cakupan: plan per solution
 
 Setiap solution yang akan memindahkan company standalone ke platform membuat plan sendiri (mis. lanjutan [plan ERP-POS](erp-pos-integration.md), plan HR), setelah kontrak dipublikasikan (F1 untuk validasi offline lewat skema dan fixture, F5 untuk dry run, F7 untuk complete/revert). Platform tidak menunggu plan solution untuk menyelesaikan F0–F9.
@@ -631,6 +637,8 @@ Yang diharapkan kontrak dari setiap adapter solution, dan harus dijawab plan sol
 | S5 | Menyimpan `refs` sebelum memproses event; melewati event ber-`origin: import` miliknya | R19, R20 |
 | S6 | `complete` lalu menyalakan mode dikelola platform; atau `revert` lalu mematikannya | 3, 4.3 |
 | S7 | Menyelesaikan data yang tidak memenuhi kontrak sebelum ekspor (identifier kosong, email ganda) | Q2, Q3 |
+
+Handoff per solution (pemetaan data, alur, keputusan terbuka): [ERP-POS](../handoff/import-erp-pos.md), [HR System](../handoff/import-hr-system.md).
 
 Catatan untuk ERP-POS: kode tulis-terus lama (`PlatformUserService`, `PlatformRoleService`, M1/M2) tidak perlu diperbaiki karena impor tidak memakainya, dan PL1 (`password_hash`) tertutup oleh kontrak ini.
 

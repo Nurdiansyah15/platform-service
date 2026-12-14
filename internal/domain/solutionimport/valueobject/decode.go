@@ -15,6 +15,7 @@ import (
 
 	domainerr "platform-service/internal/domain/errors"
 	"platform-service/internal/domain/solutionimport/constant"
+	uservo "platform-service/internal/domain/user/valueobject"
 )
 
 // Pola sama dengan docs/reference/import-bundle.v1.schema.json, yang sama dengan value object platform.
@@ -35,6 +36,16 @@ var (
 )
 
 var errMalformed = errors.New("malformed json")
+
+// validPasswordHash — hash cocok dengan algoritmanya. Algoritma tidak dikenal (sudah dilaporkan) diperiksa
+// sebagai bcrypt.
+func validPasswordHash(algorithm, hash string) bool {
+	if algorithm == PasswordArgon2id {
+		_, err := uservo.ParseArgon2id(hash)
+		return err == nil
+	}
+	return bcryptPattern.MatchString(hash)
+}
 
 // DecodeBundle membaca bundle v1 secara ketat.
 //
@@ -385,14 +396,14 @@ func (d *decoder) password(path string, v any) *Password {
 		d.keys(path, val, []string{"algorithm", "hash"}, nil)
 		var p Password
 		if a, ok := val["algorithm"]; ok {
-			if s, isStr := a.(string); isStr && s == "bcrypt" {
+			if s, isStr := a.(string); isStr && (s == PasswordBcrypt || s == PasswordArgon2id) {
 				p.Algorithm = s
 			} else {
 				d.errs.add(child(path, "algorithm"), constant.PasswordHashInvalid)
 			}
 		}
 		if h, ok := val["hash"]; ok {
-			if s, isStr := h.(string); isStr && bcryptPattern.MatchString(s) {
+			if s, isStr := h.(string); isStr && validPasswordHash(p.Algorithm, s) {
 				p.Hash = s
 			} else {
 				d.errs.add(child(path, "hash"), constant.PasswordHashInvalid)

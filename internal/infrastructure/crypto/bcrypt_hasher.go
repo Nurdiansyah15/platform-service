@@ -5,9 +5,12 @@ import (
 	"fmt"
 
 	"golang.org/x/crypto/bcrypt"
+
+	uservo "platform-service/internal/domain/user/valueobject"
 )
 
-// BcryptHasher implements port.PasswordHasher.
+// BcryptHasher implements port.PasswordHasher. Hash selalu bcrypt. Verify juga menerima hash Argon2id
+// (format PHC) yang dibawa impor solution; hash itu tetap dipakai sampai user mengganti password.
 type BcryptHasher struct {
 	cost int
 }
@@ -30,5 +33,8 @@ func (h *BcryptHasher) Hash(password string) (string, error) {
 }
 
 func (h *BcryptHasher) Verify(hash, password string) bool {
+	if uservo.IsArgon2id(hash) {
+		return verifyArgon2id(hash, password)
+	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }

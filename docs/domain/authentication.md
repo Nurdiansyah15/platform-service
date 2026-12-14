@@ -204,6 +204,7 @@ Kredensial service-to-service untuk OAuth2 client credentials (`POST /oauth/toke
 - `EnsureActiveKey` aman dijalankan banyak instance bersamaan; partial unique index menolak key `active` kedua.
 - Key `retiring` dipertahankan di JWKS sampai semua token yang ditandatanganinya kedaluwarsa, lalu menjadi `retired`.
 - Login untuk email tidak terdaftar tetap menjalankan bcrypt tiruan agar waktu responsnya setara.
+- Verifikasi menerima hash bcrypt dan hash Argon2id hasil [impor solution](solution-import.md#akun-dan-password); hash baru selalu bcrypt.
 - Secret client dan PKCE dibandingkan secara constant-time.
 - `ResolveUserPrincipal` menjalankan tiga query per request, ditambah satu bila ada `cid`; dapat digabung bila perlu optimasi.
 - Parameter `scope` di `POST /oauth/token` opsional dan harus subset scope client.

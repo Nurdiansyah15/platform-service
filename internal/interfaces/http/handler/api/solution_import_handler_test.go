@@ -355,6 +355,44 @@ func TestImport_Apply_Success(t *testing.T) {
 	assert.Equal(t, 200, w.Code, w.Body.String())
 }
 
+// Hash Argon2id (format PHC dari HR / PHP) diterima apa adanya: user login dengan password aslinya, dan
+// ganti password berikutnya menyimpan bcrypt.
+func TestImport_Apply_Argon2idPassword(t *testing.T) {
+	s := newImportSolution(t)
+	raw := importBundle(t, "valid/argon2id.json", nil)
+	var b struct {
+		Users []struct {
+			Email    string `json:"email"`
+			Password struct {
+				Hash string `json:"hash"`
+			} `json:"password"`
+		} `json:"users"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &b))
+	email := b.Users[0].Email
+	got := mustImport(t, s, raw, 201)
+
+	var stored string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT password_hash FROM users WHERE id = $1`,
+		got.Refs.Users["1"]).Scan(&stored))
+	assert.Equal(t, b.Users[0].Password.Hash, stored, "hash disimpan apa adanya")
+
+	w := testSrv.POST("/api/v1/auth/login", map[string]any{"email": email, "password": "Rahasia-Impor-5", "solution": s.code})
+	assert.Equal(t, 401, w.Code, w.Body.String())
+	w = testSrv.POST("/api/v1/auth/login", map[string]any{"email": email, "password": "Rahasia-Impor-4", "solution": s.code})
+	require.Equal(t, 200, w.Code, w.Body.String())
+	tok := decodeTokens(w.Body.Bytes())
+
+	h := testhelper.BearerHeader(tok.AccessToken)
+	require.Equal(t, 200, testSrv.PATCH("/api/v1/users/me",
+		map[string]any{"password": "PasswordBaru-Argon-1", "current_password": "Rahasia-Impor-4"}, h).Code)
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT password_hash FROM users WHERE id = $1`,
+		got.Refs.Users["1"]).Scan(&stored))
+	assert.True(t, strings.HasPrefix(stored, "$2"), "password baru disimpan bcrypt")
+	w = testSrv.POST("/api/v1/auth/login", map[string]any{"email": email, "password": "PasswordBaru-Argon-1", "solution": s.code})
+	assert.Equal(t, 200, w.Code, w.Body.String())
+}
+
 // Bundle identik = replay: hasil tersimpan, tanpa tulis maupun event.
 func TestImport_Apply_Replay(t *testing.T) {
 	s := newImportSolution(t)

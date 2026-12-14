@@ -26,3 +26,4 @@ Password uji (hanya untuk test, bukan data nyata):
 | `$2y$10$GfTi7kfP…` (dibuat `password_hash()` PHP) | `Rahasia-Impor-1` |
 | `$2a$10$V0MNTZwy…` | `Rahasia-Impor-2` |
 | `$2b$04$5KHQmteN…` | `Rahasia-Impor-3` |
+| `$argon2id$v=19$m=65536,t=3,p=2$ztt2…` (Go `x/crypto/argon2`, format HR) | `Rahasia-Impor-4` |

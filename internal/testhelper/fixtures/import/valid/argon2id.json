@@ -1,0 +1,38 @@
+{
+  "schema_version": "1",
+  "source": {
+    "system": "acme-app",
+    "instance": "acme-cloud",
+    "exported_at": "2026-12-14T03:00:00Z"
+  },
+  "mode": "create",
+  "company": {
+    "ref": "1",
+    "name": "Toko Argon"
+  },
+  "branches": [
+    {
+      "ref": "1",
+      "code": "B1",
+      "name": "Pusat",
+      "status": "active"
+    }
+  ],
+  "users": [
+    {
+      "ref": "1",
+      "name": "Pemilik",
+      "email": "pemilik@example.com",
+      "phone": null,
+      "username": null,
+      "password": {
+        "algorithm": "argon2id",
+        "hash": "$argon2id$v=19$m=65536,t=3,p=2$ztt2IbgTEGh3CvzNbuZFTQ$yFY8iGc0qx7m6uZ6x7CwpQtrCNcgLObdd6JzoS5eJUI"
+      },
+      "member_status": "active"
+    }
+  ],
+  "owners": [
+    "1"
+  ]
+}

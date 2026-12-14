@@ -27,7 +27,7 @@ Versi skema dinaikkan (`schema_version`) untuk setiap perubahan yang tidak kompa
 | `company` | Ya | `ref`, `name`, `slug` opsional, `timezone` (pada `merge` hanya `ref` yang dipakai) |
 | `branches` | Ya, ≥ 1 | `ref`, `code` (huruf besar), `name`, `status` |
 | `roles` | Tidak | Role custom company: `ref`, `code`, `name`, `permissions[{code, scope_type}]` |
-| `users` | Ya, ≥ 1 | `ref`, `name`, `email`/`phone`/`username` (minimal satu, kunci wajib ada, nilai boleh `null`), `password` (`null` atau hash bcrypt), `member_status` |
+| `users` | Ya, ≥ 1 | `ref`, `name`, `email`/`phone`/`username` (minimal satu, kunci wajib ada, nilai boleh `null`), `password` (`null`, hash bcrypt, atau hash Argon2id), `member_status` |
 | `owners` | Ya, ≥ 1 | Ref user `active` yang diberi `company_admin` (diabaikan pada `merge`) |
 | `assignments` | Tidak | `user_ref`, `role` (`{ref}` atau `{system_code}`), `scope_values` (`branch: {ref}`, scope custom `{value, label}`) |
 | `subscription` | Bila solution ber-`access_mode = subscription` | `plan_code`, `cycle`, `status` (`active`/`trialing`), periode berjalan dari sistem lama |
@@ -40,7 +40,7 @@ Aturan bentuk yang sering terlewat:
 - Kunci JSON ganda ditolak. Teks dengan NUL, karakter kontrol, atau kosong setelah trim juga ditolak.
 - Identifier dikirim apa adanya. Platform yang menormalisasi (email huruf kecil, telepon ke E.164 dengan kode negara config, username huruf kecil), lalu memeriksa duplikat setelah normalisasi.
 - Code cabang dikirim dalam bentuk baku platform (huruf besar). Code role dan permission huruf kecil.
-- Password hanya berupa hash bcrypt (`$2a$`, `$2b$`, `$2y$`, cost 4–31). Password mentah tidak diterima di field mana pun.
+- Password hanya berupa hash: `{"algorithm": "bcrypt"}` (`$2a$`, `$2b$`, `$2y$`, cost 4–31) atau `{"algorithm": "argon2id"}` (bagian [Akun dan password](#akun-dan-password)). Password mentah tidak diterima di field mana pun.
 
 Tidak ada di v1 dan ditolak bila dikirim: permission langsung per user, benefit override, data usage, add-on, platform admin, role global baru. Katalog (permission, role sistem, benefit) harus sudah disync lewat endpoint sync sebelum impor.
 
@@ -111,6 +111,10 @@ Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`
 | `password: null` | Akun dibuat tanpa password. Impor tidak mengirim email apa pun (aktivasi maupun undangan); company atau platform admin mengirim tautan aktivasi lewat jalur yang ada bila perlu |
 | Identifier sudah ada | Akun **tidak diubah** (nama, password, identifier lain). Masuk company sebagai `invited` (peringatan `IMPORT_USER_EXISTING_INVITED`) dan harus menerima undangan. `existing_accounts: activate` (platform admin saja) langsung `active`. Bila status di bundle `inactive`, tidak dibuat keanggotaan; ref tetap dicatat (`origin = matched`). Identifier bundle yang menunjuk ke dua akun berbeda ditolak `IDENTIFIER_ACCOUNT_CONFLICT` |
 | Tanpa identifier sah | Ditolak. Solution mengisi `username` turunan sebelum ekspor |
+
+**Hash Argon2id.** Untuk solution yang menyimpan password dengan Argon2id (mis. HR System, PHP `PASSWORD_ARGON2ID`). Format PHC `$argon2id$v=19$m=<KiB>,t=<iterasi>,p=<thread>$<salt>$<key>` dengan salt dan key base64 standar tanpa padding (keluaran `golang.org/x/crypto/argon2`, libsodium, PHP). Hanya versi 19 dengan parameter m 8.192–131.072 KiB, t 1–10, p 1–16, salt 8–64 byte, dan key 16–64 byte. Di luar itu ditolak `PASSWORD_HASH_INVALID` (`user/valueobject.ParseArgon2id`). Batas atas memori melindungi login: setiap verifikasi menghitung ulang hash dengan memori sebesar `m`.
+
+Hash Argon2id disimpan apa adanya dan diverifikasi saat login (`crypto.BcryptHasher.Verify` mengenali awalan `$argon2id$`). Hash itu tetap dipakai sampai user mengganti password, dan password baru selalu disimpan bcrypt. Login menerima password maksimal 72 byte (batas bcrypt), jadi password lama yang lebih panjang tidak bisa dipakai dan user perlu reset. Waktu verifikasi Argon2id berbeda dengan bcrypt tiruan untuk identifier yang tidak terdaftar; perbedaan itu dibatasi rate limit login.
 
 ## Penerapan
 

@@ -1,5 +1,6 @@
 {
   "valid": [
+    "valid/argon2id.json",
     "valid/full.json",
     "valid/merge.json",
     "valid/minimal.json",
@@ -70,6 +71,12 @@
       "file": "invalid/password_algorithm_unknown.json",
       "stage": "schema",
       "path": "users[0].password.algorithm",
+      "code": "PASSWORD_HASH_INVALID"
+    },
+    {
+      "file": "invalid/password_argon2id_params.json",
+      "stage": "decoder",
+      "path": "users[0].password.hash",
       "code": "PASSWORD_HASH_INVALID"
     },
     {
