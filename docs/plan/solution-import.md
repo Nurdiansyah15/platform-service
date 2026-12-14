@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **disusun 2026-12-14**; belum dikerjakan, fase F0–F9 di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md)); F1–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -19,7 +19,9 @@ Inti plan: platform menerima **satu dokumen impor per company** dengan bentuk ya
 | Tidak ada kontrak impor resmi (contoh: kode tulis-terus POS sudah usang, M1/M2 di [plan ERP-POS](erp-pos-integration.md)) | Setiap solution menebak sendiri bentuk data; platform hanya tahu saat request ditolak satu per satu |
 | Event per baris langsung terkirim ke webhook solution yang sedang mengimpor | Solution menerima gema datanya sendiri di tengah impor |
 
-## 2. Keputusan (usulan, dikunci di F0)
+## 2. Keputusan (dikunci di F0, 2026-12-14)
+
+Jawaban Q1–Q6 (bagian 10) sudah tercermin di bawah dan di [keputusan desain](../decisions.md#impor-solution).
 
 | # | Keputusan | Alasan |
 |---|---|---|
@@ -210,8 +212,9 @@ Revert (`mode=create`): company diubah `closed`, member dikeluarkan lewat jalur 
 |---|---|---|
 | Ukuran body | 10 MiB | 413 |
 | `branches` | 1.000 | 413 `IMPORT_TOO_LARGE` |
-| `roles` | 500 | 413 |
+| `roles` | 500 (permission per role 5.000, `TOO_MANY_ITEMS`) | 413 |
 | `users` | 5.000 | 413 |
+| `owners` | 100 | `TOO_MANY_ITEMS` |
 | `assignments` | 20.000 | 413 |
 | Impor berjalan per company | 1 (kunci baris `solution_imports` / advisory lock atas kunci impor) | Request kedua **menunggu** lalu dijalankan sebagai jalan ulang; lewat 30 detik 409 `IMPORT_IN_PROGRESS` |
 
@@ -219,7 +222,7 @@ Angka ditetapkan platform di F0. Solution yang butuh lebih mengajukannya di plan
 
 ### 4.5 Kode galat (awal)
 
-`IMPORT_SCHEMA_UNSUPPORTED`, `IMPORT_INVALID`, `IMPORT_TOO_LARGE`, `IMPORT_IN_PROGRESS`, `IMPORT_ALREADY_COMPLETED`, `IMPORT_STALE`, `IMPORT_PLAN_CHANGED`, `IMPORT_REVERT_BLOCKED`, `IMPORT_NOT_FOUND`. Kode per path (di `errors[]`): `REF_DUPLICATE`, `REF_UNKNOWN`, `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE`, `ROLE_FOREIGN`, `BRANCH_CODE_DUPLICATE`, `SLUG_TAKEN`, `OWNER_REQUIRED`, `PLAN_UNKNOWN`, `CYCLE_UNKNOWN`, `SUBSCRIPTION_REQUIRED`, `SUBSCRIPTION_LIVE_EXISTS`, `SEAT_LIMIT_REACHED`, `BRANCH_LIMIT_REACHED`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID`. Peringatan (tidak menolak): `IMPORT_USER_EXISTING_INVITED`, `IMPORT_BRANCH_MATCHED`, `IMPORT_FIELD_IGNORED`, `IMPORT_PLATFORM_CHANGED_KEPT`, `IMPORT_ENTITY_MISSING_KEPT`.
+`IMPORT_SCHEMA_UNSUPPORTED`, `IMPORT_INVALID`, `IMPORT_TOO_LARGE`, `IMPORT_IN_PROGRESS`, `IMPORT_ALREADY_COMPLETED`, `IMPORT_STALE`, `IMPORT_PLAN_CHANGED`, `IMPORT_REVERT_BLOCKED`, `IMPORT_NOT_FOUND`. Kode per path (di `errors[]`), daftar lengkap di [dokumen domain](../domain/solution-import.md#kode-galat): `FIELD_REQUIRED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `TOO_FEW_ITEMS`, `TOO_MANY_ITEMS`, `REF_INVALID`, `OWNER_NOT_ACTIVE`, `ROLE_CODE_DUPLICATE`, `PERMISSION_DUPLICATE`, `ASSIGNMENT_USER_NOT_ACTIVE`, `ASSIGNMENT_DUPLICATE`, `BRANCH_NOT_ACTIVE`, `PERIOD_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE`, `ROLE_FOREIGN`, `BRANCH_CODE_DUPLICATE`, `SLUG_TAKEN`, `OWNER_REQUIRED`, `PLAN_UNKNOWN`, `CYCLE_UNKNOWN`, `SUBSCRIPTION_REQUIRED`, `SUBSCRIPTION_LIVE_EXISTS`, `SEAT_LIMIT_REACHED`, `BRANCH_LIMIT_REACHED`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID`. Peringatan (tidak menolak): `IMPORT_USER_EXISTING_INVITED`, `IMPORT_BRANCH_MATCHED`, `IMPORT_FIELD_IGNORED`, `IMPORT_PLATFORM_CHANGED_KEPT`, `IMPORT_ENTITY_MISSING_KEPT`.
 
 ### 4.6 Dry run
 
@@ -389,6 +392,14 @@ Tujuan: bentuk data dikunci **sebelum** ada kode dan dipublikasikan sebagai kont
 
 Selesai bila: skema, fixture, dan dokumen domain di-commit; keputusan tercatat; angka batas terisi. Masukan solution yang datang kemudian ditangani lewat versi skema (perubahan tidak kompatibel = `schema_version` baru).
 
+**Hasil F0 (2026-12-14):**
+
+- F0.1: Q1–Q6 dijawab (bagian 10), dicatat di `docs/decisions.md` bagian "Impor solution".
+- F0.2: batas 4.4 ditetapkan sebagai batas platform (plus permission per role 5.000, owner 100); ditinjau ulang di F9.
+- F0.3: `docs/reference/import-bundle.v1.schema.json`. Aturan format sama dengan value object platform: code cabang `^[A-Z0-9][A-Z0-9._-]*$`, code role `^[a-z][a-z0-9_-]*$`, permission, scope type, slug, plan, siklus. Kunci `email`/`phone`/`username` wajib ada (boleh `null`, minimal satu terisi); `trialing` mewajibkan `trial_ends_at` dan `current_period_end: null`, `active` mewajibkan `current_period_end`.
+- F0.4: 4 fixture sah dan 44 tidak sah di `internal/testhelper/fixtures/import/` (20 tahap skema, 4 decoder, 20 validator) dengan `manifest.json`. Diperiksa dengan `jsonschema` 2020-12: fixture sah lolos, fixture tahap skema gagal di path yang dimaksud, fixture tahap decoder/validator lolos skema. Hash `$2y$`/`$2a$`/`$2b$` dibuat PHP dan diverifikasi `password_verify`.
+- F0.5: `docs/domain/solution-import.md`, ditautkan dari `docs/README.md`.
+
 ### F1 — Decoder ketat, kanonisasi, validator murni
 
 Tujuan: semua yang bisa diputuskan **tanpa DB** ditolak di sini, dengan path dan kode yang tepat.
@@ -528,16 +539,16 @@ Yang diharapkan kontrak dari setiap adapter solution, dan harus dijawab plan sol
 
 Catatan untuk ERP-POS: kode tulis-terus lama (`PlatformUserService`, `PlatformRoleService`, M1/M2) tidak perlu diperbaiki karena impor tidak memakainya, dan PL1 (`password_hash`) tertutup oleh kontrak ini.
 
-## 10. Pertanyaan terbuka
+## 10. Pertanyaan (dijawab 2026-12-14)
 
-| # | Pertanyaan | Usulan |
+| # | Pertanyaan | Jawaban |
 |---|---|---|
-| Q1 | Hash password impor dianggap sah selamanya, atau user wajib ganti password pada login pertama? | Sah; kebijakan password berlaku saat ganti berikutnya |
-| Q2 | Satu email di beberapa company sumber: impor company kedua menautkan akun yang sama sebagai `invited` (K9). Cukup, atau platform admin perlu `activate` untuk impor massal? | `invite` default; `activate` hanya lewat platform admin |
-| Q3 | User tanpa identifier sah (data lama tanpa email/telepon/username) | Ditolak validasi; solution mengisi `username` turunan sebelum ekspor |
-| Q4 | Perlu job asinkron untuk company di atas batas 4.4? | Tidak di v1; dibuka bila dry run menemukan company sebesar itu |
+| Q1 | Hash password impor sah selamanya, atau wajib ganti password pada login pertama? | Sah selamanya; kebijakan password berlaku saat ganti berikutnya |
+| Q2 | Akun yang identifier-nya sudah ada di platform masuk sebagai apa? | `invited` (default); `activate` hanya platform admin. Sejalan dengan keputusan B4 |
+| Q3 | User tanpa identifier sah | Ditolak validasi; solution mengisi `username` turunan sebelum ekspor |
+| Q4 | Job asinkron untuk company di atas batas 4.4? | Tidak di v1; sinkron dengan batas ukuran |
 | Q5 | Revert setelah ada aktivitas di platform | Ditolak (`IMPORT_REVERT_BLOCKED`); perbaikan manual oleh platform admin |
-| Q6 | Mode `on_prem` (Fase 17): impor termasuk operasi tulis bisnis yang ditolak saat lisensi `read_only`/`invalid`? | Ya, ikut aturan 8.6 |
+| Q6 | Mode `on_prem`: impor ikut penolakan tulis saat lisensi `read_only`/`invalid`? | Ya, ikut aturan 8.6 |
 
 ## 11. Selesai bila
 

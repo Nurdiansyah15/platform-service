@@ -1,0 +1,153 @@
+# Impor Company dari Solution Standalone
+
+> **Status: kontrak (F0).** Belum diimplementasikan. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
+
+Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
+
+Dokumen ini hanya mengatur sisi platform. Cara tiap solution membangun bundle diatur di plan solution itu.
+
+## Kontrak
+
+| Bagian | Sumber |
+|---|---|
+| Bentuk bundle | [`reference/import-bundle.v1.schema.json`](../reference/import-bundle.v1.schema.json) (JSON Schema 2020-12), juga disajikan di `GET /import-schemas/1` |
+| Contoh sah dan tidak sah | [`internal/testhelper/fixtures/import/`](../../internal/testhelper/fixtures/import/README.md) dengan `manifest.json` (tahap, path, kode galat) |
+| Batas ukuran | Bagian [Batas](#batas) |
+
+Versi skema dinaikkan (`schema_version`) untuk setiap perubahan yang tidak kompatibel. Platform menolak versi yang tidak dikenalnya dengan 422 `IMPORT_SCHEMA_UNSUPPORTED`.
+
+### Isi bundle
+
+| Bagian | Wajib | Ringkasan |
+|---|---|---|
+| `schema_version` | Ya | `"1"` |
+| `source` | Ya | `system`, `instance` (server asal; bagian dari kunci setiap ref), `exported_at` (tidak boleh mundur) |
+| `mode` | Ya | `create` (company baru) atau `merge` (ke `target_company_id` yang sudah ada) |
+| `existing_accounts` | Tidak | `invite` (default) atau `activate` (platform admin saja) |
+| `company` | Ya | `ref`, `name`, `slug` opsional, `timezone` |
+| `branches` | Ya, ≥ 1 | `ref`, `code` (huruf besar), `name`, `status` |
+| `roles` | Tidak | Role custom company: `ref`, `code`, `name`, `permissions[{code, scope_type}]` |
+| `users` | Ya, ≥ 1 | `ref`, `name`, `email`/`phone`/`username` (minimal satu, kunci wajib ada, nilai boleh `null`), `password` (`null` atau hash bcrypt), `member_status` |
+| `owners` | Ya, ≥ 1 | Ref user `active` yang diberi `company_admin` |
+| `assignments` | Tidak | `user_ref`, `role` (`{ref}` atau `{system_code}`), `scope_values` (`branch: {ref}`, scope custom `{value, label}`) |
+| `subscription` | Bila solution ber-`access_mode = subscription` | `plan_code`, `cycle`, `status` (`active`/`trialing`), periode berjalan dari sistem lama |
+| `active_branches` | Tidak | Untuk solution berbatas cabang |
+
+Aturan bentuk yang sering terlewat:
+
+- Semua `ref` adalah **string** `^[A-Za-z0-9._:-]{1,100}$`. Id angka dikirim sebagai `"17"`, bukan `17`.
+- Waktu memakai RFC 3339 **dengan offset** (`Z` atau `+07:00`). Tanpa offset ditolak.
+- Kunci JSON ganda ditolak. Teks dengan NUL, karakter kontrol, atau kosong setelah trim juga ditolak.
+- Identifier dikirim apa adanya. Platform yang menormalisasi (email huruf kecil, telepon ke E.164 dengan kode negara config, username huruf kecil), lalu memeriksa duplikat setelah normalisasi.
+- Code cabang dikirim dalam bentuk baku platform (huruf besar). Code role dan permission huruf kecil.
+- Password hanya berupa hash bcrypt (`$2a$`, `$2b$`, `$2y$`, cost 4–31). Password mentah tidak diterima di field mana pun.
+
+Tidak ada di v1 dan ditolak bila dikirim: permission langsung per user, benefit override, data usage, add-on, platform admin, role global baru. Katalog (permission, role sistem, benefit) harus sudah disync lewat endpoint sync sebelum impor.
+
+## Pemeriksaan
+
+Bundle melewati empat tahap. Tahap pertama yang gagal menghentikan proses; di dalam satu tahap semua galat dilaporkan sekaligus.
+
+| Tahap | Memeriksa | Hasil gagal |
+|---|---|---|
+| Decoder | JSON terbaca, kunci ganda, field tak dikenal, tipe, enum, pola, teks, waktu, batas jumlah | 422 `IMPORT_INVALID` (versi: `IMPORT_SCHEMA_UNSUPPORTED`; body atau jumlah bagian utama di atas batas: 413 `IMPORT_TOO_LARGE`; jumlah bersarang seperti permission per role: `TOO_MANY_ITEMS`) |
+| Validator | Rujukan antar-bagian, ref dan code unik, identifier sah dan unik setelah normalisasi, owner aktif, penugasan ke user dan cabang aktif, periode langganan | 422 `IMPORT_INVALID` |
+| Platform | Katalog solution, `allowed_scopes`, scope type, plan dan siklus, slug, identifier yang sudah dipakai, kursi, batas cabang, gate, keadaan impor sebelumnya | 422 `IMPORT_INVALID` atau 409 (bagian [Kode galat](#kode-galat)) |
+| Apply | Menulis dalam satu transaksi | Rollback penuh |
+
+Bentuk galat 422:
+
+```json
+{
+  "status": "error",
+  "status_code": 422,
+  "error_code": "IMPORT_INVALID",
+  "errors": [
+    { "path": "users[3].email", "code": "IDENTIFIER_DUPLICATE" },
+    { "path": "assignments[1].user_ref", "code": "REF_UNKNOWN" }
+  ]
+}
+```
+
+Path memakai titik untuk field dan `[n]` untuk indeks array, diurutkan. Galat tidak pernah memuat nilai identifier atau hash.
+
+### Kode galat
+
+Tingkat request (`error_code`):
+
+| Kode | HTTP | Arti |
+|---|---|---|
+| `IMPORT_SCHEMA_UNSUPPORTED` | 422 | `schema_version` tidak dikenal |
+| `IMPORT_INVALID` | 422 | Ada galat per path di `errors` |
+| `IMPORT_TOO_LARGE` | 413 | Melewati batas |
+| `IMPORT_IN_PROGRESS` | 409 | Impor company yang sama masih berjalan lebih dari 30 detik |
+| `IMPORT_ALREADY_COMPLETED` | 409 | Impor sudah `completed` dan bundle berbeda |
+| `IMPORT_STALE` | 409 | `exported_at` lebih tua dari run sebelumnya |
+| `IMPORT_PLAN_CHANGED` | 409 | Rencana berbeda dari `expect_plan_fingerprint` |
+| `IMPORT_REVERT_BLOCKED` | 409 | Ada aktivitas lain setelah impor |
+| `IMPORT_NOT_FOUND` | 404 | Impor tidak ada atau milik solution lain |
+
+Per path (`errors[].code`):
+
+| Kelompok | Kode |
+|---|---|
+| Bentuk | `FIELD_REQUIRED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `TOO_FEW_ITEMS`, `TOO_MANY_ITEMS`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID` |
+| Rujukan | `REF_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE` |
+| User | `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `OWNER_REQUIRED`, `OWNER_NOT_ACTIVE` |
+| Cabang dan role | `BRANCH_CODE_DUPLICATE`, `BRANCH_NOT_ACTIVE`, `ROLE_CODE_DUPLICATE`, `ROLE_FOREIGN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `PERMISSION_DUPLICATE`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE` |
+| Penugasan | `ASSIGNMENT_USER_NOT_ACTIVE`, `ASSIGNMENT_DUPLICATE` |
+| Company dan langganan | `SLUG_TAKEN`, `PLAN_UNKNOWN`, `CYCLE_UNKNOWN`, `PERIOD_INVALID`, `SUBSCRIPTION_REQUIRED`, `SUBSCRIPTION_LIVE_EXISTS`, `SEAT_LIMIT_REACHED`, `BRANCH_LIMIT_REACHED` |
+
+Peringatan (tidak menolak, ada di respons sukses): `IMPORT_USER_EXISTING_INVITED`, `IMPORT_BRANCH_MATCHED`, `IMPORT_FIELD_IGNORED`, `IMPORT_PLATFORM_CHANGED_KEPT`, `IMPORT_ENTITY_MISSING_KEPT`.
+
+Setiap kode adalah key terjemahan di `locales/{en,id}.json`.
+
+## Akun dan password
+
+| Kasus | Perlakuan |
+|---|---|
+| Identifier belum ada di platform | Akun baru dibuat dengan hash dari bundle. Hash tetap sah selamanya; kebijakan password berlaku saat user mengganti password berikutnya. Tidak tercatat sebagai perubahan password (`password_history`, `user.sessions_revoked`) |
+| `password: null` | Akun dibuat tanpa password; user menerima tautan aktivasi lewat jalur yang ada |
+| Identifier sudah ada | Akun **tidak diubah** (nama, password, identifier lain). Masuk company sebagai `invited` dan harus menerima undangan. `existing_accounts: activate` (platform admin saja) langsung `active` |
+| Tanpa identifier sah | Ditolak. Solution mengisi `username` turunan sebelum ekspor |
+
+## Idempotensi
+
+- Kunci impor: `(solution, source.instance, company.ref)`. Kunci entitas: `(solution, source.instance, jenis, ref)`.
+- Bundle yang sama persis dengan run terakhir adalah **replay**: tidak ada tulis maupun event, dan respons berisi hasil run terakhir.
+- Bundle yang berbeda selama status `applied` membuat platform menyamakan data per ref: dibuat, diubah, atau tetap. Field yang sudah diubah di platform sesudah run sebelumnya tidak ditimpa. Entitas yang hilang dari bundle tidak dihapus, kecuali penugasan role yang dibuat impor.
+- Ref yang sama dengan identitas berbeda (code cabang, identifier user, code role) ditolak `REF_IDENTITY_CHANGED`.
+- Setelah `completed`: bundle identik 200, bundle berbeda 409.
+- Retry setelah timeout = kirim ulang bundle yang sama, bukan bundle baru dengan ref lain.
+
+## Siklus hidup
+
+| Status | Arti | Berikutnya |
+|---|---|---|
+| `applied` | Data tertulis, solution belum memastikan | Jalan ulang, `complete`, `revert` |
+| `completed` | Solution sudah pindah | — |
+| `reverted` | Dibatalkan sebelum pindah | — (ref dilepas) |
+
+Revert hanya oleh platform admin dan hanya bila belum ada aktivitas lain pada company itu sesudah impor. Revert menutup company (bukan menghapus), mengeluarkan member, menonaktifkan user hasil impor yang tidak punya keanggotaan lain, membatalkan langganan impor, dan melepas ref.
+
+## Dry run
+
+`POST /solutions/{sid}/imports/dry-run` menjalankan kode apply yang sama di transaksi yang selalu di-rollback, lalu mengembalikan rencana per entitas dan `plan_fingerprint`. Apply yang membawa `expect_plan_fingerprint` dibatalkan dengan `IMPORT_PLAN_CHANGED` bila rencananya sudah berubah.
+
+## Batas
+
+| Batas | Nilai |
+|---|---|
+| Ukuran body | 10 MiB |
+| `branches` | 1.000 |
+| `roles` | 500, permission per role 5.000 |
+| `users` | 5.000 |
+| `owners` | 100 |
+| `assignments` | 20.000 |
+| Tunggu kunci impor company | 30 detik |
+
+Batas ditinjau ulang dari uji beban F9. Impor diproses sinkron dalam satu request; tidak ada jalur asinkron di v1.
+
+## Hak akses
+
+Scope client `org:import` (tidak termasuk scope bawaan; diberikan platform admin selama masa migrasi) atau platform admin. Token service hanya untuk solution client-nya sendiri. Mode `on_prem` mengikuti aturan lisensi untuk operasi tulis.

@@ -95,6 +95,18 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | L6 | Katalog memiliki `source` `sync` dan `manual` (2026-11-24) | Sync tidak menimpa entri buatan admin |
 | L6 | Satu permission hanya satu group; group maksimal tiga level (2026-11-24) | Kepemilikan mengikuti modul pemilik data |
 
+## Impor solution
+
+| Fase | Keputusan | Alasan atau dampak |
+|---|---|---|
+| F0 | Company standalone pindah lewat satu bundle per company dengan skema berversi yang ketat (2026-12-14) | Platform pasti tahu bentuk data yang diterima; satu tempat validasi, satu transaksi |
+| F0 | Rujukan di bundle memakai ref lokal solution, dikunci bersama `source.instance` (2026-12-14) | Impor ulang tidak membuat data dobel; id dua server sumber tidak bentrok |
+| F0 | Hash bcrypt hasil impor sah selamanya, tanpa wajib ganti password (2026-12-14) | User pindah tanpa gangguan; kebijakan password berlaku saat ganti berikutnya |
+| F0 | Akun yang sudah ada masuk sebagai `invited`; `activate` hanya platform admin (2026-12-14) | Sejalan dengan B4: token service tidak dapat mengambil akun orang |
+| F0 | User tanpa identifier sah ditolak; solution yang mengisi username (2026-12-14) | Aturan pembuatan nama tetap di solution yang mengenal datanya |
+| F0 | Impor sinkron dengan batas ukuran, tanpa job asinkron di v1 (2026-12-14) | Cukup untuk ukuran company yang diketahui; asinkron dibuat bila ada yang butuh |
+| F0 | Revert ditolak bila sudah ada aktivitas lain setelah impor (2026-12-14) | Revert tidak menghapus data yang sudah dipakai |
+
 ## Event dan teknis
 
 | Fase | Keputusan | Alasan atau dampak |

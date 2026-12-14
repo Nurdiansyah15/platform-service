@@ -1,0 +1,201 @@
+{
+  "schema_version": "1",
+  "source": {
+    "system": "acme-app",
+    "instance": "acme-cloud",
+    "exported_at": "2026-12-14T10:00:00+07:00"
+  },
+  "mode": "create",
+  "target_company_id": "6f1c2a4e-3b5d-4c7e-9f10-2a3b4c5d6e7f",
+  "existing_accounts": "invite",
+  "company": {
+    "ref": "12",
+    "name": "Toko Maju",
+    "slug": "toko-maju",
+    "timezone": "Asia/Jakarta"
+  },
+  "branches": [
+    {
+      "ref": "31",
+      "code": "B31",
+      "name": "Pusat",
+      "status": "active",
+      "timezone": null
+    },
+    {
+      "ref": "32",
+      "code": "B32",
+      "name": "Bandung",
+      "status": "active",
+      "timezone": null
+    },
+    {
+      "ref": "33",
+      "code": "B33",
+      "name": "Gudang Lama",
+      "status": "inactive",
+      "timezone": "Asia/Makassar"
+    }
+  ],
+  "roles": [
+    {
+      "ref": "7",
+      "code": "kasir",
+      "name": "Kasir",
+      "description": null,
+      "permissions": [
+        {
+          "code": "sales.create",
+          "scope_type": "branch"
+        },
+        {
+          "code": "item.view",
+          "scope_type": "company"
+        }
+      ]
+    },
+    {
+      "ref": "8",
+      "code": "supervisor-gudang",
+      "name": "Supervisor Gudang",
+      "description": "Per gudang",
+      "permissions": [
+        {
+          "code": "stock.adjust",
+          "scope_type": "warehouse"
+        },
+        {
+          "code": "stock.view",
+          "scope_type": "branch"
+        }
+      ]
+    },
+    {
+      "ref": "9",
+      "code": "kosong",
+      "name": "Role Tanpa Permission",
+      "description": null,
+      "permissions": []
+    }
+  ],
+  "users": [
+    {
+      "ref": "101",
+      "name": "Budi",
+      "email": "budi@example.com",
+      "phone": null,
+      "username": null,
+      "password": {
+        "algorithm": "bcrypt",
+        "hash": "$2y$10$GfTi7kfP7v2l0788NAeFHeeC.KSzGaJMFs73kHU6H2334mk2ux3v."
+      },
+      "member_status": "active"
+    },
+    {
+      "ref": "102",
+      "name": "Sari",
+      "email": null,
+      "phone": "+6281234567890",
+      "username": "sari",
+      "password": {
+        "algorithm": "bcrypt",
+        "hash": "$2a$10$V0MNTZwyxfDkuQCZd0I30O2H3jtlskj/hJtPNKM6OGiO5bWeaum5O"
+      },
+      "member_status": "active"
+    },
+    {
+      "ref": "103",
+      "name": "Andi",
+      "email": null,
+      "phone": null,
+      "username": "andi.gudang",
+      "password": {
+        "algorithm": "bcrypt",
+        "hash": "$2b$04$5KHQmteN.f2we5Gdq34zCus9im0i18PO/tWdOEx2Z9NN/L846GGoe"
+      },
+      "member_status": "suspended"
+    },
+    {
+      "ref": "104",
+      "name": "Dewi",
+      "email": "dewi@example.com",
+      "phone": null,
+      "username": null,
+      "password": null,
+      "member_status": "invited"
+    },
+    {
+      "ref": "105",
+      "name": "Eko",
+      "email": "eko@example.com",
+      "phone": null,
+      "username": null,
+      "password": {
+        "algorithm": "bcrypt",
+        "hash": "$2y$10$GfTi7kfP7v2l0788NAeFHeeC.KSzGaJMFs73kHU6H2334mk2ux3v."
+      },
+      "member_status": "inactive"
+    }
+  ],
+  "owners": [
+    "101"
+  ],
+  "assignments": [
+    {
+      "user_ref": "101",
+      "role": {
+        "system_code": "acme_admin"
+      },
+      "scope_values": {}
+    },
+    {
+      "user_ref": "102",
+      "role": {
+        "ref": "7"
+      },
+      "scope_values": {
+        "branch": {
+          "ref": "31"
+        }
+      }
+    },
+    {
+      "user_ref": "102",
+      "role": {
+        "ref": "7"
+      },
+      "scope_values": {
+        "branch": {
+          "ref": "32"
+        }
+      }
+    },
+    {
+      "user_ref": "103",
+      "role": {
+        "ref": "8"
+      },
+      "scope_values": {
+        "branch": {
+          "ref": "31"
+        },
+        "warehouse": {
+          "value": "WH-1",
+          "label": "Gudang Utama"
+        }
+      }
+    }
+  ],
+  "subscription": {
+    "plan_code": "standard",
+    "cycle": "monthly",
+    "status": "active",
+    "current_period_start": "2026-12-01T00:00:00Z",
+    "current_period_end": "2027-01-01T00:00:00Z",
+    "trial_ends_at": null
+  },
+  "active_branches": [
+    "31",
+    "32"
+  ]
+}

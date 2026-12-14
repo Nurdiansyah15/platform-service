@@ -1,0 +1,274 @@
+{
+  "valid": [
+    "valid/full.json",
+    "valid/merge.json",
+    "valid/minimal.json",
+    "valid/trialing.json"
+  ],
+  "invalid": [
+    {
+      "file": "invalid/unknown_field.json",
+      "stage": "schema",
+      "path": "extra",
+      "code": "FIELD_UNKNOWN"
+    },
+    {
+      "file": "invalid/unknown_nested_field.json",
+      "stage": "schema",
+      "path": "users[0].is_super_admin",
+      "code": "FIELD_UNKNOWN"
+    },
+    {
+      "file": "invalid/schema_version_unsupported.json",
+      "stage": "schema",
+      "path": "schema_version",
+      "code": "IMPORT_SCHEMA_UNSUPPORTED"
+    },
+    {
+      "file": "invalid/owners_missing.json",
+      "stage": "schema",
+      "path": "owners",
+      "code": "FIELD_REQUIRED"
+    },
+    {
+      "file": "invalid/branches_empty.json",
+      "stage": "schema",
+      "path": "branches",
+      "code": "TOO_FEW_ITEMS"
+    },
+    {
+      "file": "invalid/ref_number.json",
+      "stage": "schema",
+      "path": "branches[0].ref",
+      "code": "REF_INVALID"
+    },
+    {
+      "file": "invalid/ref_bad_chars.json",
+      "stage": "schema",
+      "path": "users[0].ref",
+      "code": "REF_INVALID"
+    },
+    {
+      "file": "invalid/plaintext_password.json",
+      "stage": "schema",
+      "path": "users[0].password",
+      "code": "PASSWORD_PLAINTEXT_FORBIDDEN"
+    },
+    {
+      "file": "invalid/password_hash_truncated.json",
+      "stage": "schema",
+      "path": "users[0].password.hash",
+      "code": "PASSWORD_HASH_INVALID"
+    },
+    {
+      "file": "invalid/password_hash_md5.json",
+      "stage": "schema",
+      "path": "users[0].password.hash",
+      "code": "PASSWORD_HASH_INVALID"
+    },
+    {
+      "file": "invalid/password_algorithm_unknown.json",
+      "stage": "schema",
+      "path": "users[0].password.algorithm",
+      "code": "PASSWORD_HASH_INVALID"
+    },
+    {
+      "file": "invalid/time_without_offset.json",
+      "stage": "schema",
+      "path": "source.exported_at",
+      "code": "TIME_INVALID"
+    },
+    {
+      "file": "invalid/identifier_required.json",
+      "stage": "schema",
+      "path": "users[3]",
+      "code": "IDENTIFIER_REQUIRED"
+    },
+    {
+      "file": "invalid/branch_code_lowercase.json",
+      "stage": "schema",
+      "path": "branches[0].code",
+      "code": "FIELD_INVALID"
+    },
+    {
+      "file": "invalid/member_status_unknown.json",
+      "stage": "schema",
+      "path": "users[0].member_status",
+      "code": "FIELD_INVALID"
+    },
+    {
+      "file": "invalid/merge_without_target.json",
+      "stage": "schema",
+      "path": "target_company_id",
+      "code": "FIELD_REQUIRED"
+    },
+    {
+      "file": "invalid/create_with_target.json",
+      "stage": "schema",
+      "path": "target_company_id",
+      "code": "FIELD_INVALID"
+    },
+    {
+      "file": "invalid/trialing_without_trial_end.json",
+      "stage": "schema",
+      "path": "subscription.trial_ends_at",
+      "code": "FIELD_REQUIRED"
+    },
+    {
+      "file": "invalid/scope_company_key.json",
+      "stage": "schema",
+      "path": "assignments[1].scope_values.company",
+      "code": "SCOPE_NOT_ALLOWED"
+    },
+    {
+      "file": "invalid/role_ref_and_system_code.json",
+      "stage": "schema",
+      "path": "assignments[1].role",
+      "code": "FIELD_INVALID"
+    },
+    {
+      "file": "invalid/duplicate_key.json",
+      "stage": "decoder",
+      "path": "company.name",
+      "code": "JSON_DUPLICATE_KEY"
+    },
+    {
+      "file": "invalid/text_nul_byte.json",
+      "stage": "decoder",
+      "path": "company.name",
+      "code": "TEXT_INVALID"
+    },
+    {
+      "file": "invalid/text_control_char.json",
+      "stage": "decoder",
+      "path": "branches[1].name",
+      "code": "TEXT_INVALID"
+    },
+    {
+      "file": "invalid/text_whitespace_only.json",
+      "stage": "decoder",
+      "path": "roles[0].name",
+      "code": "TEXT_INVALID"
+    },
+    {
+      "file": "invalid/ref_duplicate.json",
+      "stage": "validator",
+      "path": "branches[1].ref",
+      "code": "REF_DUPLICATE"
+    },
+    {
+      "file": "invalid/ref_unknown_user.json",
+      "stage": "validator",
+      "path": "assignments[1].user_ref",
+      "code": "REF_UNKNOWN"
+    },
+    {
+      "file": "invalid/ref_unknown_branch.json",
+      "stage": "validator",
+      "path": "assignments[1].scope_values.branch.ref",
+      "code": "REF_UNKNOWN"
+    },
+    {
+      "file": "invalid/ref_unknown_role.json",
+      "stage": "validator",
+      "path": "assignments[1].role.ref",
+      "code": "REF_UNKNOWN"
+    },
+    {
+      "file": "invalid/owner_unknown.json",
+      "stage": "validator",
+      "path": "owners[0]",
+      "code": "REF_UNKNOWN"
+    },
+    {
+      "file": "invalid/owner_not_active.json",
+      "stage": "validator",
+      "path": "owners[0]",
+      "code": "OWNER_NOT_ACTIVE"
+    },
+    {
+      "file": "invalid/email_duplicate_normalized.json",
+      "stage": "validator",
+      "path": "users[3].email",
+      "code": "IDENTIFIER_DUPLICATE"
+    },
+    {
+      "file": "invalid/phone_duplicate_normalized.json",
+      "stage": "validator",
+      "path": "users[3].phone",
+      "code": "IDENTIFIER_DUPLICATE"
+    },
+    {
+      "file": "invalid/username_duplicate_normalized.json",
+      "stage": "validator",
+      "path": "users[3].username",
+      "code": "IDENTIFIER_DUPLICATE"
+    },
+    {
+      "file": "invalid/email_invalid.json",
+      "stage": "validator",
+      "path": "users[0].email",
+      "code": "IDENTIFIER_INVALID"
+    },
+    {
+      "file": "invalid/username_invalid.json",
+      "stage": "validator",
+      "path": "users[1].username",
+      "code": "IDENTIFIER_INVALID"
+    },
+    {
+      "file": "invalid/phone_invalid.json",
+      "stage": "validator",
+      "path": "users[1].phone",
+      "code": "IDENTIFIER_INVALID"
+    },
+    {
+      "file": "invalid/branch_code_duplicate.json",
+      "stage": "validator",
+      "path": "branches[1].code",
+      "code": "BRANCH_CODE_DUPLICATE"
+    },
+    {
+      "file": "invalid/role_code_duplicate.json",
+      "stage": "validator",
+      "path": "roles[1].code",
+      "code": "ROLE_CODE_DUPLICATE"
+    },
+    {
+      "file": "invalid/role_permission_duplicate.json",
+      "stage": "validator",
+      "path": "roles[0].permissions[1].code",
+      "code": "PERMISSION_DUPLICATE"
+    },
+    {
+      "file": "invalid/assignment_user_not_active.json",
+      "stage": "validator",
+      "path": "assignments[0].user_ref",
+      "code": "ASSIGNMENT_USER_NOT_ACTIVE"
+    },
+    {
+      "file": "invalid/assignment_duplicate.json",
+      "stage": "validator",
+      "path": "assignments[2]",
+      "code": "ASSIGNMENT_DUPLICATE"
+    },
+    {
+      "file": "invalid/assignment_branch_inactive.json",
+      "stage": "validator",
+      "path": "assignments[1].scope_values.branch.ref",
+      "code": "BRANCH_NOT_ACTIVE"
+    },
+    {
+      "file": "invalid/active_branch_inactive.json",
+      "stage": "validator",
+      "path": "active_branches[1]",
+      "code": "BRANCH_NOT_ACTIVE"
+    },
+    {
+      "file": "invalid/period_inverted.json",
+      "stage": "validator",
+      "path": "subscription.current_period_end",
+      "code": "PERIOD_INVALID"
+    }
+  ]
+}

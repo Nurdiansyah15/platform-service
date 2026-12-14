@@ -1,0 +1,46 @@
+{
+  "schema_version": "1",
+  "source": {
+    "system": "acme-app",
+    "instance": "acme-cloud",
+    "exported_at": "2026-12-14T03:00:00Z"
+  },
+  "mode": "create",
+  "company": {
+    "ref": "1",
+    "name": "Toko Minimal"
+  },
+  "branches": [
+    {
+      "ref": "1",
+      "code": "B1",
+      "name": "Pusat",
+      "status": "active"
+    }
+  ],
+  "users": [
+    {
+      "ref": "1",
+      "name": "Pemilik",
+      "email": "pemilik@example.com",
+      "phone": null,
+      "username": null,
+      "password": {
+        "algorithm": "bcrypt",
+        "hash": "$2y$10$GfTi7kfP7v2l0788NAeFHeeC.KSzGaJMFs73kHU6H2334mk2ux3v."
+      },
+      "member_status": "active"
+    }
+  ],
+  "owners": [
+    "1"
+  ],
+  "subscription": {
+    "plan_code": "free",
+    "cycle": "monthly",
+    "status": "trialing",
+    "current_period_start": "2026-12-10T00:00:00Z",
+    "current_period_end": null,
+    "trial_ends_at": "2026-12-24T00:00:00Z"
+  }
+}

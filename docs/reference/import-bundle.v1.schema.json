@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:platform-service:import-bundle:1",
+  "title": "Bundle impor company v1",
+  "description": "Satu company dari solution standalone yang dipindah ke platform. Kontrak: docs/domain/solution-import.md. Skema ini tidak bisa memeriksa semuanya: kunci JSON ganda, teks tidak sah (NUL, karakter kontrol), rujukan antar-bagian, duplikat setelah normalisasi, dan keadaan platform diperiksa decoder, validator, dan apply platform.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source", "mode", "company", "branches", "users", "owners"],
+  "properties": {
+    "schema_version": { "const": "1" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "instance", "exported_at"],
+      "properties": {
+        "system": { "$ref": "#/$defs/sourceName", "description": "Nama sistem asal, mis. acme-app" },
+        "instance": { "$ref": "#/$defs/sourceName", "description": "Server asal. Bagian dari kunci setiap ref; harus tetap selama hidup server itu" },
+        "exported_at": { "$ref": "#/$defs/dateTime", "description": "Waktu bundle dibangun. Tidak boleh mundur dari run sebelumnya untuk company yang sama" }
+      }
+    },
+    "mode": { "enum": ["create", "merge"] },
+    "target_company_id": {
+      "description": "Wajib untuk mode merge (company platform tujuan); harus null atau tidak ada untuk mode create",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/uuid" }]
+    },
+    "existing_accounts": {
+      "description": "Akun yang identifier-nya sudah ada di platform: invite (default) = masuk company sebagai invited; activate = langsung active, hanya untuk platform admin",
+      "enum": ["invite", "activate"],
+      "default": "invite"
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "name"],
+      "properties": {
+        "ref": { "$ref": "#/$defs/ref" },
+        "name": { "$ref": "#/$defs/name" },
+        "slug": {
+          "description": "Opsional. Kosong/null = diturunkan platform dari nama sekali, lalu dipakai ulang lewat ref",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/slug" }]
+        },
+        "timezone": { "$ref": "#/$defs/timezoneOrNull" }
+      }
+    },
+    "branches": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "code", "name", "status"],
+        "properties": {
+          "ref": { "$ref": "#/$defs/ref" },
+          "code": { "$ref": "#/$defs/branchCode" },
+          "name": { "$ref": "#/$defs/name" },
+          "status": { "enum": ["active", "inactive"] },
+          "timezone": { "$ref": "#/$defs/timezoneOrNull" }
+        }
+      }
+    },
+    "roles": {
+      "description": "Role custom company saja. Role sistem/global solution dirujuk lewat system_code di assignments",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "code", "name", "permissions"],
+        "properties": {
+          "ref": { "$ref": "#/$defs/ref" },
+          "code": { "$ref": "#/$defs/roleCode" },
+          "name": { "$ref": "#/$defs/name" },
+          "description": { "type": ["string", "null"], "maxLength": 1000 },
+          "permissions": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "scope_type"],
+              "properties": {
+                "code": { "$ref": "#/$defs/permissionCode" },
+                "scope_type": { "$ref": "#/$defs/scopeType", "description": "company, branch, atau scope type custom solution" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "users": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "name", "email", "phone", "username", "password", "member_status"],
+        "properties": {
+          "ref": { "$ref": "#/$defs/ref" },
+          "name": { "$ref": "#/$defs/name" },
+          "email": { "type": ["string", "null"], "minLength": 3, "maxLength": 255, "description": "Dinormalisasi platform (huruf kecil, trim). Alamat polos saja" },
+          "phone": { "type": ["string", "null"], "minLength": 6, "maxLength": 30, "description": "Dinormalisasi platform ke E.164 (0812… → +62812…)" },
+          "username": { "type": ["string", "null"], "minLength": 3, "maxLength": 50, "description": "Huruf kecil setelah normalisasi: ^[a-z][a-z0-9._-]{2,49}$" },
+          "password": {
+            "description": "null = tanpa password (user menerima tautan aktivasi). Password mentah tidak diterima",
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["algorithm", "hash"],
+                "properties": {
+                  "algorithm": { "const": "bcrypt" },
+                  "hash": { "type": "string", "pattern": "^\\$2[aby]\\$(0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}$" }
+                }
+              }
+            ]
+          },
+          "member_status": { "enum": ["active", "invited", "suspended", "inactive"] }
+        },
+        "anyOf": [
+          { "properties": { "email": { "type": "string" } } },
+          { "properties": { "phone": { "type": "string" } } },
+          { "properties": { "username": { "type": "string" } } }
+        ]
+      }
+    },
+    "owners": {
+      "description": "Ref user yang diberi company_admin (member_status harus active). Minimal satu",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/ref" }
+    },
+    "assignments": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["user_ref", "role", "scope_values"],
+        "properties": {
+          "user_ref": { "$ref": "#/$defs/ref" },
+          "role": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["ref"],
+                "properties": { "ref": { "$ref": "#/$defs/ref" } }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["system_code"],
+                "properties": { "system_code": { "$ref": "#/$defs/roleCode" } }
+              }
+            ]
+          },
+          "scope_values": {
+            "description": "Satu nilai untuk setiap scope_type non-company yang dipakai role. branch = ref cabang di bundle; scope custom = nilai mentah",
+            "type": "object",
+            "propertyNames": { "$ref": "#/$defs/scopeType", "not": { "const": "company" } },
+            "properties": {
+              "branch": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["ref"],
+                "properties": { "ref": { "$ref": "#/$defs/ref" } }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value"],
+              "properties": {
+                "value": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "label": { "type": ["string", "null"], "maxLength": 255 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "subscription": {
+      "description": "Wajib bila solution ber-access_mode subscription. Tidak boleh ada untuk merge ke company yang sudah punya langganan live solution ini",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plan_code", "cycle", "status", "current_period_start", "current_period_end", "trial_ends_at"],
+          "properties": {
+            "plan_code": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            "cycle": { "type": "string", "maxLength": 30, "pattern": "^[a-z][a-z0-9_-]*$" },
+            "status": { "enum": ["active", "trialing"] },
+            "current_period_start": { "$ref": "#/$defs/dateTime" },
+            "current_period_end": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/dateTime" }] },
+            "trial_ends_at": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/dateTime" }] }
+          },
+          "if": { "properties": { "status": { "const": "trialing" } } },
+          "then": {
+            "properties": {
+              "current_period_end": { "type": "null" },
+              "trial_ends_at": { "$ref": "#/$defs/dateTime" }
+            }
+          },
+          "else": {
+            "properties": {
+              "current_period_end": { "$ref": "#/$defs/dateTime" }
+            }
+          }
+        }
+      ]
+    },
+    "active_branches": {
+      "description": "Untuk solution berbatas cabang: ref cabang active yang diaktifkan untuk solution. Tidak ada/null = aturan otomatis (cabang tertua sampai batas)",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "array", "maxItems": 1000, "uniqueItems": true, "items": { "$ref": "#/$defs/ref" } }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "merge" } } },
+      "then": { "required": ["target_company_id"], "properties": { "target_company_id": { "$ref": "#/$defs/uuid" } } },
+      "else": { "properties": { "target_company_id": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "ref": {
+      "description": "Id lokal solution sebagai string (bukan angka JSON), tetap selamanya untuk entitas itu",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+    },
+    "sourceName": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 50 },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "branchCode": {
+      "description": "Bentuk baku code cabang platform (huruf besar)",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[A-Z0-9][A-Z0-9._-]*$"
+    },
+    "roleCode": { "type": "string", "maxLength": 100, "pattern": "^[a-z][a-z0-9_-]*$" },
+    "permissionCode": { "type": "string", "maxLength": 150, "pattern": "^[a-z][a-z0-9_-]*([.:][a-z0-9_-]+)*$" },
+    "scopeType": { "type": "string", "maxLength": 30, "pattern": "^[a-z][a-z0-9_]*$" },
+    "timezoneOrNull": {
+      "description": "Nama IANA, mis. Asia/Jakarta. null = ikut induk",
+      "oneOf": [{ "type": "null" }, { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$" }]
+    },
+    "dateTime": {
+      "description": "RFC 3339 dengan offset wajib (Z atau ±hh:mm)",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    }
+  }
+}
