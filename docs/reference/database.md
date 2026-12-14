@@ -921,3 +921,82 @@ Cabang company yang aktif di solution ber-batas cabang (benefit `platform.branch
 - `ck_auth_authorization_codes_branch_company`: `CHECK (branch_id IS NULL OR company_id IS NOT NULL)`
 - `ck_auth_authorization_codes_method`: `CHECK (code_challenge_method IN ('S256'))`
 - index `idx_auth_authorization_codes_expires_at`: `(expires_at)`
+
+### `solution_imports`
+
+Impor company dari solution standalone ([solution-import](../domain/solution-import.md)). Satu baris per kunci impor `(solution_id, source_instance, company_ref)`; jalan ulang menambah baris `solution_import_runs`.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | `UUID` | PRIMARY KEY (dibuat aplikasi) |
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `source_system` | `VARCHAR(50)` | NOT NULL |
+| `source_instance` | `VARCHAR(50)` | NOT NULL |
+| `company_ref` | `VARCHAR(100)` | NOT NULL |
+| `company_id` | `UUID` | NOT NULL REFERENCES companies (id) |
+| `mode` | `VARCHAR(10)` | NOT NULL |
+| `status` | `VARCHAR(10)` | NOT NULL |
+| `last_bundle_hash` | `VARCHAR(80)` | NOT NULL; dasar replay |
+| `last_exported_at` | `TIMESTAMPTZ` | NOT NULL; bundle lebih tua ditolak (`IMPORT_STALE`) |
+| `actor_client_id` | `UUID` | NULL REFERENCES solution_clients (id) |
+| `actor_user_id` | `UUID` | NULL REFERENCES users (id) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `completed_at` | `TIMESTAMPTZ` | NULL |
+| `reverted_at` | `TIMESTAMPTZ` | NULL |
+
+- `ck_solution_imports_mode`: `CHECK (mode IN ('create', 'merge'))`
+- `ck_solution_imports_status`: `CHECK (status IN ('applied', 'completed', 'reverted'))`
+- `ck_solution_imports_actor`: tepat satu dari `actor_client_id` / `actor_user_id`
+- `ck_solution_imports_completed` / `ck_solution_imports_reverted`: `completed_at` / `reverted_at` terisi tepat saat status itu
+- unique index `uq_solution_imports_live_source`: `(solution_id, source_instance, company_ref) WHERE status IN ('applied', 'completed')`
+- unique index `uq_solution_imports_live_company`: `(solution_id, company_id) WHERE status IN ('applied', 'completed')`
+- index `idx_solution_imports_solution_created`: `(solution_id, created_at DESC)`
+- index `idx_solution_imports_company`: `(company_id)`
+
+Penerapan diserialkan per kunci impor dengan `pg_advisory_xact_lock` (bukan constraint).
+
+### `solution_import_runs`
+
+Riwayat run yang menulis; replay tidak dicatat. Isi bundle tidak disimpan.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `import_id` | `UUID` | NOT NULL REFERENCES solution_imports (id) |
+| `run` | `INT` | NOT NULL; urut per impor mulai 1 |
+| `bundle_hash` | `VARCHAR(80)` | NOT NULL |
+| `schema_version` | `VARCHAR(10)` | NOT NULL |
+| `exported_at` | `TIMESTAMPTZ` | NOT NULL |
+| `counts` | `JSONB` | NOT NULL DEFAULT '{}'; `{"branches": {"created": 2}}` |
+| `warnings` | `JSONB` | NOT NULL DEFAULT '[]'; `[{path, code}]` tanpa nilai field |
+| `actor_client_id` | `UUID` | NULL REFERENCES solution_clients (id) |
+| `actor_user_id` | `UUID` | NULL REFERENCES users (id) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_solution_import_runs`: `PRIMARY KEY (import_id, run)`
+- `ck_solution_import_runs_run`: `CHECK (run > 0)`
+- `ck_solution_import_runs_actor`: tepat satu pelaku
+
+### `external_refs`
+
+Pemetaan ref lokal solution ke entitas platform.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `solution_id` | `UUID` | NOT NULL REFERENCES solutions (id) |
+| `source_instance` | `VARCHAR(50)` | NOT NULL |
+| `entity_type` | `VARCHAR(20)` | NOT NULL |
+| `external_ref` | `TEXT` | NOT NULL; ref penugasan diturunkan dari user, role, dan nilai scope |
+| `platform_id` | `UUID` | NOT NULL (tanpa FK; jenis entitas bervariasi) |
+| `origin` | `VARCHAR(10)` | NOT NULL |
+| `identity_hash` | `VARCHAR(80)` | NOT NULL; SHA-256 identitas (code, identifier ternormalisasi), bukan nilai mentah |
+| `applied_hashes` | `JSONB` | NOT NULL DEFAULT '{}'; hash per field nilai terakhir yang ditulis impor |
+| `import_id` | `UUID` | NOT NULL REFERENCES solution_imports (id) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
+
+- `pk_external_refs`: `PRIMARY KEY (solution_id, source_instance, entity_type, external_ref)`
+- `uq_external_refs_platform`: `UNIQUE (solution_id, source_instance, entity_type, platform_id)`
+- `ck_external_refs_entity_type`: `CHECK (entity_type IN ('company', 'branch', 'role', 'user', 'assignment'))`
+- `ck_external_refs_origin`: `CHECK (origin IN ('created', 'matched'))`
+- index `idx_external_refs_import`: `(import_id)`

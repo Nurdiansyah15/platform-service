@@ -16,6 +16,9 @@ type PlanRepository interface {
 	FindByIDForUpdate(ctx context.Context, id string) (*entity.Plan, error)
 	// FindByIDForShare menahan perubahan plan selama subscription dibuat / berganti ke plan ini.
 	FindByIDForShare(ctx context.Context, id string) (*entity.Plan, error)
+	// FindByCodeForShare — plan aktif (belum diarsipkan) ber-code code di solution, dikunci seperti
+	// FindByIDForShare. Tidak ada → CodePlanNotFound.
+	FindByCodeForShare(ctx context.Context, solutionID, code string) (*entity.Plan, error)
 	// FindDefaultForShare mengembalikan plan default solution; (nil, nil) bila tidak ada.
 	FindDefaultForShare(ctx context.Context, solutionID string) (*entity.Plan, error)
 	// ClearDefault melepas tanda default dari plan lain di solution.

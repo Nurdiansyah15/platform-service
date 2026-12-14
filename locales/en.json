@@ -365,5 +365,15 @@
   "import.SCOPE_VALUES_INCOMPLETE": "Give a value for every non-company scope used by the role.",
   "import.ASSIGNMENT_USER_NOT_ACTIVE": "Roles can only be assigned to active or suspended members.",
   "import.ASSIGNMENT_DUPLICATE": "The same assignment is listed twice.",
-  "import.PERIOD_INVALID": "The subscription period is invalid."
+  "import.PERIOD_INVALID": "The subscription period is invalid.",
+  "DOMAIN_SOLUTION_IMPORT_NOT_FOUND": "Import not found.",
+  "DOMAIN_SOLUTION_IMPORT_IN_PROGRESS": "Another import for this company is still running. Try again shortly.",
+  "DOMAIN_SOLUTION_IMPORT_ALREADY_COMPLETED": "The import is completed; only an identical bundle is accepted.",
+  "DOMAIN_SOLUTION_IMPORT_STALE": "The bundle is older than the last applied bundle (exported_at).",
+  "DOMAIN_SOLUTION_IMPORT_STATUS_INVALID": "The import status does not allow this action.",
+  "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN": "This company already has another live import.",
+  "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "The ref or platform entity is already mapped to something else.",
+  "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX": "Import lock requires a transaction.",
+  "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED": "Failed to save import data.",
+  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Failed to load import data."
 }

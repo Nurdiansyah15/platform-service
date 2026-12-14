@@ -85,19 +85,68 @@ func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) 
 	return r.findOne(ctx, `SELECT `+userColumns+` FROM users WHERE email = $1`, normalized.Value())
 }
 
+func (r *PostgresUserRepository) FindByIdentifiers(ctx context.Context, emails, phones, usernames []string) ([]*entity.User, error) {
+	if len(emails)+len(phones)+len(usernames) == 0 {
+		return nil, nil
+	}
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `SELECT `+userColumns+` FROM users
+		WHERE email = ANY($1::text[]) OR phone = ANY($2::text[]) OR username = ANY($3::text[])`,
+		nonNilStrings(emails), nonNilStrings(phones), nonNilStrings(usernames))
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+	}
+	defer rows.Close()
+	var out []*entity.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, userScanError(err)
+		}
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+	}
+	return out, nil
+}
+
+func nonNilStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
 func (r *PostgresUserRepository) findOne(ctx context.Context, q string, args ...any) (*entity.User, error) {
+	u, err := scanUser(execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domainerr.New(constant.CodeUserNotFound)
+		}
+		return nil, userScanError(err)
+	}
+	return u, nil
+}
+
+// userScanError — galat value object dari scanUser sudah berupa CodeUserQueryFailed.
+func userScanError(err error) error {
+	var de *domainerr.DomainError
+	if errors.As(err, &de) {
+		return de
+	}
+	return domainerr.Wrap(constant.CodeUserQueryFailed, err)
+}
+
+// scanUser memindai userColumns dari *sql.Row atau *sql.Rows.
+func scanUser(row interface{ Scan(dest ...any) error }) (*entity.User, error) {
 	var (
 		u                      entity.User
 		status                 string
 		email, phone, username *string
 	)
-	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q, args...).
-		Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt, &phone, &username)
+	err := row.Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt, &phone, &username)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, domainerr.New(constant.CodeUserNotFound)
-		}
-		return nil, domainerr.Wrap(constant.CodeUserQueryFailed, err)
+		return nil, err
 	}
 	if email != nil {
 		if u.Email, err = valueobject.NewEmail(*email); err != nil {

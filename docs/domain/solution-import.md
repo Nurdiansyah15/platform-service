@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: kontrak (F0) + decoder dan validator (F1).** Endpoint belum ada. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
+> **Status: kontrak (F0) + decoder dan validator (F1) + tabel dan repository (F2).** Endpoint belum ada. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 

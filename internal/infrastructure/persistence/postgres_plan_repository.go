@@ -147,6 +147,19 @@ func (r *PostgresPlanRepository) cycles(ctx context.Context, planID string) ([]e
 	return out, rows.Err()
 }
 
+func (r *PostgresPlanRepository) FindByCodeForShare(ctx context.Context, solutionID, code string) (*entity.Plan, error) {
+	var id string
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx,
+		`SELECT id FROM plans WHERE solution_id = $1 AND code = $2 AND deleted_at IS NULL FOR SHARE`, solutionID, code).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domainerr.New(constant.CodePlanNotFound)
+	}
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodePlanQueryFailed, err)
+	}
+	return r.find(ctx, id, "")
+}
+
 func (r *PostgresPlanRepository) FindDefaultForShare(ctx context.Context, solutionID string) (*entity.Plan, error) {
 	var id string
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx,

@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F1 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`); F2–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F2 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F3–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -294,9 +294,9 @@ Prinsip: **hasil akhir hanya ditentukan isi bundle dan keadaan platform, bukan b
 | R2 | Client timeout padahal server sudah commit, lalu kirim ulang → data dobel | ID1–ID2: kirim ulang = replay/menyamakan, bukan create baru. Solution wajib memakai ref yang sama, bukan menghasilkan ref baru |
 | R3 | Dua request bersamaan untuk company yang sama (double click, dua worker) | Kunci per kunci impor (advisory lock + baris `solution_imports` `FOR UPDATE`) sebelum membaca keadaan; unique index `external_refs` sebagai pengaman terakhir (23505 → ulang sebagai jalan ulang, bukan 500) |
 | R4 | Id lokal bentrok antar-sumber (server cloud company 1 vs server lokal company 1) | `source.instance` bagian dari setiap kunci (ID1) |
-| R5 | Id lokal **dipakai ulang** di sumber (baris dihapus, id auto-increment diulang, DB dipulihkan) sehingga ref lama menunjuk orang/cabang lain | `identity_key` per ref (cabang: `code`; user: kunci identifier ternormalisasi; role: `code`). Ref sama dengan identitas berbeda → `REF_IDENTITY_CHANGED`, impor ditolak; tidak pernah menimpa diam-diam |
+| R5 | Id lokal **dipakai ulang** di sumber (baris dihapus, id auto-increment diulang, DB dipulihkan) sehingga ref lama menunjuk orang/cabang lain | `identity_hash` per ref (cabang: `code`; user: kunci identifier ternormalisasi; role: `code`). Ref sama dengan identitas berbeda → `REF_IDENTITY_CHANGED`, impor ditolak; tidak pernah menimpa diam-diam |
 | R6 | Satu entitas platform dipetakan dua ref (dua user lokal ber-email sama) → dua sumber saling menimpa | Unique `(…, platform_id)`; duplikat identifier di bundle ditolak sebelum menulis (`IDENTIFIER_DUPLICATE`) |
-| R7 | **Lost update**: admin mengubah nama cabang di console setelah run 1, run 2 mengembalikan nilai lama | `applied_hash` per entitas = hash nilai yang terakhir ditulis impor. Field ditulis hanya bila nilai platform saat ini masih sama dengan yang terakhir diimpor; bila berbeda, nilai platform menang (ID6) |
+| R7 | **Lost update**: admin mengubah nama cabang di console setelah run 1, run 2 mengembalikan nilai lama | `applied_hashes` per field = hash nilai yang terakhir ditulis impor. Field ditulis hanya bila nilai platform saat ini masih sama dengan yang terakhir diimpor; bila berbeda, nilai platform menang (ID6) |
 | R8 | Bundle **lama** dikirim setelah bundle lebih baru (antrean retry, operator salah file) → data mundur | `exported_at` wajib dan harus ≥ `last_exported_at`; lebih tua → 409 `IMPORT_STALE`. Sama persis = replay |
 | R9 | Salah gabung ke akun atau cabang yang salah karena nama mirip | Pencocokan hanya lewat kunci eksplisit (K6); tidak ada pencocokan nama, tidak ada fuzzy |
 | R10 | Pengambilalihan akun: bundle membawa email milik akun company lain lalu menimpa password/nama | K9: akun yang ada tidak pernah diubah (password, nama, identifier), hanya ditautkan sebagai `invited` |
@@ -342,8 +342,8 @@ Impor bukan jalan pintas; ia memakai domain service yang sama dengan jalur biasa
 | Tabel | Kolom | Catatan |
 |---|---|---|
 | `solution_imports` | `id`, `solution_id`, `source_system`, `source_instance`, `company_ref`, `company_id`, `mode`, `status` (`applied`/`completed`/`reverted`, CHECK), `last_bundle_hash`, `last_exported_at`, `actor_client_id` / `actor_user_id`, `created_at`, `updated_at`, `completed_at`, `reverted_at` | Unique parsial `(solution_id, source_instance, company_ref)` dan `(solution_id, company_id)` untuk status `applied`/`completed`: satu impor live per company, dari sisi sumber maupun platform |
-| `solution_import_runs` | `import_id`, `run` (urut), `bundle_hash`, `schema_version`, `exported_at`, `replay`, `counts` JSONB, `warnings` JSONB (path + kode, tanpa nilai), `actor_*`, `created_at` | PK `(import_id, run)`. Riwayat setiap jalan; tidak menyimpan isi bundle |
-| `external_refs` | `solution_id`, `source_instance`, `entity_type` (`company`/`branch`/`role`/`user`/`assignment`, CHECK), `external_ref`, `platform_id`, `origin` (`created`/`matched`, CHECK), `identity_key`, `applied_hash`, `import_id`, `created_at`, `updated_at` | PK `(solution_id, source_instance, entity_type, external_ref)`; unique `(solution_id, source_instance, entity_type, platform_id)` (satu entitas platform tidak bisa dipetakan dua ref). `identity_key` dan `applied_hash` dipakai bagian 5. Ref penugasan = turunan deterministik `user_ref|role|scope_values` |
+| `solution_import_runs` | `import_id`, `run` (urut), `bundle_hash`, `schema_version`, `exported_at`, `counts` JSONB, `warnings` JSONB (path + kode, tanpa nilai), `actor_*`, `created_at` | PK `(import_id, run)`. Riwayat run yang menulis (replay tidak dicatat, jadi tanpa kolom `replay`); tidak menyimpan isi bundle |
+| `external_refs` | `solution_id`, `source_instance`, `entity_type` (`company`/`branch`/`role`/`user`/`assignment`, CHECK), `external_ref`, `platform_id`, `origin` (`created`/`matched`, CHECK), `identity_hash`, `applied_hashes` JSONB, `import_id`, `created_at`, `updated_at` | PK `(solution_id, source_instance, entity_type, external_ref)`; unique `(solution_id, source_instance, entity_type, platform_id)` (satu entitas platform tidak bisa dipetakan dua ref). `identity_hash` (SHA-256, agar identifier tidak tersalin) dan `applied_hashes` (hash per field) dipakai bagian 5. Ref penugasan = turunan deterministik `user_ref|role|scope_values` |
 
 Kolom `users.password_hash` sudah ada; tidak perlu kolom baru untuk hash impor.
 
@@ -437,6 +437,14 @@ Tujuan: tabel, repository, dan kemampuan kecil yang belum ada di domain lain, ta
 
 Test: `internal/infrastructure/persistence/*_test.go` untuk repository (unique parsial, advisory lock dua koneksi, `FindMany`), unit test transisi entity. Selesai bila: `make dev-migrate` + `down` bersih di DB kosong dan DB dev.
 
+Hasil F2 (2026-12-14):
+- Migrasi `20261214025358_create_solution_imports`: tiga tabel bagian 7 + trigger `updated_at`; tercatat di [database](../reference/database.md#solution_imports).
+- Penyesuaian dari rancangan: `identity_key` → `identity_hash` (SHA-256, PII tidak tersalin ke tabel ref); `applied_hash` → `applied_hashes` JSONB per field (R7 bekerja per field, bukan per entitas); `solution_import_runs` tanpa kolom `replay` (replay tidak menulis run). Transisi entity: `RecordRun`/`Complete`/`Revert` (`Complete`/`Revert` idempotent, mengembalikan "berubah"); `EnsureCanRun` menolak completed/reverted/bundle basi.
+- Repository: `ImportRepository` (`Lock`, `FindLiveByKey`, `FindByID`, `FindByIDForUpdate`, `Save`, `Update`, `AppendRun`, `LastRun`), `ExternalRefRepository` (`FindMany`, `FindByImport`, `Upsert`, `Delete`, `DeleteByImport`). `Lock` = `pg_advisory_xact_lock(hashtextextended(...))` dengan `lock_timeout` lokal (default 30 detik, dipulihkan setelahnya), 55P03 → `IMPORT_IN_PROGRESS`, di luar transaksi → `REQUIRES_TX`. `Upsert` menolak ref yang berganti `platform_id` dan entitas yang sudah punya ref lain → `REF_CONFLICT`.
+- Query berpaginasi (riwayat, refs) dipindah ke F7 bersama endpointnya. `FindByPlatformID` tidak dibuat (cukup unique constraint).
+- Prasyarat: `PlanRepository.FindByCodeForShare`, `UserRepository.FindByIdentifiers` (satu query untuk semua identifier bundle). `NewImportedUser` tidak perlu: `entity.NewUser` sudah menerima hash; usecase F3 cukup tidak menulis `password_history`.
+- Test: unit entity; persistence (unique parsial + pakai ulang setelah revert, advisory lock dua koneksi, nomor run, konflik ref, plan terhapus, pencarian identifier).
+
 ### F3 — Apply mode `create`, run pertama
 
 Tujuan: satu company standalone bisa diimpor sekali, lengkap dan atomik. Jalan ulang belum didukung: bundle kedua untuk kunci yang sama → 409 sementara (`IMPORT_IN_PROGRESS`/`IMPORT_ALREADY_COMPLETED`), diganti F4.
@@ -461,8 +469,8 @@ Tujuan: bagian 5 berlaku penuh. Ini fase terpenting; kontrak tidak boleh dipubli
 | F4.1 | Replay (ID2): hash sama dengan run terakhir → kembalikan hasil run terakhir tanpa tulis/event; `replay: true` |
 | F4.2 | `exported_at` mundur → `IMPORT_STALE` (R8) |
 | F4.3 | Menyamakan per entitas (ID3): pemetaan ref → entitas lewat `external_refs`, hasil `created`/`updated`/`unchanged` |
-| F4.4 | `identity_key` (R5): beda → `REF_IDENTITY_CHANGED` untuk seluruh impor |
-| F4.5 | `applied_hash` per field (R7): field hanya ditulis bila nilai platform = nilai impor terakhir; selain itu `keep_platform` + peringatan |
+| F4.4 | `identity_hash` (R5): beda → `REF_IDENTITY_CHANGED` untuk seluruh impor |
+| F4.5 | `applied_hashes` per field (R7): field hanya ditulis bila nilai platform = nilai impor terakhir; selain itu `keep_platform` + peringatan |
 | F4.6 | Entitas hilang dari bundle → `missing_kept` (ID5); penugasan milik impor disamakan penuh lewat `EnsureNotLast` untuk `company_admin` (R23) |
 | F4.7 | Entitas terpetakan yang sudah dihapus/ditutup di platform → `REF_PLATFORM_GONE` (R17) |
 | F4.8 | Event hanya untuk perubahan nyata (ID8); run `unchanged` tetap dicatat di `solution_import_runs` |

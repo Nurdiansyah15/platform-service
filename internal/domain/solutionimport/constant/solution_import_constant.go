@@ -14,6 +14,24 @@ const (
 	CodeImportTooLarge domainerr.Code = "DOMAIN_SOLUTION_IMPORT_TOO_LARGE"
 	// CodeImportInvalid — ada galat per path; rinciannya dikembalikan sebagai FieldErrors.
 	CodeImportInvalid domainerr.Code = "DOMAIN_SOLUTION_IMPORT_INVALID"
+	// CodeImportNotFound — impor tidak ada atau milik solution lain.
+	CodeImportNotFound domainerr.Code = "DOMAIN_SOLUTION_IMPORT_NOT_FOUND"
+	// CodeImportInProgress — impor company yang sama masih memegang kunci melewati batas tunggu.
+	CodeImportInProgress domainerr.Code = "DOMAIN_SOLUTION_IMPORT_IN_PROGRESS"
+	// CodeImportAlreadyCompleted — impor sudah completed; hanya bundle identik yang diterima.
+	CodeImportAlreadyCompleted domainerr.Code = "DOMAIN_SOLUTION_IMPORT_ALREADY_COMPLETED"
+	// CodeImportStale — exported_at lebih tua dari run sebelumnya.
+	CodeImportStale domainerr.Code = "DOMAIN_SOLUTION_IMPORT_STALE"
+	// CodeImportStatusInvalid — transisi status tidak sah (mis. complete setelah revert).
+	CodeImportStatusInvalid domainerr.Code = "DOMAIN_SOLUTION_IMPORT_STATUS_INVALID"
+	// CodeImportCompanyTaken — company atau kunci sumber sudah punya impor live lain.
+	CodeImportCompanyTaken domainerr.Code = "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN"
+	// CodeImportRefConflict — ref atau entitas platform sudah dipetakan ke pasangan lain.
+	CodeImportRefConflict domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT"
+	// CodeImportRequiresTx — kunci impor hanya bermakna di dalam transaksi.
+	CodeImportRequiresTx        domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX"
+	CodeImportPersistenceFailed domainerr.Code = "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED"
+	CodeImportQueryFailed       domainerr.Code = "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED"
 )
 
 // FieldCode — kode galat per path di bundle. Key terjemahannya "import.<kode>".
@@ -71,7 +89,11 @@ const (
 )
 
 // DomainCodes — semua galat tingkat request (dipakai test terjemahan).
-var DomainCodes = []domainerr.Code{CodeImportMalformed, CodeImportSchemaUnsupported, CodeImportTooLarge, CodeImportInvalid}
+var DomainCodes = []domainerr.Code{
+	CodeImportMalformed, CodeImportSchemaUnsupported, CodeImportTooLarge, CodeImportInvalid, CodeImportNotFound,
+	CodeImportInProgress, CodeImportAlreadyCompleted, CodeImportStale, CodeImportStatusInvalid, CodeImportCompanyTaken,
+	CodeImportRefConflict, CodeImportRequiresTx, CodeImportPersistenceFailed, CodeImportQueryFailed,
+}
 
 // FieldCodes — semua kode galat per path (dipakai test terjemahan).
 var FieldCodes = []FieldCode{

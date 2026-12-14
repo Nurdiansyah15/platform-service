@@ -365,5 +365,15 @@
   "import.SCOPE_VALUES_INCOMPLETE": "Beri nilai untuk setiap scope non-company yang dipakai role.",
   "import.ASSIGNMENT_USER_NOT_ACTIVE": "Role hanya dapat diberikan ke member active atau suspended.",
   "import.ASSIGNMENT_DUPLICATE": "Penugasan yang sama tercantum dua kali.",
-  "import.PERIOD_INVALID": "Periode langganan tidak valid."
+  "import.PERIOD_INVALID": "Periode langganan tidak valid.",
+  "DOMAIN_SOLUTION_IMPORT_NOT_FOUND": "Impor tidak ditemukan.",
+  "DOMAIN_SOLUTION_IMPORT_IN_PROGRESS": "Impor lain untuk company ini masih berjalan. Coba lagi sebentar lagi.",
+  "DOMAIN_SOLUTION_IMPORT_ALREADY_COMPLETED": "Impor sudah selesai; hanya bundle yang identik yang diterima.",
+  "DOMAIN_SOLUTION_IMPORT_STALE": "Bundle lebih tua dari bundle terakhir yang diterapkan (exported_at).",
+  "DOMAIN_SOLUTION_IMPORT_STATUS_INVALID": "Status impor tidak mengizinkan aksi ini.",
+  "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN": "Company ini sudah punya impor lain yang masih berlaku.",
+  "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "Ref atau entitas platform sudah dipetakan ke pasangan lain.",
+  "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX": "Kunci impor hanya dapat diambil di dalam transaksi.",
+  "DOMAIN_SOLUTION_IMPORT_PERSISTENCE_FAILED": "Gagal menyimpan data impor.",
+  "DOMAIN_SOLUTION_IMPORT_QUERY_FAILED": "Gagal memuat data impor."
 }

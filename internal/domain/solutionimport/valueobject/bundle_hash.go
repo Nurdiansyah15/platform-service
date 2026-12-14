@@ -58,3 +58,10 @@ func (a Assignment) AssignmentRef() string {
 	}
 	return a.UserRef + "|" + role + "|" + strings.Join(parts, ",")
 }
+
+// ValueHash — "sha256:<hex>" dari satu nilai. Dipakai untuk identity_hash dan applied_hashes di
+// external_refs agar identifier dan nilai field tidak tersalin ke tabel pemetaan.
+func ValueHash(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
