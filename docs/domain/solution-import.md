@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F4 selesai.** Impor mode `create` beserta jalan ulang yang idempotent sudah berjalan (`POST /solutions/{sid}/imports`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: dry run (F5), mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
+> **Status: F0–F5 selesai.** Impor mode `create`, jalan ulang yang idempotent, dan dry run sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -161,7 +161,46 @@ Revert hanya oleh platform admin dan hanya bila belum ada aktivitas lain pada co
 
 ## Dry run
 
-`POST /solutions/{sid}/imports/dry-run` menjalankan kode apply yang sama di transaksi yang selalu di-rollback, lalu mengembalikan rencana per entitas dan `plan_fingerprint`. Apply yang membawa `expect_plan_fingerprint` dibatalkan dengan `IMPORT_PLAN_CHANGED` bila rencananya sudah berubah.
+`POST /solutions/{sid}/imports/dry-run` menjalankan kode apply yang sama di transaksi yang selalu di-rollback, lalu mengembalikan rencana per entitas dan `plan_fingerprint`. Hasilnya sama dengan yang akan dilakukan apply pada keadaan platform saat itu, termasuk pemeriksaan yang butuh DB (slug, akun yang sudah ada, kursi, plan, `REF_IDENTITY_CHANGED`, perubahan di console).
+
+| Aturan | Rincian |
+|---|---|
+| Tanpa jejak | Tidak ada data, impor, run, `external_refs`, event, maupun audit yang tersimpan. Kunci impor diambil seperti apply; bila apply lain sedang berjalan, dry run menunggu (lewat 30 detik → 409 `IMPORT_IN_PROGRESS`) |
+| Keadaan impor | Impor baru, `applied` (selisih jalan ulang), dan `completed` (bundle identik → `replay: true`; berbeda → `valid: false`, `error_code: IMPORT_ALREADY_COMPLETED`) |
+| Galat bundle | 200 dengan `valid: false`, `error_code`, dan `errors` (`[{path, code}]` untuk `IMPORT_INVALID`). Juga untuk `IMPORT_STALE` dan konflik ref. Galat lain tetap HTTP: 401/403/404, 400 JSON tidak terbaca, 413, 422 `IMPORT_SCHEMA_UNSUPPORTED`, 409 `IMPORT_IN_PROGRESS` |
+| Id | Entitas yang sudah ada memakai id aslinya. Entitas baru bernilai `null` di `plan` dan `refs`; impor baru tidak punya `import_id` / `company_id` |
+
+Respons apply dan dry run sama-sama membawa `plan` dan `plan_fingerprint` (replay dan `GET` tidak):
+
+```json
+"plan": {
+  "company":  [ { "ref": "12", "action": "update", "platform_id": "…", "fields": ["name"] } ],
+  "branches": [
+    { "ref": "31", "action": "keep_platform", "platform_id": "…", "kept": ["name"] },
+    { "ref": "34", "action": "create", "platform_id": null }
+  ],
+  "users": [ { "ref": "102", "action": "link_existing", "platform_id": "…", "member_status": "invited" } ],
+  "assignments": [ { "ref": "102|r:7|branch=32", "action": "remove", "platform_id": "…" } ],
+  "subscription": { "action": "create", "plan_code": "standard" }
+}
+```
+
+| `action` | Arti |
+|---|---|
+| `create` | Dibuat |
+| `link_existing` | Akun yang sudah ada ditautkan |
+| `update` | `fields` ditulis |
+| `keep_platform` | Bundle berubah, nilai platform dipertahankan (`kept`); juga untuk langganan yang dikelola platform |
+| `unchanged` | Tidak ada perubahan |
+| `missing_kept` | Ada di run sebelumnya, hilang dari bundle, tidak dihapus |
+| `platform_gone` | Dihapus di platform, tidak dihidupkan kembali |
+| `remove` | Penugasan milik impor dicabut |
+| `exists` | Penugasan sudah ada dari jalur lain (mis. role turunan `company_admin`), bukan milik impor |
+| `none` | Tanpa langganan |
+
+`fields` dan `kept` hanya berisi nama field, tanpa nilai. `plan_fingerprint` = SHA-256 rencana tanpa id platform.
+
+**Mengunci rencana.** `POST /solutions/{sid}/imports?expect_plan_fingerprint=sha256:…` menghitung ulang rencana di dalam transaksi apply. Bila berbeda (keadaan platform berubah sejak dry run), apply dibatalkan dengan 409 `IMPORT_PLAN_CHANGED` dan `errors = {plan_fingerprint, plan}` berisi rencana baru; tidak ada yang ditulis. Adapter solution sebaiknya selalu mengirimnya; tanpa parameter ini apply tetap berjalan. Replay tidak diperiksa (tidak ada yang diterapkan).
 
 ## Batas
 

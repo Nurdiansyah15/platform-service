@@ -4,8 +4,10 @@ package solutionimport
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"platform-service/internal/app/apperror"
 	"platform-service/internal/app/dto"
 	"platform-service/internal/app/port"
 	"platform-service/internal/app/principal"
@@ -123,12 +125,16 @@ func NewImportUseCase(deps ImportDeps) *ImportUseCase {
 	}
 }
 
+// errDryRunRollback — sentinel agar transaksi dry run selalu di-rollback.
+var errDryRunRollback = errors.New("solutionimport: dry run rollback")
+
 // Apply memvalidasi bundle lalu menerapkannya dalam satu transaksi. created = true untuk impor pertama
 // (201). Bundle identik dengan run terakhir = replay: tidak ada yang ditulis, respons berisi hasil
-// tersimpan (200).
+// tersimpan (200). expectFingerprint (opsional, dari dry run) membatalkan apply bila rencana yang dihitung
+// ulang di dalam transaksi berbeda (409 IMPORT_PLAN_CHANGED beserta rencana baru, R16).
 //
 // Required — auth: user (platform admin) atau service milik solution | scope: org:import
-func (uc *ImportUseCase) Apply(ctx context.Context, actor *principal.Principal, solutionID string, raw []byte) (*dto.ImportResponse, bool, error) {
+func (uc *ImportUseCase) Apply(ctx context.Context, actor *principal.Principal, solutionID string, raw []byte, expectFingerprint string) (*dto.ImportResponse, bool, error) {
 	sol, err := uc.authorize(ctx, actor, solutionID)
 	if err != nil {
 		return nil, false, err
@@ -147,28 +153,104 @@ func (uc *ImportUseCase) Apply(ctx context.Context, actor *principal.Principal, 
 		created bool
 	)
 	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
-		if err := uc.deps.Imports.Lock(ctx, sol.ID, b.Source.Instance, b.Company.Ref); err != nil {
+		if resp, created, err = uc.applyTx(ctx, actor, who, sol, b); err != nil {
 			return err
 		}
-		existing, err := uc.deps.Imports.FindLiveByKey(ctx, sol.ID, b.Source.Instance, b.Company.Ref)
-		switch {
-		case err == nil:
-			resp, err = uc.rerun(ctx, actor, who, sol, existing, b)
-			return err
-		case !isDomainCode(err, constant.CodeImportNotFound):
-			return err
+		if expectFingerprint != "" && resp.Plan != nil && resp.PlanFingerprint != expectFingerprint {
+			return apperror.New(apperror.CodeImportPlanChanged, string(constant.CodeImportPlanChanged),
+				dto.ImportPlanChanged{PlanFingerprint: resp.PlanFingerprint, Plan: resp.Plan})
 		}
-		a := newApplier(uc, actor, who, sol, b, nil)
-		if resp, err = a.run(ctx); err != nil {
-			return err
-		}
-		created = true
 		return nil
 	})
 	if err != nil {
 		return nil, false, mapImportError(err)
 	}
 	return resp, created, nil
+}
+
+// DryRun menjalankan kode Apply yang sama di transaksi yang selalu di-rollback, lalu mengembalikan
+// rencana dan plan_fingerprint. Galat bundle (validasi, keadaan platform, impor completed / basi) tidak
+// menjadi galat HTTP: respons valid = false beserta errors / error_code. Tidak ada yang tersimpan,
+// termasuk run, event, dan audit.
+//
+// Required — auth: user (platform admin) atau service milik solution | scope: org:import
+func (uc *ImportUseCase) DryRun(ctx context.Context, actor *principal.Principal, solutionID string, raw []byte) (*dto.ImportResponse, error) {
+	sol, err := uc.authorize(ctx, actor, solutionID)
+	if err != nil {
+		return nil, err
+	}
+	b, err := uc.parse(actor, raw)
+	if err != nil {
+		return dryRunInvalid(err, nil)
+	}
+	who, err := uc.actorOf(ctx, actor)
+	if err != nil {
+		return nil, mapImportError(err)
+	}
+
+	var (
+		resp    *dto.ImportResponse
+		created bool
+	)
+	err = uc.deps.Tx.WithTx(ctx, func(ctx context.Context) error {
+		if resp, created, err = uc.applyTx(ctx, actor, who, sol, b); err != nil {
+			return err
+		}
+		return errDryRunRollback
+	})
+	if !errors.Is(err, errDryRunRollback) {
+		return dryRunInvalid(mapImportError(err), &b)
+	}
+	dryRunView(resp, created)
+	return resp, nil
+}
+
+// applyTx — isi transaksi impor (dipakai Apply dan DryRun): kunci impor, lalu run pertama, replay, atau
+// jalan ulang.
+func (uc *ImportUseCase) applyTx(ctx context.Context, actor *principal.Principal, who entity.Actor, sol *solutionentity.Solution,
+	b vo.Bundle) (*dto.ImportResponse, bool, error) {
+	if err := uc.deps.Imports.Lock(ctx, sol.ID, b.Source.Instance, b.Company.Ref); err != nil {
+		return nil, false, err
+	}
+	existing, err := uc.deps.Imports.FindLiveByKey(ctx, sol.ID, b.Source.Instance, b.Company.Ref)
+	switch {
+	case err == nil:
+		resp, err := uc.rerun(ctx, actor, who, sol, existing, b)
+		return resp, false, err
+	case !isDomainCode(err, constant.CodeImportNotFound):
+		return nil, false, err
+	}
+	resp, err := newApplier(uc, actor, who, sol, b, nil).run(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	return resp, true, nil
+}
+
+// dryRunInvalid — galat yang dilaporkan dry run sebagai valid = false (200); galat transport (hak akses,
+// solution, kunci impor, internal) tetap galat.
+func dryRunInvalid(err error, b *vo.Bundle) (*dto.ImportResponse, error) {
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) {
+		return nil, err
+	}
+	resp := &dto.ImportResponse{DryRun: true, Valid: false}
+	switch ae.Code {
+	case apperror.CodeImportInvalid:
+		resp.ErrorCode = string(ae.Code)
+		resp.Errors, _ = ae.Details.([]dto.ImportFieldError)
+	case apperror.CodeImportAlreadyCompleted, apperror.CodeImportStale:
+		resp.ErrorCode = string(ae.Code)
+	case apperror.CodeConflict:
+		resp.ErrorCode = ae.Message // DOMAIN_SOLUTION_IMPORT_REF_CONFLICT / COMPANY_TAKEN
+	default:
+		return nil, err
+	}
+	if b != nil {
+		resp.Mode, resp.SourceSystem, resp.SourceInstance = string(b.Mode), b.Source.System, b.Source.Instance
+		resp.CompanyRef, resp.BundleHash, resp.ExportedAt = b.Company.Ref, b.Hash(), b.Source.ExportedAt
+	}
+	return resp, nil
 }
 
 // rerun — kunci impor sudah punya impor live. Bundle identik dengan run terakhir = replay (tanpa tulis,

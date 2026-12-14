@@ -11,5 +11,6 @@ import (
 func RegisterSolutionImportRoutes(r Routes, h *api.SolutionImportHandler) {
 	r.Authenticated.GET("/import-schemas/:version", h.Schema)
 	r.Authenticated.POST("/solutions/:solutionId/imports", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Apply)
+	r.Authenticated.POST("/solutions/:solutionId/imports/dry-run", middleware.RequireUserOrService(constant.ScopeOrgImport), h.DryRun)
 	r.Authenticated.GET("/solutions/:solutionId/imports/:importId", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Get)
 }

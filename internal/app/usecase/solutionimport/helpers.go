@@ -183,7 +183,7 @@ func toImportResponse(i *entity.Import, run *entity.Run) dto.ImportResponse {
 		SourceInstance: i.SourceInstance, CompanyRef: i.CompanyRef, Valid: true, Run: run.Run, BundleHash: run.BundleHash,
 		ExportedAt: run.ExportedAt, Counts: run.Counts, Warnings: toFieldErrors(run.Warnings),
 		Refs: dto.ImportRefs{
-			Company: map[string]string{}, Branches: map[string]string{}, Roles: map[string]string{}, Users: map[string]string{},
+			Company: map[string]*string{}, Branches: map[string]*string{}, Roles: map[string]*string{}, Users: map[string]*string{},
 		},
 		CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, CompletedAt: i.CompletedAt, RevertedAt: i.RevertedAt,
 	}
@@ -191,15 +191,16 @@ func toImportResponse(i *entity.Import, run *entity.Run) dto.ImportResponse {
 
 // addRef — penugasan tidak dikembalikan di refs (id-nya bukan pegangan solution).
 func addRef(r *dto.ImportRefs, t entity.EntityType, ref, platformID string) {
+	id := platformID
 	switch t {
 	case entity.EntityCompany:
-		r.Company[ref] = platformID
+		r.Company[ref] = &id
 	case entity.EntityBranch:
-		r.Branches[ref] = platformID
+		r.Branches[ref] = &id
 	case entity.EntityRole:
-		r.Roles[ref] = platformID
+		r.Roles[ref] = &id
 	case entity.EntityUser:
-		r.Users[ref] = platformID
+		r.Users[ref] = &id
 	}
 }
 

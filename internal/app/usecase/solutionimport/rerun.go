@@ -208,9 +208,16 @@ func (a *applier) subscriptionKept() bool {
 		return false
 	}
 	a.skipSubscription = true
+	planCode := ""
+	if a.b.Subscription != nil {
+		planCode = a.b.Subscription.PlanCode
+	}
 	if subscriptionHash(a.b.Subscription) != last {
 		a.warn("subscription", constant.WarnFieldIgnored)
+		a.planSubscription(actionKeepPlatform, planCode)
+		return true
 	}
+	a.planSubscription(actionUnchanged, planCode)
 	return true
 }
 
@@ -272,7 +279,7 @@ func (a *applier) rewrite(ctx context.Context) (*dto.ImportResponse, error) {
 // field menerapkan R7 untuk satu field: true bila nilai bundle harus ditulis (bundle berubah dan nilai
 // platform masih sama dengan nilai impor terakhir). Nilai platform yang sudah diubah dipertahankan
 // dengan peringatan. out menerima hash baru. Field tanpa hash tersimpan tidak pernah ditulis.
-func (a *applier) field(path string, applied, out map[string]string, name, want, current string) bool {
+func (a *applier) field(path string, e *dto.ImportPlanEntry, applied, out map[string]string, name, want, current string) bool {
 	last, ok := applied[name]
 	if !ok || want == last {
 		return false
@@ -280,12 +287,14 @@ func (a *applier) field(path string, applied, out map[string]string, name, want,
 	switch current {
 	case last:
 		out[name] = want
+		e.Fields = append(e.Fields, name)
 		return true
 	case want:
 		out[name] = want
 		return false
 	}
 	a.warn(joinPath(path, name), constant.WarnPlatformChangedKept)
+	e.Kept = append(e.Kept, name)
 	return false
 }
 
@@ -304,8 +313,10 @@ func (a *applier) touchIfChanged(r *entity.ExternalRef, hashes map[string]string
 
 func (a *applier) updateCompany(ctx context.Context) error {
 	c, applied, out := a.company, a.companyRef.AppliedHashes, a.companyHashes
-	nameW := a.field("company", applied, out, "name", vo.ValueHash(a.b.Company.Name), vo.ValueHash(c.Name))
-	tzW := a.field("company", applied, out, "timezone", optionalHash(a.b.Company.Timezone), optionalHash(c.Timezone))
+	e := planned(a.b.Company.Ref, "", c.ID)
+	defer func() { a.plan(planCompany, e) }()
+	nameW := a.field("company", &e, applied, out, "name", vo.ValueHash(a.b.Company.Name), vo.ValueHash(c.Name))
+	tzW := a.field("company", &e, applied, out, "timezone", optionalHash(a.b.Company.Timezone), optionalHash(c.Timezone))
 	if !nameW && !tzW {
 		a.counts["company"]["unchanged"]++
 		return nil
@@ -332,12 +343,15 @@ func (a *applier) updateBranch(ctx context.Context, path string, br vo.Branch, r
 	b := a.curBranches[br.Ref]
 	if b == nil { // dihapus di platform: tidak dihidupkan kembali (R17)
 		a.counts["branches"]["unchanged"]++
+		a.plan(planBranches, planned(br.Ref, actionPlatformGone, r.PlatformID))
 		return nil
 	}
+	e := planned(br.Ref, "", r.PlatformID)
+	defer func() { a.plan(planBranches, e) }()
 	out := maps.Clone(r.AppliedHashes)
-	nameW := a.field(path, r.AppliedHashes, out, "name", vo.ValueHash(br.Name), vo.ValueHash(b.Name))
-	statusW := a.field(path, r.AppliedHashes, out, "status", vo.ValueHash(br.Status), vo.ValueHash(b.Status.String()))
-	tzW := a.field(path, r.AppliedHashes, out, "timezone", optionalHash(br.Timezone), optionalHash(b.Timezone))
+	nameW := a.field(path, &e, r.AppliedHashes, out, "name", vo.ValueHash(br.Name), vo.ValueHash(b.Name))
+	statusW := a.field(path, &e, r.AppliedHashes, out, "status", vo.ValueHash(br.Status), vo.ValueHash(b.Status.String()))
+	tzW := a.field(path, &e, r.AppliedHashes, out, "timezone", optionalHash(br.Timezone), optionalHash(b.Timezone))
 	defer a.touchIfChanged(r, out)
 	if !nameW && !statusW && !tzW {
 		a.counts["branches"]["unchanged"]++
@@ -371,12 +385,15 @@ func (a *applier) updateRole(ctx context.Context, path string, r vo.Role, m *ent
 	st, ok := a.curRoles[r.Ref]
 	if !ok { // dihapus di platform (R17)
 		a.counts["roles"]["unchanged"]++
+		a.plan(planRoles, planned(r.Ref, actionPlatformGone, m.PlatformID))
 		return nil
 	}
+	e := planned(r.Ref, "", m.PlatformID)
+	defer func() { a.plan(planRoles, e) }()
 	out := maps.Clone(m.AppliedHashes)
-	nameW := a.field(path, m.AppliedHashes, out, "name", vo.ValueHash(r.Name), vo.ValueHash(st.role.Name))
-	descW := a.field(path, m.AppliedHashes, out, "description", optionalHash(r.Description), optionalHash(st.role.Description))
-	permW := a.field(path, m.AppliedHashes, out, "permissions", permissionsHash(r.Permissions), currentPermissionsHash(st.perms))
+	nameW := a.field(path, &e, m.AppliedHashes, out, "name", vo.ValueHash(r.Name), vo.ValueHash(st.role.Name))
+	descW := a.field(path, &e, m.AppliedHashes, out, "description", optionalHash(r.Description), optionalHash(st.role.Description))
+	permW := a.field(path, &e, m.AppliedHashes, out, "permissions", permissionsHash(r.Permissions), currentPermissionsHash(st.perms))
 	defer a.touchIfChanged(m, out)
 	if !nameW && !descW && !permW {
 		a.counts["roles"]["unchanged"]++
@@ -413,10 +430,13 @@ func (a *applier) updateUser(ctx context.Context, path string, u vo.User, r *ent
 	if last, ok := r.AppliedHashes["name"]; ok && vo.ValueHash(u.Name) != last {
 		a.warn(path+".name", constant.WarnFieldIgnored)
 	}
-	changed, err := a.syncMembership(ctx, path, r, out, status)
+	e := planned(u.Ref, "", r.PlatformID)
+	e.MemberStatus = memberStatusPtr(string(status))
+	changed, err := a.syncMembership(ctx, path, &e, r, out, status)
 	if err != nil {
 		return err
 	}
+	a.plan(planUsers, e)
 	if changed {
 		a.counts["users"]["updated"]++
 	} else {
@@ -426,7 +446,7 @@ func (a *applier) updateUser(ctx context.Context, path string, u vo.User, r *ent
 	return nil
 }
 
-func (a *applier) syncMembership(ctx context.Context, path string, r *entity.ExternalRef, out map[string]string, status orgvo.MemberStatus) (bool, error) {
+func (a *applier) syncMembership(ctx context.Context, path string, e *dto.ImportPlanEntry, r *entity.ExternalRef, out map[string]string, status orgvo.MemberStatus) (bool, error) {
 	last, ok := r.AppliedHashes["member_status"]
 	want := memberHash(status)
 	if !ok || want == last {
@@ -450,6 +470,7 @@ func (a *applier) syncMembership(ctx context.Context, path string, r *entity.Ext
 	case last:
 	default:
 		a.warn(path+".member_status", constant.WarnPlatformChangedKept)
+		e.Kept = append(e.Kept, "member_status")
 		return false, nil
 	}
 	applied, err := a.applyMembership(ctx, path, r.PlatformID, m, status)
@@ -457,6 +478,7 @@ func (a *applier) syncMembership(ctx context.Context, path string, r *entity.Ext
 		return false, err
 	}
 	out["member_status"] = want
+	e.Fields = append(e.Fields, "member_status")
 	return true, nil
 }
 
@@ -538,13 +560,15 @@ func (a *applier) revokeMissingAssignments(ctx context.Context) error {
 	}
 	sort.Strings(missing) // urutan kunci member tetap
 	for _, ref := range missing {
-		removed, err := a.uc.deps.Assigner.RevokeForImport(ctx, a.actor, a.company.ID, a.owned[entity.EntityAssignment][ref].PlatformID)
+		id := a.owned[entity.EntityAssignment][ref].PlatformID
+		removed, err := a.uc.deps.Assigner.RevokeForImport(ctx, a.actor, a.company.ID, id)
 		if err != nil {
 			return a.fail("assignments", err)
 		}
 		if removed {
 			a.counts["assignments"]["removed"]++
 		}
+		a.plan(planAssignments, planned(ref, actionRemove, id))
 	}
 	if len(missing) == 0 {
 		return nil
@@ -570,14 +594,18 @@ func (a *applier) reportMissing() {
 		t   entity.EntityType
 		key string
 	}{{entity.EntityBranch, "branches"}, {entity.EntityRole, "roles"}, {entity.EntityUser, "users"}} {
-		n := 0
+		var missing []string
 		for ref := range a.owned[k.t] {
 			if !present[k.t][ref] {
-				n++
+				missing = append(missing, ref)
 			}
 		}
-		if n > 0 {
-			a.counts[k.key]["missing_kept"] = n
+		sort.Strings(missing)
+		for _, ref := range missing {
+			a.plan(k.key, planned(ref, actionMissingKept, a.owned[k.t][ref].PlatformID))
+		}
+		if len(missing) > 0 {
+			a.counts[k.key]["missing_kept"] = len(missing)
 			a.warn(k.key, constant.WarnEntityMissingKept)
 		}
 	}
@@ -632,5 +660,6 @@ func (a *applier) finish(ctx context.Context, imp *entity.Import, emit bool) (*d
 	for _, r := range refs {
 		addRef(&resp.Refs, r.EntityType, r.ExternalRef, r.PlatformID)
 	}
+	resp.Plan, resp.PlanFingerprint = a.planned, fingerprint(a.planned)
 	return &resp, nil
 }

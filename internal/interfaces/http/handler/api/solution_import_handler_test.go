@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -852,4 +853,292 @@ func TestImport_Schema(t *testing.T) {
 	require.Equal(t, 422, w.Code)
 	code, _ := importErrors(t, w.Body.Bytes())
 	assert.Equal(t, "IMPORT_SCHEMA_UNSUPPORTED", code)
+}
+
+// ── Dry run ─────────────────────────────────────────────────────────────────
+
+func dryRunPath(solutionID string) string { return importPath(solutionID) + "/dry-run" }
+
+type planEntry struct {
+	Ref          string   `json:"ref"`
+	Action       string   `json:"action"`
+	PlatformID   *string  `json:"platform_id"`
+	Fields       []string `json:"fields"`
+	Kept         []string `json:"kept"`
+	MemberStatus *string  `json:"member_status"`
+}
+
+type importPlan struct {
+	Company      []planEntry `json:"company"`
+	Branches     []planEntry `json:"branches"`
+	Roles        []planEntry `json:"roles"`
+	Users        []planEntry `json:"users"`
+	Assignments  []planEntry `json:"assignments"`
+	Subscription *struct {
+		Action   string `json:"action"`
+		PlanCode string `json:"plan_code"`
+	} `json:"subscription"`
+}
+
+// withoutIDs — rencana tanpa id platform (id entitas baru hanya ada pada apply).
+func (p importPlan) withoutIDs() importPlan {
+	strip := func(in []planEntry) []planEntry {
+		out := make([]planEntry, len(in))
+		for i, e := range in {
+			e.PlatformID = nil
+			out[i] = e
+		}
+		return out
+	}
+	p.Company, p.Branches, p.Roles, p.Users, p.Assignments = strip(p.Company), strip(p.Branches), strip(p.Roles), strip(p.Users), strip(p.Assignments)
+	return p
+}
+
+type dryRunResult struct {
+	DryRun          bool                      `json:"dry_run"`
+	Valid           bool                      `json:"valid"`
+	Replay          bool                      `json:"replay"`
+	ImportID        string                    `json:"import_id"`
+	CompanyID       string                    `json:"company_id"`
+	PlanFingerprint string                    `json:"plan_fingerprint"`
+	Plan            importPlan                `json:"plan"`
+	ErrorCode       string                    `json:"error_code"`
+	Errors          []importFieldErr          `json:"errors"`
+	Counts          map[string]map[string]int `json:"counts"`
+	Warnings        []importWarning           `json:"warnings"`
+	Refs            struct {
+		Branches map[string]*string `json:"branches"`
+		Users    map[string]*string `json:"users"`
+	} `json:"refs"`
+}
+
+func mustDryRun(t *testing.T, s importSolution, raw []byte) dryRunResult {
+	t.Helper()
+	w := testSrv.POSTRaw(dryRunPath(s.id), raw, s.svc)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var got dryRunResult
+	testhelper.DecodeBody(t, w, &got)
+	require.True(t, got.DryRun)
+	return got
+}
+
+type appliedResult struct {
+	PlanFingerprint string                    `json:"plan_fingerprint"`
+	Plan            importPlan                `json:"plan"`
+	Counts          map[string]map[string]int `json:"counts"`
+	Warnings        []importWarning           `json:"warnings"`
+}
+
+func mustApplyPlan(t *testing.T, s importSolution, raw []byte, want int, expect string) appliedResult {
+	t.Helper()
+	path := importPath(s.id)
+	if expect != "" {
+		path += "?expect_plan_fingerprint=" + url.QueryEscape(expect)
+	}
+	w := testSrv.POSTRaw(path, raw, s.svc)
+	require.Equal(t, want, w.Code, w.Body.String())
+	var got appliedResult
+	testhelper.DecodeBody(t, w, &got)
+	return got
+}
+
+// assertSamePlan — rencana dry run identik dengan hasil apply sesudahnya.
+func assertSamePlan(t *testing.T, dry dryRunResult, applied appliedResult) {
+	t.Helper()
+	assert.Equal(t, dry.PlanFingerprint, applied.PlanFingerprint)
+	assert.Equal(t, dry.Plan.withoutIDs(), applied.Plan.withoutIDs())
+	assert.Equal(t, dry.Counts, applied.Counts)
+	assert.Equal(t, dry.Warnings, applied.Warnings)
+}
+
+func TestImport_DryRun_Unauthenticated(t *testing.T) {
+	assert.Equal(t, 401, testSrv.POSTRaw(dryRunPath(uuid.NewString()), []byte(`{}`)).Code)
+}
+
+func TestImport_DryRun_Forbidden(t *testing.T) {
+	s := newImportSolution(t)
+	raw := importBundle(t, "valid/minimal.json", nil)
+	assert.Equal(t, 403, testSrv.POSTRaw(dryRunPath(s.id), raw, userHeader()).Code)
+	other := newImportSolution(t)
+	assert.Equal(t, 403, testSrv.POSTRaw(dryRunPath(s.id), raw, other.svc).Code)
+	assert.Equal(t, 404, testSrv.POSTRaw(dryRunPath(uuid.NewString()), raw, adminHeader()).Code)
+}
+
+// Dry run tidak meninggalkan jejak apa pun: data, impor, run, ref, event, audit.
+func TestImport_DryRun_NoSideEffects(t *testing.T) {
+	s := newImportSolution(t)
+	var slug, email string
+	raw := importBundle(t, "valid/full.json", func(m map[string]any) {
+		slug = m["company"].(map[string]any)["slug"].(string)
+		email = bundleUser(m, 0)["email"].(string)
+	})
+	global := func() map[string]int {
+		return map[string]int{
+			"events":  countRows(t, `SELECT COUNT(*) FROM events`),
+			"audit":   countRows(t, `SELECT COUNT(*) FROM audit_logs`),
+			"imports": countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id),
+			"runs":    countRows(t, `SELECT COUNT(*) FROM solution_import_runs`),
+			"refs":    countRows(t, `SELECT COUNT(*) FROM external_refs WHERE solution_id = $1`, s.id),
+		}
+	}
+	before := global()
+
+	got := mustDryRun(t, s, raw)
+	assert.True(t, got.Valid)
+	assert.Empty(t, got.ImportID, "id dari transaksi yang di-rollback tidak dikembalikan")
+	assert.Empty(t, got.CompanyID)
+	assert.NotEmpty(t, got.PlanFingerprint)
+	require.Len(t, got.Plan.Branches, 3)
+	for _, e := range got.Plan.Branches {
+		assert.Equal(t, "create", e.Action)
+		assert.Nil(t, e.PlatformID)
+	}
+	assert.Contains(t, got.Refs.Branches, "31")
+	assert.Nil(t, got.Refs.Branches["31"])
+	assert.Equal(t, "create", got.Plan.Subscription.Action)
+
+	assert.Equal(t, before, global())
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM companies WHERE slug = $1`, slug))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM users WHERE email = $1`, email))
+
+	// Jalan ulang: dry run tidak mengubah company yang sudah diimpor.
+	var m map[string]any
+	first := mustImport(t, s, importBundle(t, "valid/full.json", func(b map[string]any) { m = b }), 201)
+	footprint := companyFootprint(t, first.CompanyID, first.ImportID)
+	dry := mustDryRun(t, s, nextRun(t, m, func(m map[string]any) {
+		m["company"].(map[string]any)["name"] = "Nama Baru"
+		m["assignments"] = m["assignments"].([]any)[:3]
+	}))
+	assert.Equal(t, first.ImportID, dry.ImportID)
+	assert.Equal(t, []string{"name"}, dry.Plan.Company[0].Fields)
+	assert.Equal(t, footprint, companyFootprint(t, first.CompanyID, first.ImportID))
+	var name string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM companies WHERE id = $1`, first.CompanyID).Scan(&name))
+	assert.Equal(t, "Toko Maju", name)
+}
+
+// Rencana dry run identik dengan hasil apply sesudahnya: impor baru, jalan ulang, dan impor completed.
+func TestImport_DryRun_MatchesApply(t *testing.T) {
+	s := newImportSolution(t)
+	existing := testhelper.UniqueEmail("ada")
+	mustCreateUser(t, existing)
+	var m map[string]any
+	raw := importBundle(t, "valid/full.json", func(b map[string]any) {
+		bundleUser(b, 1)["email"] = existing
+		m = b
+	})
+
+	// Impor baru.
+	dry := mustDryRun(t, s, raw)
+	require.True(t, dry.Valid, "%+v", dry.Errors)
+	assert.Equal(t, "link_existing", dry.Plan.Users[1].Action)
+	assert.NotNil(t, dry.Plan.Users[1].PlatformID, "akun yang sudah ada memakai id aslinya")
+	first := mustApplyPlan(t, s, raw, 201, "")
+	assertSamePlan(t, dry, first)
+
+	// Jalan ulang dengan perubahan bundle dan perubahan di platform.
+	ctx := context.Background()
+	var companyID, pusat string
+	require.NoError(t, testSrv.DB.QueryRowContext(ctx, `SELECT company_id FROM solution_imports WHERE solution_id = $1`, s.id).Scan(&companyID))
+	require.NoError(t, testSrv.DB.QueryRowContext(ctx, `SELECT id FROM branches WHERE company_id = $1 AND code = 'B31'`, companyID).Scan(&pusat))
+	_, err := testSrv.DB.ExecContext(ctx, `UPDATE branches SET name = 'Diubah Admin' WHERE id = $1`, pusat)
+	require.NoError(t, err)
+	rerun := nextRun(t, m, func(m map[string]any) {
+		branches := m["branches"].([]any)
+		branches[0].(map[string]any)["name"] = "Pusat Baru"
+		branches[1].(map[string]any)["status"] = "inactive"
+		m["active_branches"] = []any{"31"}
+		m["branches"] = append(branches[:2], map[string]any{"ref": "34", "code": "B34", "name": "Baru", "status": "active", "timezone": nil})
+		as := m["assignments"].([]any)
+		m["assignments"] = append(as[:2], as[3])
+		bundleUser(m, 2)["member_status"] = "active"
+	})
+	dry = mustDryRun(t, s, rerun)
+	require.True(t, dry.Valid, "%+v", dry.Errors)
+	branchActions := map[string]string{}
+	for _, e := range dry.Plan.Branches {
+		branchActions[e.Ref] = e.Action
+	}
+	assert.Equal(t, map[string]string{"31": "keep_platform", "32": "update", "33": "missing_kept", "34": "create"}, branchActions)
+	assert.Contains(t, dry.Plan.Assignments, planEntry{Ref: "102|r:7|branch=32", Action: "remove",
+		PlatformID: dry.Plan.Assignments[0].PlatformID})
+	second := mustApplyPlan(t, s, rerun, 200, dry.PlanFingerprint)
+	assertSamePlan(t, dry, second)
+
+	// Impor completed: bundle identik = replay, bundle berbeda = laporan galat.
+	_, err = testSrv.DB.ExecContext(ctx, `UPDATE solution_imports SET status = 'completed', completed_at = now() WHERE solution_id = $1`, s.id)
+	require.NoError(t, err)
+	replay := mustDryRun(t, s, rerun)
+	assert.True(t, replay.Valid)
+	assert.True(t, replay.Replay)
+	changed := nextRun(t, m, nil)
+	done := mustDryRun(t, s, changed)
+	assert.False(t, done.Valid)
+	assert.Equal(t, "IMPORT_ALREADY_COMPLETED", done.ErrorCode)
+	w := testSrv.POSTRaw(importPath(s.id), changed, s.svc)
+	require.Equal(t, 409, w.Code, w.Body.String())
+	code, _ := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, "IMPORT_ALREADY_COMPLETED", code)
+}
+
+// Galat bundle dilaporkan dengan 200 valid = false; galat transport tetap 4xx.
+func TestImport_DryRun_InvalidReturns200(t *testing.T) {
+	s := newImportSolution(t)
+	got := mustDryRun(t, s, testhelper.ImportFixture(t, "invalid/email_invalid.json"))
+	assert.False(t, got.Valid)
+	assert.Equal(t, "IMPORT_INVALID", got.ErrorCode)
+	assert.NotEmpty(t, got.Errors)
+
+	taken := testhelper.UniqueCode("taken")
+	mustCreateCompanyWithSlug(t, taken)
+	got = mustDryRun(t, s, importBundle(t, "valid/full.json", func(m map[string]any) {
+		m["company"].(map[string]any)["slug"] = taken
+	}))
+	assert.False(t, got.Valid)
+	assert.Equal(t, []importFieldErr{{Path: "company.slug", Code: "SLUG_TAKEN"}}, got.Errors)
+
+	m, raw := fullBundle(t)
+	mustImport(t, s, raw, 201)
+	m["source"].(map[string]any)["exported_at"] = "2020-01-01T00:00:00Z"
+	stale, err := json.Marshal(m)
+	require.NoError(t, err)
+	got = mustDryRun(t, s, stale)
+	assert.False(t, got.Valid)
+	assert.Equal(t, "IMPORT_STALE", got.ErrorCode)
+
+	assert.Equal(t, 400, testSrv.POSTRaw(dryRunPath(s.id), []byte(`{"schema_version":`), s.svc).Code)
+	assert.Equal(t, 422, testSrv.POSTRaw(dryRunPath(s.id), testhelper.ImportFixture(t, "invalid/schema_version_unsupported.json"), s.svc).Code)
+}
+
+// Keadaan platform berubah di antara dry run dan apply: apply dibatalkan dengan rencana baru (R16).
+func TestImport_Apply_PlanChanged(t *testing.T) {
+	s := newImportSolution(t)
+	m, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+
+	rerun := nextRun(t, m, func(m map[string]any) {
+		m["branches"].([]any)[0].(map[string]any)["name"] = "Pusat Baru"
+	})
+	dry := mustDryRun(t, s, rerun)
+	_, err := testSrv.DB.ExecContext(context.Background(), `UPDATE branches SET name = 'Diubah Admin' WHERE id = $1`, first.Refs.Branches["31"])
+	require.NoError(t, err)
+
+	w := testSrv.POSTRaw(importPath(s.id)+"?expect_plan_fingerprint="+url.QueryEscape(dry.PlanFingerprint), rerun, s.svc)
+	require.Equal(t, 409, w.Code, w.Body.String())
+	var resp struct {
+		ErrorCode string `json:"error_code"`
+		Errors    struct {
+			PlanFingerprint string     `json:"plan_fingerprint"`
+			Plan            importPlan `json:"plan"`
+		} `json:"errors"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, "IMPORT_PLAN_CHANGED", resp.ErrorCode)
+	assert.NotEqual(t, dry.PlanFingerprint, resp.Errors.PlanFingerprint)
+	assert.Equal(t, "keep_platform", resp.Errors.Plan.Branches[0].Action)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM solution_import_runs WHERE import_id = $1`, first.ImportID), "tidak ada yang diterapkan")
+
+	// Dengan fingerprint terbaru, apply berjalan.
+	applied := mustApplyPlan(t, s, rerun, 200, resp.Errors.PlanFingerprint)
+	assert.Equal(t, resp.Errors.PlanFingerprint, applied.PlanFingerprint)
 }

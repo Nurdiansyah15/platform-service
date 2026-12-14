@@ -114,6 +114,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F4 | Owner, `active_branches`, dan langganan hanya ditambah/dibuat oleh impor, tidak dicabut (2026-12-14) | Pencabutan hak admin, cabang, atau langganan terlalu berisiko dilakukan otomatis; dikelola lewat console |
 | F4 | Penugasan milik impor disamakan penuh, tetapi yang sudah dicabut di platform tidak dibuat ulang (2026-12-14) | Bundle pemilik penugasan yang dibuatnya; keputusan platform tetap menang |
 | F4 | Status member hanya lewat transisi biasa, tanpa override (2026-12-14) | Impor tidak dapat mengaktifkan undangan atau memasukkan kembali member tanpa persetujuan pemilik akun |
+| F5 | Dry run menjalankan kode apply yang sama di transaksi yang selalu di-rollback (2026-12-14) | Hasil dry run tidak bisa menyimpang dari apply; tidak ada validator kedua yang harus dijaga sejalan |
+| F5 | `expect_plan_fingerprint` lewat query parameter, bukan isi bundle (2026-12-14) | Bundle tetap data murni; hash bundle (replay) tidak dipengaruhi parameter kendali |
+| F5 | Dry run tidak diaudit (2026-12-14) | Tidak mengubah data, sama dengan operasi baca lain |
 
 ## Event dan teknis
 

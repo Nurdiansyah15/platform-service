@@ -60,6 +60,7 @@ type applier struct {
 	users    map[string]string
 	status   map[string]orgvo.MemberStatus // ref user → status member akhir ("" = tanpa keanggotaan)
 	refs     []*entity.ExternalRef
+	planned  *dto.ImportPlan
 
 	rerunState
 }
@@ -87,6 +88,7 @@ func newApplier(uc *ImportUseCase, actor *principal.Principal, who entity.Actor,
 		systemRoles: map[int]string{},
 		branches:    map[string]string{}, roles: map[string]string{}, users: map[string]string{},
 		status:     map[string]orgvo.MemberStatus{},
+		planned:    newPlan(),
 		rerunState: newRerunState(),
 	}
 }
@@ -405,6 +407,7 @@ func (a *applier) write(ctx context.Context) (*dto.ImportResponse, error) {
 	if err := a.uc.deps.Imports.Save(ctx, imp); err != nil {
 		return nil, err
 	}
+	a.plan(planCompany, planned(a.b.Company.Ref, actionCreate, c.ID))
 	a.ref(entity.EntityCompany, a.b.Company.Ref, c.ID, companyIdentity(a.b.Company.Ref), map[string]string{
 		"name": vo.ValueHash(c.Name), "slug": vo.ValueHash(c.Slug.Value()), "timezone": optionalHash(c.Timezone),
 		"subscription": subscriptionHash(a.b.Subscription),
@@ -442,6 +445,7 @@ func (a *applier) writeBranches(ctx context.Context) error {
 		}
 		a.branches[br.Ref] = b.ID
 		a.counts["branches"]["created"]++
+		a.plan(planBranches, planned(br.Ref, actionCreate, b.ID))
 		a.ref(entity.EntityBranch, br.Ref, b.ID, branchIdentity(br.Code), map[string]string{
 			"name": vo.ValueHash(b.Name), "status": vo.ValueHash(b.Status.String()), "timezone": optionalHash(b.Timezone),
 		})
@@ -470,6 +474,7 @@ func (a *applier) writeRoles(ctx context.Context) error {
 		}
 		a.roles[r.Ref] = role.ID
 		a.counts["roles"]["created"]++
+		a.plan(planRoles, planned(r.Ref, actionCreate, role.ID))
 		a.ref(entity.EntityRole, r.Ref, role.ID, roleIdentity(r.Code), map[string]string{
 			"name": vo.ValueHash(role.Name), "description": optionalHash(role.Description), "permissions": permissionsHash(r.Permissions),
 		})
@@ -494,6 +499,9 @@ func (a *applier) writeUsers(ctx context.Context) error {
 			}
 			a.users[u.Ref] = acc.ID
 			a.counts["users"]["linked"]++
+			e := planned(u.Ref, actionLinkExisting, acc.ID)
+			e.MemberStatus = memberStatusPtr(string(status))
+			a.plan(planUsers, e)
 			a.ref(entity.EntityUser, u.Ref, acc.ID, identityHash(a.ids[i]), map[string]string{
 				"member_status": memberHash(status),
 			})
@@ -506,6 +514,9 @@ func (a *applier) writeUsers(ctx context.Context) error {
 		}
 		a.users[u.Ref] = created.ID
 		a.counts["users"]["created"]++
+		e := planned(u.Ref, actionCreate, created.ID)
+		e.MemberStatus = memberStatusPtr(string(status))
+		a.plan(planUsers, e)
 		a.ref(entity.EntityUser, u.Ref, created.ID, identityHash(a.ids[i]), map[string]string{
 			"name": vo.ValueHash(created.Name), "member_status": memberHash(status),
 		})
@@ -590,6 +601,9 @@ func (a *applier) writeOwners(ctx context.Context) error {
 
 func (a *applier) writeSubscription(ctx context.Context) error {
 	s := a.b.Subscription
+	if s == nil && !a.skipSubscription {
+		a.planSubscription(actionNone, "")
+	}
 	if s != nil && !a.skipSubscription {
 		_, err := a.uc.deps.Subscriptions.CreateForImport(ctx, subscription.ImportSubscriptionParams{
 			CompanyID: a.company.ID, PlanID: a.planID, Cycle: s.Cycle, Status: s.Status, PeriodStart: s.CurrentPeriodStart,
@@ -598,9 +612,11 @@ func (a *applier) writeSubscription(ctx context.Context) error {
 		switch {
 		case err == nil:
 			a.subscriptionCreated()
+			a.planSubscription(actionCreate, s.PlanCode)
 		case a.imp != nil && isDomainCode(err, subconstant.CodeSubscriptionAlreadyLive):
 			// Jalan ulang: company sudah berlangganan lewat platform sesudah run pertama.
 			a.warn("subscription", constant.WarnPlatformChangedKept)
+			a.planSubscription(actionKeepPlatform, s.PlanCode)
 		default:
 			return a.fail("subscription", err)
 		}
@@ -627,8 +643,9 @@ func (a *applier) writeAssignments(ctx context.Context) error {
 	}
 	for i, as := range a.b.Assignments {
 		path := index("assignments", i)
-		if a.mapped(entity.EntityAssignment, as.AssignmentRef()) != nil {
+		if r := a.mapped(entity.EntityAssignment, as.AssignmentRef()); r != nil {
 			a.counts["assignments"]["unchanged"]++
+			a.plan(planAssignments, planned(r.ExternalRef, actionUnchanged, r.PlatformID))
 			continue
 		}
 		roleID := a.roles[as.Role.Ref]
@@ -650,11 +667,13 @@ func (a *applier) writeAssignments(ctx context.Context) error {
 		if err != nil {
 			return a.fail(path, err)
 		}
+		ref := as.AssignmentRef()
 		if !created {
+			a.plan(planAssignments, planned(ref, actionExists, ""))
 			continue // sudah ada (role turunan company_admin owner): bukan milik impor
 		}
 		a.counts["assignments"]["created"]++
-		ref := as.AssignmentRef()
+		a.plan(planAssignments, planned(ref, actionCreate, id))
 		a.ref(entity.EntityAssignment, ref, id, assignmentIdentity(ref), nil)
 	}
 	return nil

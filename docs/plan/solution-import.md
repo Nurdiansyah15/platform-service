@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F4 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F5–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F5 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F6–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -509,7 +509,7 @@ Hasil F4 (2026-12-14):
 | R12 | fixture `duplicate_key`, `ref_number`; `TestDecodeBundle_InvalidFixtures` |
 | R13, R14 | fixture `text_*`, `time_without_offset` |
 | R15 | fixture `password_*`, `plaintext_password`; login di `TestImport_Apply_Success`; `TestFixtureHashes_ReadableByGoBcrypt` |
-| R16 | Validasi ulang di transaksi berkunci (`TestImport_Apply_Atomic`); fingerprint di F5 |
+| R16 | Validasi ulang di transaksi berkunci (`TestImport_Apply_Atomic`); `TestImport_Apply_PlanChanged` (F5) |
 | R17 | `TestImport_Apply_PlatformGone` |
 | R18 | Urutan kunci tetap (bagian 6, `docs/domain/solution-import.md#penerapan`); tidak ada test deadlock |
 | R19 | `TestImport_Apply_Success` (origin), `TestImport_Apply_RerunUnchanged_NoEvents` (ID8) |
@@ -530,6 +530,13 @@ Hasil F4 (2026-12-14):
 | F5.4 | Route `POST /solutions/{sid}/imports/dry-run` |
 
 Test: `TestImport_DryRun_NoSideEffects` (hitung semua tabel terkait + `events` + `audit_logs` sebelum/sesudah), `TestImport_DryRun_MatchesApply` (bundle baru, jalan ulang dengan perubahan, `completed`), `TestImport_DryRun_InvalidReturns200`, `TestImport_Apply_PlanChanged`. Selesai bila: rencana dry run identik dengan hasil apply di ketiga keadaan.
+
+Hasil F5 (2026-12-14):
+- `ImportUseCase.DryRun` memakai isi transaksi yang sama dengan `Apply` (`applyTx`) lalu mengembalikan galat sentinel `errDryRunRollback`, jadi transaksi selalu di-rollback. Galat bundle dipetakan ke `valid: false` (`dryRunInvalid`); galat lain tetap HTTP.
+- Rencana dikumpulkan applier di setiap langkah tulis (`plan.go`), dipakai respons apply maupun dry run. `applier.field` mencatat `fields`/`kept`, sehingga rencana dan R7 tidak mungkin berbeda. `plan_fingerprint` = SHA-256 rencana tanpa id platform. Dry run mengosongkan id entitas baru (`dryRunView`).
+- Penyimpangan dari rancangan: (1) `expect_plan_fingerprint` dikirim sebagai **query parameter**, bukan field bundle, karena bundle berskema ketat dan hash-nya menentukan replay; (2) dry run **tidak** menulis audit, karena operasi baca tidak diaudit di platform dan uji tanpa jejak menghitung `audit_logs`; (3) `subscription` di rencana hanya `{action, plan_code}`; perkiraan kursi (`seats`) ditunda sampai ada kebutuhan console (F8).
+- `ImportRefs` kini bernilai `*string` (null untuk entitas baru pada dry run); bentuk JSON apply tidak berubah.
+- Test handler bertambah 6 (total 34): `TestImport_DryRun_{Unauthenticated,Forbidden,NoSideEffects,MatchesApply,InvalidReturns200}`, `TestImport_Apply_PlanChanged`. `MatchesApply` membandingkan fingerprint, rencana tanpa id, counts, dan peringatan untuk impor baru, jalan ulang (perubahan bundle + perubahan console + cabang baru/hilang + penugasan dicabut), dan impor `completed`.
 
 ### F6 — Mode `merge`
 

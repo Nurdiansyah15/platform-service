@@ -28,6 +28,8 @@ const (
 	CodeImportCompanyTaken domainerr.Code = "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN"
 	// CodeImportRefConflict — ref atau entitas platform sudah dipetakan ke pasangan lain.
 	CodeImportRefConflict domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT"
+	// CodeImportPlanChanged — rencana yang dihitung ulang berbeda dari expect_plan_fingerprint (R16).
+	CodeImportPlanChanged domainerr.Code = "DOMAIN_SOLUTION_IMPORT_PLAN_CHANGED"
 	// CodeImportRequiresTx — kunci impor hanya bermakna di dalam transaksi.
 	CodeImportRequiresTx domainerr.Code = "DOMAIN_SOLUTION_IMPORT_REQUIRES_TX"
 	// CodeImportForbidden — pelaku tidak boleh mengimpor ke solution ini (solution lain, console).
@@ -128,7 +130,7 @@ var DomainCodes = []domainerr.Code{
 	CodeImportMalformed, CodeImportSchemaUnsupported, CodeImportTooLarge, CodeImportInvalid, CodeImportNotFound,
 	CodeImportInProgress, CodeImportAlreadyCompleted, CodeImportStale, CodeImportStatusInvalid, CodeImportCompanyTaken,
 	CodeImportRefConflict, CodeImportRequiresTx, CodeImportPersistenceFailed, CodeImportQueryFailed,
-	CodeImportForbidden, CodeImportActivateForbidden,
+	CodeImportForbidden, CodeImportActivateForbidden, CodeImportPlanChanged,
 }
 
 // FieldCodes — semua kode galat per path (dipakai test terjemahan).

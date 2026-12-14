@@ -370,6 +370,7 @@
   "DOMAIN_SOLUTION_IMPORT_IN_PROGRESS": "Impor lain untuk company ini masih berjalan. Coba lagi sebentar lagi.",
   "DOMAIN_SOLUTION_IMPORT_ALREADY_COMPLETED": "Impor sudah selesai; hanya bundle yang identik yang diterima.",
   "DOMAIN_SOLUTION_IMPORT_STALE": "Bundle lebih tua dari bundle terakhir yang diterapkan (exported_at).",
+  "DOMAIN_SOLUTION_IMPORT_PLAN_CHANGED": "Rencana impor berubah sejak dry run; periksa rencana baru lalu ulangi.",
   "DOMAIN_SOLUTION_IMPORT_STATUS_INVALID": "Status impor tidak mengizinkan aksi ini.",
   "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN": "Company ini sudah punya impor lain yang masih berlaku.",
   "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "Ref atau entitas platform sudah dipetakan ke pasangan lain.",

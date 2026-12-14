@@ -43,6 +43,7 @@ const (
 	CodeImportInProgress        Code = "IMPORT_IN_PROGRESS"
 	CodeImportAlreadyCompleted  Code = "IMPORT_ALREADY_COMPLETED"
 	CodeImportStale             Code = "IMPORT_STALE"
+	CodeImportPlanChanged       Code = "IMPORT_PLAN_CHANGED"
 )
 
 // Message key lintas domain (key terjemahan di locales/*.json).

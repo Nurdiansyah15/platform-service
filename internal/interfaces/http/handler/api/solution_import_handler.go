@@ -33,37 +33,44 @@ type importSchemaParam struct {
 	Version string `uri:"version" binding:"required"`
 }
 
+type importApplyQuery struct {
+	// ExpectPlanFingerprint — plan_fingerprint dari dry run; rencana berbeda → 409 IMPORT_PLAN_CHANGED.
+	ExpectPlanFingerprint string `form:"expect_plan_fingerprint" binding:"omitempty,max=100"`
+}
+
 // Apply godoc
 //
 //	@Summary		Import a company from a standalone solution
-//	@Description	Bundle impor v1 (docs/domain/solution-import.md, skema di GET /import-schemas/1). Divalidasi penuh lalu diterapkan dalam satu transaksi. 201 impor pertama; 200 replay (bundle identik dengan run terakhir, tidak ada yang ditulis). Galat per path: 422 IMPORT_INVALID dengan errors = [{path, code}]. Body maks 10 MiB (413 IMPORT_TOO_LARGE).
+//	@Description	Bundle impor v1 (docs/domain/solution-import.md, skema di GET /import-schemas/1). Divalidasi penuh lalu diterapkan dalam satu transaksi. 201 impor pertama; 200 replay (bundle identik dengan run terakhir, tidak ada yang ditulis) atau jalan ulang (bundle berbeda, disamakan per ref). Galat per path: 422 IMPORT_INVALID dengan errors = [{path, code}]. expect_plan_fingerprint (dari dry run): rencana berbeda → 409 IMPORT_PLAN_CHANGED dengan errors = {plan_fingerprint, plan}. Body maks 10 MiB (413 IMPORT_TOO_LARGE).
 //	@Tags			Solution Import
 //	@Security		BearerAuth
 //	@Accept			json
 //	@Produce		json
 //	@Param			solutionId				path		string	true	"Solution ID"
+//	@Param			expect_plan_fingerprint	query		string	false	"plan_fingerprint dari dry run"
 //	@Param			body					body		object	true	"Bundle impor v1"
 //	@Success		200,201					{object}	respond.SuccessBody{data=dto.ImportResponse}
 //	@Failure		400,401,403,404,409,413,422	{object}	respond.ErrorBody
 //	@Router			/api/v1/solutions/{solutionId}/imports [post]
 func (h *SolutionImportHandler) Apply(c *gin.Context) {
-	var param dto.SolutionIDParam
+	var (
+		param dto.SolutionIDParam
+		query importApplyQuery
+	)
 	if err := c.ShouldBindUri(&param); err != nil {
 		httperror.Handle(c, err)
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, constant.MaxBodyBytes))
-	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			httperror.Handle(c, apperror.New(apperror.CodeImportTooLarge, string(constant.CodeImportTooLarge), nil))
-			return
-		}
-		httperror.Handle(c, apperror.BadRequest(string(constant.CodeImportMalformed), err))
+	if err := c.ShouldBindQuery(&query); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	raw, ok := readImportBundle(c)
+	if !ok {
 		return
 	}
 	actor, _ := middleware.PrincipalFrom(c)
-	resp, created, err := h.useCase.Apply(c.Request.Context(), actor, param.SolutionID, raw)
+	resp, created, err := h.useCase.Apply(c.Request.Context(), actor, param.SolutionID, raw, query.ExpectPlanFingerprint)
 	if err != nil {
 		httperror.Handle(c, err)
 		return
@@ -72,7 +79,54 @@ func (h *SolutionImportHandler) Apply(c *gin.Context) {
 		respond.Created(c, "company imported", resp)
 		return
 	}
-	respond.OK(c, "company import replayed", resp)
+	respond.OK(c, "company import applied", resp)
+}
+
+// DryRun godoc
+//
+//	@Summary		Dry run a company import
+//	@Description	Menjalankan kode apply yang sama di transaksi yang selalu di-rollback dan mengembalikan rencana per entitas beserta plan_fingerprint. Tidak ada yang tersimpan (data, run, event, audit). Galat bundle tetap 200 dengan valid = false, errors, dan error_code; 4xx hanya untuk hak akses, JSON tidak terbaca, versi skema, ukuran, dan kunci impor.
+//	@Tags			Solution Import
+//	@Security		BearerAuth
+//	@Accept			json
+//	@Produce		json
+//	@Param			solutionId			path		string	true	"Solution ID"
+//	@Param			body				body		object	true	"Bundle impor v1"
+//	@Success		200					{object}	respond.SuccessBody{data=dto.ImportResponse}
+//	@Failure		400,401,403,404,409,413,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/imports/dry-run [post]
+func (h *SolutionImportHandler) DryRun(c *gin.Context) {
+	var param dto.SolutionIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	raw, ok := readImportBundle(c)
+	if !ok {
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.DryRun(c.Request.Context(), actor, param.SolutionID, raw)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "company import dry run", resp)
+}
+
+// readImportBundle membaca body sampai batas ukuran; galat sudah ditulis ke respons bila ok = false.
+func readImportBundle(c *gin.Context) ([]byte, bool) {
+	raw, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, constant.MaxBodyBytes))
+	if err == nil {
+		return raw, true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		httperror.Handle(c, apperror.New(apperror.CodeImportTooLarge, string(constant.CodeImportTooLarge), nil))
+		return nil, false
+	}
+	httperror.Handle(c, apperror.BadRequest(string(constant.CodeImportMalformed), err))
+	return nil, false
 }
 
 // Get godoc
