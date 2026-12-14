@@ -6,7 +6,7 @@ Dokumen ini menjelaskan cara memindah **tenant HR yang sudah berjalan sebelum in
 
 ## 1. Ringkasan
 
-- Platform sudah siap: endpoint impor, dry run, `complete`/`revert`, tab Impor di console, dan uji kontrak (F0–F9 [plan impor](../plan/solution-import.md)). Sisi HR belum ada kode impor sama sekali.
+- Platform sudah siap: endpoint impor, dry run, `complete`/`revert`, tab Impor di console, dan uji kontrak (F0–F9 [plan impor](../plan/solution-import.md)). Sisi HR **sudah diimplementasikan (2026-12-14, belum di-commit di HR)**: `cmd/platform-import` + target `make {dev,pdev,staging}-import-*`, runbook `HR-SYSTEM-API-DEV-PLATFORM/docs/platform-import.md`.
 - Satu tenant HR = satu **bundle** JSON = satu request. Platform memvalidasi seluruh bundle lalu menulis dalam satu transaksi; gagal = tidak ada yang tertulis.
 - **Password lama tetap berlaku.** Hash Argon2id HR (`$argon2id$v=19$m=65536,t=3,p=2$…`) diterima platform apa adanya sejak 2026-12-14. User login dengan password lamanya, dan password berikutnya disimpan bcrypt oleh platform.
 - **HR wajib menautkan tenant lama ke company hasil impor sebelum login SSO pertama.** `ProvisionPlatformTenantUseCase.EnsureTenant` sekarang selalu membuat tenant baru untuk company platform yang belum dikenal; tanpa penautan, user hasil impor akan masuk ke tenant kosong.
@@ -152,6 +152,17 @@ Data HR berubah sebelum `complete`: kirim bundle baru dengan ref yang sama dan `
 | I4 | Event impor | Event impor membawa `origin: "import"` dan `import_id`. Webhook HR sudah mengabaikan company yang belum dikenal; event yang datang setelah I2 boleh dilewati bila `origin = import` milik impor sendiri |
 | I5 | Billing lokal | Setelah ditautkan, job billing HR melewati tenant itu (`postgres_subscription_repo.go`, `postgres_invoice_repo.go` sudah memfilter tenant tertaut). Pastikan langganan lokal tidak lagi ditagih |
 | I6 | Uji | Satu tenant kecil di platform-dev: skenario bagian 7 |
+
+**Status implementasi HR (2026-12-14):**
+
+| # | Implementasi |
+|---|---|
+| I1 | `cmd/platform-import` (`list`, `export`, `dry-run`, `apply`, `link`, `status`, `complete`, `unlink`), paket `internal/platformimport` (`Load` snapshot DB → `Build` bundle → `Link`), klien `platformapi/import.go`. File kerja `var/platform-import/<slug>/{bundle,plan,result}.json`; apply mengirim ulang byte yang sama untuk 5xx/`IMPORT_IN_PROGRESS` |
+| I2 | `apply` langsung menautkan dari `refs` dalam satu transaksi; konflik (baris sudah tertaut ke id lain, id dipakai baris lain) → tidak ada yang ditulis. `unlink` untuk revert (tenant + cabang; tautan user dipertahankan) |
+| I3 | **Bukan per tenant**: mode platform HR berlaku per deployment, jadi pembekuan juga per deployment — `PLATFORM_IMPORT_FREEZE=true` (409 `PLATFORM_IMPORT_FREEZE` untuk tulis akun/role/cabang/tenant/billing, juga di Contract auth). Alur menjadi cutover: apply semua tenant → bekukan → apply final → `PLATFORM_ENABLED=true` → complete |
+| I4 | Tidak perlu perubahan: handler webhook HR membaca ulang keadaan platform |
+| I5 | Tidak perlu perubahan: job billing sudah melewati tenant tertaut |
+| I6 | Unit test `Build`/`planLinks`/freeze/klien; `Load`/`Link`/`unlink` dan CLI diuji manual di Postgres sementara; bundle lolos JSON Schema v1. Uji end-to-end ke platform-dev belum dijalankan |
 
 ## 6. Keputusan yang perlu diambil
 
