@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **disusun 2026-12-14**; belum dikerjakan · Dasar: platform `main` `5ddc30b`
+Status: **disusun 2026-12-14**; belum dikerjakan, fase F0–F9 di bagian 8 · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -17,7 +17,7 @@ Inti plan: platform menerima **satu dokumen impor per company** dengan bentuk ya
 | Kontrak tulis-terus POS sudah usang (M1, M2 di plan ERP-POS) | Setiap solution menebak sendiri bentuk data; platform hanya tahu saat request ditolak satu per satu |
 | Event per baris langsung terkirim ke webhook solution yang sedang mengimpor | Solution menerima gema datanya sendiri di tengah impor |
 
-## 2. Keputusan (usulan, dikunci di I0)
+## 2. Keputusan (usulan, dikunci di F0)
 
 | # | Keputusan | Alasan |
 |---|---|---|
@@ -28,7 +28,7 @@ Inti plan: platform menerima **satu dokumen impor per company** dengan bentuk ya
 | K5 | Penerapan **atomik** dalam satu `Transactor.WithTx`, dengan batas ukuran (bagian 4.4). Di atas batas: 413, dipecah tidak didukung di v1 | Company standalone terbesar yang diketahui jauh di bawah batas; job asinkron baru dibuat bila dibutuhkan |
 | K6 | Dua mode: `create` (company baru) dan `merge` (ke company platform yang sudah ada, mis. company sudah memakai HR lalu POS-nya pindah). `merge` mencocokkan hanya dengan kunci eksplisit: cabang lewat `code`, user lewat identifier. **Tidak pernah lewat nama** | Mencocokkan lewat nama = salah gabung diam-diam |
 | K7 | **Impor idempotent** (rincian bagian 5). Kunci setiap entitas = `(solution, source.instance, jenis, ref)`. Menjalankan bundle yang sama berapa kali pun = hasil sama, tanpa data dobel (200, `unchanged`). Bundle yang diperbarui selama `applied` = platform **menyamakan** ke isi bundle (create/update per ref, tidak pernah membuat baris kedua). Setelah `completed`, bundle identik tetap 200 no-op; bundle berbeda 409 `IMPORT_ALREADY_COMPLETED` karena platform sudah memegang data | Timeout, retry, dan jalan ulang operator tidak boleh merusak data; setelah pindah impor tidak boleh menimpa perubahan di platform |
-| K8 | Password: hanya **hash bcrypt** (`$2a$`, `$2b$`, `$2y$`, cost 4–31) atau tanpa password (user menerima tautan aktivasi). Password mentah **ditolak** di bundle | Bundle tidak boleh membawa rahasia yang bisa dibaca; Go `bcrypt.CompareHashAndPassword` membaca `$2y$` (dibuktikan test I3) |
+| K8 | Password: hanya **hash bcrypt** (`$2a$`, `$2b$`, `$2y$`, cost 4–31) atau tanpa password (user menerima tautan aktivasi). Password mentah **ditolak** di bundle | Bundle tidak boleh membawa rahasia yang bisa dibaca; Go `bcrypt.CompareHashAndPassword` membaca `$2y$` (dibuktikan test F1) |
 | K9 | Akun yang identifier-nya **sudah ada** di platform: tidak ditimpa (nama, password, identifier lain tetap). Masuk company sebagai `invited`, kecuali impor dijalankan platform admin dengan `existing_accounts: "activate"` | Aturan yang sama dengan penambahan member sekarang; mencegah pengambilalihan akun lintas company |
 | K10 | Hak impor = scope baru **`org:import`** pada client solution, tidak termasuk scope bawaan, diberikan platform admin hanya selama masa migrasi. Platform admin (token user) juga boleh | Membuat company dengan token service adalah hak baru yang besar |
 | K11 | Bundle mentah **tidak disimpan** (berisi hash password dan identifier). Yang disimpan: hash bundle, ringkasan jumlah, laporan validasi tanpa nilai identifier, dan pemetaan ref | Aturan audit 8.4b |
@@ -129,7 +129,7 @@ Token service hanya untuk `sid` = solution client-nya (`principal.SolutionID`), 
   ],
   "subscription": {
     "plan_code": "standard",
-    "cycle_months": 1,
+    "cycle": "monthly",
     "status": "active",
     "current_period_start": "2026-12-01T00:00:00Z",
     "current_period_end": "2027-01-01T00:00:00Z",
@@ -155,7 +155,7 @@ Aturan per bagian:
 | `users` | Ya, min 1 | Minimal satu identifier; dinormalisasi dan diperiksa lewat `user/service.Identifiers` (sama dengan login). Identifier unik di bundle. `password`: `null` atau `{algorithm: "bcrypt", hash}`. `member_status`: `active` \| `invited` \| `suspended` \| `inactive` |
 | `owners` | Ya, min 1 | `user_ref` dengan `member_status: active`. Diberi `company_admin` lewat `CompanyAdminGranter` (ikut role `grant_to_company_admin`) |
 | `assignments` | Tidak | `role` = `{ref}` (role di bundle) atau `{system_code}` (role sistem/global solution ini). `scope_values` lengkap untuk setiap scope_type non-company role itu; nilai `branch` = `{ref}` cabang di bundle, scope custom = string mentah (+ `label` opsional). Hanya untuk user `active`/`suspended`; role milik solution lain atau console ditolak |
-| `subscription` | Wajib bila solution `access_mode = subscription` | `plan_code` plan solution ini yang aktif; `cycle_months` ada di `plan_cycles`; `status` `active` \| `trial`; periode berjalan dibawa dari sistem lama (masa yang sudah dibayar tidak hilang). `merge` dengan langganan live = galat |
+| `subscription` | Wajib bila solution `access_mode = subscription` | `plan_code` plan solution ini yang aktif; `cycle` = code siklus aktif plan (`plan_cycles`); `status` `active` \| `trialing` (nilai yang sama dengan `CreateSubscriptionRequest`); periode berjalan dibawa dari sistem lama (masa yang sudah dibayar tidak hilang). `merge` dengan langganan live = galat |
 | `active_branches` | Untuk solution berbatas cabang | Ref cabang `active` yang diaktifkan untuk solution; kosong = aturan otomatis PB4 (cabang tertua sampai batas) |
 
 Yang **tidak** ada di v1, dan ditolak bila dikirim: password mentah, permission langsung per user, benefit override, data usage, platform admin, add-on, role global baru.
@@ -211,7 +211,7 @@ Revert (`mode=create`): company diubah `closed`, member dikeluarkan lewat jalur 
 | `assignments` | 20.000 | 413 |
 | Impor berjalan per company | 1 (kunci baris `solution_imports` / advisory lock atas kunci impor) | Request kedua **menunggu** lalu dijalankan sebagai jalan ulang; lewat 30 detik 409 `IMPORT_IN_PROGRESS` |
 
-Angka dikonfirmasi di I0 terhadap company POS terbesar (`platform:import` dry run di salinan production).
+Angka dikonfirmasi di F0 terhadap company POS terbesar (`platform:import` dry run di salinan production).
 
 ### 4.5 Kode galat (awal)
 
@@ -296,7 +296,7 @@ Prinsip: **hasil akhir hanya ditentukan isi bundle dan keadaan platform, bukan b
 | R11 | Perbedaan normalisasi (huruf besar, spasi, format telepon `08…` vs `+628…`) membuat satu orang jadi dua akun, atau dua orang jadi satu | Semua identifier lewat `Identifiers.Key` sebelum cek duplikat dan pencocokan; bundle menerima bentuk mentah, platform yang menormalisasi, laporan menyebut bentrok pasca-normalisasi |
 | R12 | JSON berbahaya diam-diam: kunci ganda (`encoding/json` Go mengambil yang terakhir), angka besar untuk id (presisi hilang di JS/PHP), `null` vs tidak ada | Decoder menolak kunci ganda (`JSON_DUPLICATE_KEY`); semua `ref` wajib **string** (angka ditolak skema); field wajib dibedakan dari `null` secara eksplisit di skema |
 | R13 | Teks rusak: UTF-8 tidak sah, byte NUL, karakter kontrol, spasi di ujung, bentuk Unicode berbeda (nama sama terlihat beda) | Ditolak `TEXT_INVALID` (UTF-8 tidak sah, NUL, kontrol); trim dan normalisasi NFC sebelum disimpan dan sebelum hash (ID2) |
-| R14 | Waktu bergeser (bug "geser 7 jam" yang pernah terjadi di POS) | Semua waktu RFC 3339 **dengan offset** (`Z` atau `+07:00`); tanpa offset → `TIME_INVALID`; disimpan UTC. Periode langganan: `start < end`, `trial_ends_at` hanya untuk `trial` |
+| R14 | Waktu bergeser (bug "geser 7 jam" yang pernah terjadi di POS) | Semua waktu RFC 3339 **dengan offset** (`Z` atau `+07:00`); tanpa offset → `TIME_INVALID`; disimpan UTC. Periode langganan: `start < end`, `trial_ends_at` wajib untuk `trialing`, opsional untuk `active` (trial yang sudah terpakai) |
 | R15 | Hash password rusak → user tidak bisa login, atau password mentah yang menyerupai hash tersimpan | Format bcrypt divalidasi penuh (prefix, cost 4–31, panjang 60, alfabet bcrypt); selain itu `PASSWORD_HASH_INVALID`. Field `password` mentah tidak ada di skema |
 | R16 | Katalog, plan, atau platform berubah antara dry run dan `apply`, sehingga yang diterapkan berbeda dari yang sudah diperiksa | `apply` selalu memvalidasi ulang **di dalam** transaksi dengan kunci: `LockCatalog` (share) solution, plan `FindByIDForShare`, kursi lewat `SeatReserver`. Bila `apply` membawa `expect_plan_fingerprint` dan rencananya kini berbeda → 409 `IMPORT_PLAN_CHANGED`, tidak ada yang ditulis (4.6) |
 | R17 | Entitas yang terpetakan sudah dihapus/ditutup di platform (cabang dihapus, company `closed`) lalu run ulang menghidupkannya | Tidak dihidupkan: `REF_PLATFORM_GONE` (ditolak untuk company, peringatan untuk cabang/role/user). Pemulihan hanya lewat console |
@@ -324,7 +324,7 @@ Impor bukan jalan pintas; ia memakai domain service yang sama dengan jalur biasa
 | Anti eskalasi & level permission | `ResolvePermissions` (`allowed_scopes`), `ScopeValidator`; `EnsureCanGrant` tidak berlaku (token service/platform admin dikecualikan, sama seperti sekarang) |
 | Kursi | `SeatReserver.Reserve` sebelum kunci role; kelebihan kursi menolak impor saat validasi (pilih plan lebih besar atau override dulu) |
 | Cabang aktif per solution | Aturan PB (`solution_branches`, `BRANCH_LIMIT_REACHED`) |
-| Langganan | `SubscriptionUseCase.lockForCreate` lalu `create`, dengan periode dari bundle (parameter baru, hanya jalur impor) |
+| Langganan | `SubscriptionUseCase.lockForCreate` lalu `create`, dengan periode dari bundle (`current_period_start/end`, `trial_ends_at` sudah didukung untuk impor) |
 | Gate | `subscription/service.Gate` |
 | Urutan kunci | solution (impor) → role `company_admin` → company → subscription → plan |
 | Outbox & audit | `port.EventOutbox.Append` di transaksi yang sama; `entryOf` untuk event baru; satu `AuditLog.Record` ringkasan impor; validasi yang ditolak `RecordDetached` tanpa nilai identifier |
@@ -336,26 +336,173 @@ Impor bukan jalan pintas; ia memakai domain service yang sama dengan jalur biasa
 |---|---|---|
 | `solution_imports` | `id`, `solution_id`, `source_system`, `source_instance`, `company_ref`, `company_id`, `mode`, `status` (`applied`/`completed`/`reverted`, CHECK), `last_bundle_hash`, `last_exported_at`, `actor_client_id` / `actor_user_id`, `created_at`, `updated_at`, `completed_at`, `reverted_at` | Unique parsial `(solution_id, source_instance, company_ref)` dan `(solution_id, company_id)` untuk status `applied`/`completed`: satu impor live per company, dari sisi sumber maupun platform |
 | `solution_import_runs` | `import_id`, `run` (urut), `bundle_hash`, `schema_version`, `exported_at`, `replay`, `counts` JSONB, `warnings` JSONB (path + kode, tanpa nilai), `actor_*`, `created_at` | PK `(import_id, run)`. Riwayat setiap jalan; tidak menyimpan isi bundle |
-| `external_refs` | `solution_id`, `source_instance`, `entity_type` (`company`/`branch`/`role`/`user`/`assignment`, CHECK), `external_ref`, `platform_id`, `identity_key`, `applied_hash`, `import_id`, `created_at`, `updated_at` | PK `(solution_id, source_instance, entity_type, external_ref)`; unique `(solution_id, source_instance, entity_type, platform_id)` (satu entitas platform tidak bisa dipetakan dua ref). `identity_key` dan `applied_hash` dipakai bagian 5. Ref penugasan = turunan deterministik `user_ref|role|scope_values` |
+| `external_refs` | `solution_id`, `source_instance`, `entity_type` (`company`/`branch`/`role`/`user`/`assignment`, CHECK), `external_ref`, `platform_id`, `origin` (`created`/`matched`, CHECK), `identity_key`, `applied_hash`, `import_id`, `created_at`, `updated_at` | PK `(solution_id, source_instance, entity_type, external_ref)`; unique `(solution_id, source_instance, entity_type, platform_id)` (satu entitas platform tidak bisa dipetakan dua ref). `identity_key` dan `applied_hash` dipakai bagian 5. Ref penugasan = turunan deterministik `user_ref|role|scope_values` |
 
 Kolom `users.password_hash` sudah ada; tidak perlu kolom baru untuk hash impor.
 
-## 8. Pekerjaan platform
+## 8. Fase pengerjaan platform
 
-| # | Pekerjaan | Rincian |
+Setiap fase berakhir dengan kode yang bisa di-merge ke `main` sendiri: test hijau (`make dev-test`, `make dev-lint`), dokumen fase itu diperbarui, dan tidak ada endpoint setengah jadi yang terbuka. Endpoint baru baru didaftarkan di router pada fase yang juga membawa handler test-nya.
+
+Nama paket: `solutionimport` (`import` adalah kata kunci Go). Konteks domain = `solutionimport`, prefix kode galat domain `DOMAIN_SOLUTION_IMPORT_*`, galat API `IMPORT_*` (4.5).
+
+```
+F0 Keputusan & kontrak ──▶ F1 Decoder & validator ──▶ F2 Data & prasyarat ──▶ F3 Apply (create, run pertama)
+                                                                                     │
+                                                                                     ▼
+                                                     F6 Mode merge ◀── F4 Idempotensi & jalan ulang ──▶ F5 Dry run & fingerprint
+                                                          │                          │
+                                                          └──────▶ F7 Siklus hidup (complete/revert/riwayat) ◀┘
+                                                                                     │
+                                                                                     ▼
+                                                                    F8 Console & dokumentasi ──▶ F9 Pilot POS
+```
+
+| Fase | Isi | Prasyarat | Ukuran |
+|---|---|---|---|
+| F0 | Keputusan dan kontrak (dokumen saja) | — | S |
+| F1 | Decoder ketat, kanonisasi, validator murni | F0 | M |
+| F2 | Migrasi, repository, prasyarat di domain lain | F1 | M |
+| F3 | `apply` mode `create` untuk run pertama + endpoint | F2 | L |
+| F4 | Idempotensi: replay, menyamakan, kunci, penangkal R2–R8, R17 | F3 | L |
+| F5 | Dry run + `plan_fingerprint` | F4 | M |
+| F6 | Mode `merge` + `existing_accounts` | F4 | M |
+| F7 | `complete`, `revert`, riwayat, refs | F4 (revert merge: F6) | M |
+| F8 | Console + dokumentasi integrasi | F5, F7 | M |
+| F9 | Pilot company POS dari salinan production | F5, F7, adapter POS (bagian 9) | M |
+
+### F0 — Keputusan dan kontrak
+
+Tujuan: bentuk data dikunci **sebelum** ada kode, dan disetujui tim POS.
+
+| # | Pekerjaan |
+|---|---|
+| F0.1 | Jawab Q1–Q6 (bagian 10); pindahkan jawabannya ke bagian 2 dan `docs/decisions.md` |
+| F0.2 | Ukur company POS terbesar (dry run lama `platform:import` di salinan production): jumlah cabang, user, role, penugasan; kunci angka 4.4 |
+| F0.3 | `docs/reference/import-bundle.v1.schema.json` (JSON Schema 2020-12): semua field 4.2, `additionalProperties: false`, `ref` bertipe string, pola waktu RFC 3339 ber-offset, enum tertutup |
+| F0.4 | Fixture di `internal/testhelper/fixtures/import/`: `valid/minimal.json`, `valid/full.json`, `valid/merge.json`, dan satu file per galat di `invalid/` (`unknown_field`, `duplicate_key`, `ref_number`, `ref_unknown`, `plaintext_password`, `bad_hash`, `time_no_offset`, `nul_byte`, `identifier_duplicate_normalized`, `owner_missing`, …). Nama file = kode galat yang diharapkan |
+| F0.5 | `docs/domain/solution-import.md`: alur, kontrak, idempotensi (bagian 5), siklus hidup. Plan ini tetap sebagai catatan pengerjaan |
+
+Selesai bila: skema dan fixture disetujui tim POS (dicatat di bagian status plan ini), angka batas terisi.
+
+### F1 — Decoder ketat, kanonisasi, validator murni
+
+Tujuan: semua yang bisa diputuskan **tanpa DB** ditolak di sini, dengan path dan kode yang tepat.
+
+| # | Pekerjaan | Lokasi |
 |---|---|---|
-| I0 | Kunci keputusan | Jawab pertanyaan bagian 10; ukur batas 4.4 dari dry run POS; perbarui bagian 2 |
-| I1 | Kontrak dulu | `docs/reference/import-bundle.v1.schema.json` (JSON Schema 2020-12), contoh bundle sah dan tidak sah di `internal/testhelper/fixtures/import/`, `docs/domain/solution-import.md` (termasuk bagian 5). Ditinjau bersama tim POS **sebelum** kode |
-| I2 | Migrasi | `make dev-migrate-create NAME=create_solution_imports` (tiga tabel bagian 7, CHECK, index); `docs/reference/database.md` |
-| I3 | Domain | `domain/import`: entity `Import` (transisi status), VO `Bundle` v1 (decoder ketat), `service.BundleValidator` murni (struktur, rujukan internal, duplikat, format hash) dengan unit test table-driven; test `$2y$` dibaca `bcrypt.CompareHashAndPassword` |
-| I4 | Persistence | `postgres_import_repository.go` (import + external_refs), `postgres_import_query.go` (riwayat, refs berpaginasi), pemetaan galat 23505/23503 |
-| I5 | Usecase | `usecase/import.ImportUseCase`: `DryRun` (jalur `Apply` yang sama di transaksi yang selalu di-rollback, 4.6), `Apply` (satu `WithTx`, urutan kunci bagian 6, idempotensi dan penangkal bagian 5), `Complete`, `Revert`, `List`, `Get`, `Refs`. Parameter periode impor di `SubscriptionUseCase.create` |
-| I6 | HTTP | Scope `org:import` (katalog scope client + console), handler + routes, batas body, swag; event `company.imported` di katalog event, `entryOf`, routing; `locales/{en,id}.json` |
-| I7 | Handler test | Semua risiko 5.2 (bagian 5.3), test idempotensi 3× run, test dry run 4.6, lalu `Unauthenticated`, `Forbidden` (tanpa scope, solution lain, `activate` oleh service), `InvalidPayload` (field tak dikenal, versi, path galat), `TooLarge`, `Duplicate` (slug, identifier), `Conflict` (completed, in progress), sukses `create` dan `merge`, replay, revert, login dengan hash `$2y$` hasil impor, event `origin: import`, seat/branch limit |
-| I8 | Console | Platform admin: halaman solution → tab "Impor" (riwayat, status, laporan, tombol revert); scope `org:import` di form client dengan peringatan |
-| I9 | Docs | `docs/reference/api.md`, panduan solution `web/content/docs` (urutan bagian 3, skema, contoh, kode galat), `docs/roadmap.md`, `docs/decisions.md`; PL1 di plan ERP-POS ditutup oleh plan ini |
+| F1.1 | Kode galat domain + key terjemahan | `internal/domain/solutionimport/constant/`, `locales/{en,id}.json` |
+| F1.2 | VO `Bundle` v1 (struct per bagian 4.2) dan `Decode(r io.Reader) (Bundle, []FieldError)`: tolak kunci ganda (scan token `json.Decoder` sebelum decode), `DisallowUnknownFields`, `schema_version`, batas ukuran jumlah 4.4, UTF-8 sah, tanpa NUL/kontrol, trim + NFC (`golang.org/x/text/unicode/norm`), waktu ber-offset → UTC | `internal/domain/solutionimport/valueobject/bundle.go` |
+| F1.3 | Bentuk kanonik + `Hash()` (SHA-256 dari JSON terurut setelah normalisasi; urutan array dipertahankan kecuali yang tidak bermakna: `owners`, `active_branches` diurutkan) | `valueobject/bundle_hash.go` |
+| F1.4 | `service.BundleValidator.Validate(b) []FieldError`: ref unik per jenis, rujukan internal (owner, assignment → user/role/branch), identifier minimal satu + normalisasi lewat `user/service.Identifiers` + duplikat pasca-normalisasi, format bcrypt (prefix `$2a$/$2b$/$2y$`, cost 4–31, panjang 60), owner `active`, assignment hanya untuk user `active`/`suspended`, aturan periode langganan. Galat diurutkan path | `internal/domain/solutionimport/service/bundle_validator.go` |
+| F1.5 | Turunan ref penugasan deterministik (`user_ref|role|scope_values` terurut) | `valueobject/assignment_ref.go` |
 
-Urutan: I0 → I1 (tunggu persetujuan kontrak) → I2–I7 → I8–I9. I3 dan I4 boleh paralel.
+Test: table-driven yang memuat **setiap** fixture F0.4 (`valid/*` tanpa galat, `invalid/<code>.json` menghasilkan tepat kode itu); hash stabil terhadap urutan kunci objek dan spasi; `bcrypt.CompareHashAndPassword` membaca hash `$2y$` dari Laravel (fixture hash nyata dari POS dev). Selesai bila: semua fixture lulus, coverage paket ≥ 90 %.
+
+### F2 — Data dan prasyarat di domain lain
+
+Tujuan: tabel, repository, dan kemampuan kecil yang belum ada di domain lain, tanpa endpoint.
+
+| # | Pekerjaan | Lokasi |
+|---|---|---|
+| F2.1 | Migrasi `make dev-migrate-create NAME=create_solution_imports`: `solution_imports`, `solution_import_runs`, `external_refs` (bagian 7), CHECK enum, unique parsial, FK ke `solutions`/`companies`; `down` membalik semuanya | `internal/migrations/` |
+| F2.2 | Entity `Import` (status + transisi `Apply`/`Complete`/`Revert`, menolak transisi tidak sah) dan `ExternalRef` | `internal/domain/solutionimport/entity/` |
+| F2.3 | Interface repository: `ImportRepository` (`FindByKeyForUpdate`, `Save`, `Update`, `AppendRun`, `LastRun`), `ExternalRefRepository` (`FindMany(instance, type, refs)`, `FindByPlatformID`, `Upsert`, `DeleteByImport`) | `internal/domain/solutionimport/repository/` |
+| F2.4 | Implementasi + query riwayat/refs berpaginasi; 23505 → `CodeImportRefConflict`, 23503 → kode yang sesuai | `persistence/postgres_solution_import_repository.go`, `postgres_solution_import_query.go` |
+| F2.5 | Kunci impor: `pg_advisory_xact_lock(hashtext(solution|instance|company_ref))` dengan `lock_timeout` 30 detik | sama |
+| F2.6 | Prasyarat domain lain: `PlanRepository.FindByCode(solutionID, code)`; jalur simpan user dengan hash impor (`entity.User` konstruktor `NewImportedUser` yang menerima hash tervalidasi; tidak menulis `password_history`); periksa `Identifiers` menyediakan `Key` untuk pencocokan massal (`FindMany` bila perlu, agar tidak N+1) | `domain/plan`, `domain/user`, persistence terkait |
+
+Test: `internal/infrastructure/persistence/*_test.go` untuk repository (unique parsial, advisory lock dua koneksi, `FindMany`), unit test transisi entity. Selesai bila: `make dev-migrate` + `down` bersih di DB kosong dan DB dev.
+
+### F3 — Apply mode `create`, run pertama
+
+Tujuan: satu company standalone bisa diimpor sekali, lengkap dan atomik. Jalan ulang belum didukung: bundle kedua untuk kunci yang sama → 409 sementara (`IMPORT_IN_PROGRESS`/`IMPORT_ALREADY_COMPLETED`), diganti F4.
+
+| # | Pekerjaan | Lokasi |
+|---|---|---|
+| F3.1 | Scope `org:import` di `solutionclient/constant` (tidak termasuk default), validasi form client | `internal/domain/solutionclient/constant/` |
+| F3.2 | `ImportUseCase` dengan `ImportDeps` (Tx, repo impor, company, branch, role, permission resolver, user, member, assignment, `CompanyAdminGranter`, `SeatGuard`, solution branch, `SubscriptionUseCase`, outbox, audit, clock) | `internal/app/usecase/solutionimport/solution_import_usecase.go` |
+| F3.3 | `Apply` langkah tetap: kunci impor → `LockCatalog` (share) → validasi DB (katalog/`ResolvePermissions`, scope type, plan `FindByCode` + `FindByIDForShare`, slug, identifier yang ada, gate) → company → cabang → role custom + permission → user/member → owner (`GrantCompanyAdmin`) → `SeatGuard.Reserve` + penugasan → langganan (`lockForCreate`, `create`) → cabang aktif → `external_refs` → run → event + audit. Satu `WithTx` | sama, `helpers.go` |
+| F3.4 | Event: payload event yang ada diberi `origin`, `import_id` (tanpa mengubah konsumen lama); event baru `company.imported` di `webhook/constant`, `entryOf` audit, routing ke solution pengimpor | `domain/webhook/constant`, `usecase/audit/outbox.go`, `postgres_webhook_repository.go` (`eventRoutedToSolution`) |
+| F3.5 | DTO + handler + route `POST /solutions/{sid}/imports`, `GET /solutions/{sid}/imports/{id}`; batas body 10 MiB; galat 422 `IMPORT_INVALID` berbentuk daftar `{path, code}` (bentuk baru di `httperror`, envelope tetap) | `app/dto/solution_import_dto.go`, `handler/api/solution_import_handler.go`, `router/solution_import_routes.go`, `bootstrap.go` |
+| F3.6 | `GET /import-schemas/1` menyajikan file skema F0.3 (embed) | sama |
+
+Test (`solution_import_handler_test.go`): `Unauthenticated`, `Forbidden` (tanpa `org:import`, solution lain, user biasa), `InvalidPayload` (setiap fixture `invalid/*` lewat HTTP → path + kode), `TooLarge`, `Duplicate` (slug eksplisit, identifier sudah ada → `invited`), sukses `valid/full.json` (cek SQL: jumlah baris per tabel, `external_refs`, member status, `company_admin` + `pos_admin`-sejenis lewat `grant_to_company_admin`, langganan dengan periode bundle, cabang aktif), login `POST /auth/login` dengan password asli dari hash `$2y$`, event ber-`origin`, satu audit ringkasan, atomik (galat di langkah terakhir → nol baris di semua tabel). Selesai bila: semua hijau, `docs/reference/api.md` memuat dua endpoint.
+
+### F4 — Idempotensi dan jalan ulang
+
+Tujuan: bagian 5 berlaku penuh. Ini fase terpenting; tidak boleh dilewati sebelum pilot.
+
+| # | Pekerjaan |
+|---|---|
+| F4.1 | Replay (ID2): hash sama dengan run terakhir → kembalikan hasil run terakhir tanpa tulis/event; `replay: true` |
+| F4.2 | `exported_at` mundur → `IMPORT_STALE` (R8) |
+| F4.3 | Menyamakan per entitas (ID3): pemetaan ref → entitas lewat `external_refs`, hasil `created`/`updated`/`unchanged` |
+| F4.4 | `identity_key` (R5): beda → `REF_IDENTITY_CHANGED` untuk seluruh impor |
+| F4.5 | `applied_hash` per field (R7): field hanya ditulis bila nilai platform = nilai impor terakhir; selain itu `keep_platform` + peringatan |
+| F4.6 | Entitas hilang dari bundle → `missing_kept` (ID5); penugasan milik impor disamakan penuh lewat `EnsureNotLast` untuk `company_admin` (R23) |
+| F4.7 | Entitas terpetakan yang sudah dihapus/ditutup di platform → `REF_PLATFORM_GONE` (R17) |
+| F4.8 | Event hanya untuk perubahan nyata (ID8); run `unchanged` tetap dicatat di `solution_import_runs` |
+| F4.9 | Konkurensi (R3): request kedua menunggu kunci lalu berjalan sebagai jalan ulang; 23505 pada `external_refs` diulang sekali sebagai jalan ulang |
+
+Test: `TestImport_Apply_SameBundleThreeTimes` (jumlah baris, event, audit identik setelah run 1), `TestImport_Apply_RetryAfterTimeout_NoDuplicate`, `TestImport_Apply_ConcurrentSameCompany` (dua goroutine), `TestImport_Apply_RefReused_Rejected`, `TestImport_Apply_PlatformEditKept`, `TestImport_Apply_StaleBundle`, `TestImport_Apply_EntityMissingKept`, `TestImport_Apply_AssignmentsConverge`, `TestImport_Apply_PlatformGone`, `TestImport_Apply_LastOwnerProtected`. Selesai bila: semua risiko R1–R25 punya test yang dirujuk namanya (bagian 5.3) atau dicatat sebagai tanggung jawab solution (R21).
+
+### F5 — Dry run dan fingerprint
+
+| # | Pekerjaan |
+|---|---|
+| F5.1 | `DryRun` = jalur `Apply` dengan transaksi yang selalu di-rollback (`Transactor.WithTx` + galat sentinel `errDryRunRollback`); tanpa `solution_import_runs`, tanpa outbox (rollback), audit `RecordDetached` tanpa isi |
+| F5.2 | Rencana per entitas (4.6): `Apply` mengumpulkan `PlanEntry{type, ref, action, platform_id, fields}` di setiap langkah, dipakai juga untuk respons `apply`. UUID entitas baru dikosongkan di respons dry run |
+| F5.3 | `plan_fingerprint` = hash rencana; `expect_plan_fingerprint` pada `apply` → 409 `IMPORT_PLAN_CHANGED` + rencana baru |
+| F5.4 | Route `POST /solutions/{sid}/imports/dry-run` |
+
+Test: `TestImport_DryRun_NoSideEffects` (hitung semua tabel terkait + `events` + `audit_logs` sebelum/sesudah), `TestImport_DryRun_MatchesApply` (bundle baru, jalan ulang dengan perubahan, `completed`), `TestImport_DryRun_InvalidReturns200`, `TestImport_Apply_PlanChanged`. Selesai bila: rencana dry run identik dengan hasil apply di ketiga keadaan.
+
+### F6 — Mode `merge`
+
+| # | Pekerjaan |
+|---|---|
+| F6.1 | `target_company_id`: company `active`, token service lolos `AccessPolicy` untuk company itu, belum punya impor live dari sumber lain untuk solution yang sama |
+| F6.2 | Pencocokan cabang lewat `code` (`IMPORT_BRANCH_MATCHED`, tidak diubah); user lewat `Identifiers.Key`; tidak ada pencocokan nama |
+| F6.3 | `existing_accounts`: `invite` default; `activate` hanya platform admin (token service → 403) |
+| F6.4 | Langganan live untuk solution itu sudah ada → `SUBSCRIPTION_LIVE_EXISTS` (bundle tidak boleh membawa `subscription`) |
+| F6.5 | Penanda entitas yang dibuat vs ditautkan impor di `external_refs` (kolom `origin` `created`/`matched`) untuk revert merge F7 |
+
+Test: merge ke company yang sudah memakai HR (cabang dan user HR tidak berubah, hanya ditautkan), `activate` oleh service ditolak, langganan live ditolak, identifier milik company lain → `invited`. Selesai bila: event HR untuk company itu hanya berisi entitas yang benar-benar baru.
+
+### F7 — Siklus hidup dan riwayat
+
+| # | Pekerjaan |
+|---|---|
+| F7.1 | `POST …/imports/{id}/complete` (idempotent) |
+| F7.2 | `POST …/imports/{id}/revert` (platform admin, idempotent): `create` → company `closed` lewat jalur status company, member dikeluarkan lewat `saveStatus`, user hasil impor tanpa keanggotaan lain dinonaktifkan, langganan dibatalkan, `external_refs` dihapus; `merge` → hanya entitas `origin = created` dan keanggotaan/penugasan baru |
+| F7.3 | `IMPORT_REVERT_BLOCKED`: ada event untuk company itu sesudah run terakhir yang bukan `origin: import` |
+| F7.4 | `GET …/imports` (paginasi, filter `status`, `company_id`) dan `GET …/imports/{id}/refs` (paginasi, filter `entity_type`) |
+
+Test: complete dua kali, revert dua kali, revert setelah complete (409), revert setelah ada aktivitas console (409), impor ulang sesudah revert membuat company baru, list/refs dengan `meta`. Selesai bila: semua endpoint 4.1 terdaftar dengan handler test.
+
+### F8 — Console dan dokumentasi
+
+| # | Pekerjaan | Lokasi |
+|---|---|---|
+| F8.1 | Tab "Impor" di halaman solution (platform admin): riwayat (`useListQuery`), detail run (hitungan, peringatan, galat per path), tombol revert (`useConfirm` + `typeToConfirm`), status lewat `utils/status.ts` | `web/app/pages/admin/solutions/[id]/imports*.vue`, `components/organisms/` |
+| F8.2 | Scope `org:import` di form client dengan peringatan "hanya selama migrasi" | form client solution |
+| F8.3 | Panduan integrasi solution: urutan bagian 3, skema, contoh, dry run, idempotensi (apa yang boleh dan tidak saat retry), kode galat | `web/content/docs/NN.impor-company.md` |
+| F8.4 | `docs/reference/api.md`, `docs/reference/database.md`, `docs/domain/events-webhooks.md` (`company.imported`, `origin`), `docs/roadmap.md`, `docs/decisions.md`, `make dev-swagger` | `docs/` |
+
+Selesai bila: alur bagian 3 bisa dijalankan dan diaudit hanya dari console + panduan.
+
+### F9 — Pilot
+
+Bersama adapter POS (bagian 9) di platform-dev dengan salinan production:
+
+1. Pilih 3 company: kecil (1 cabang), sedang, dan yang punya user dengan email yang juga ada di company lain.
+2. Dry run sampai bersih; catat semua perbaikan data yang dibutuhkan di POS.
+3. Apply dengan `expect_plan_fingerprint`; bandingkan hitungan; owner dan kasir login dengan password lama; SSO console → POS.
+4. Kirim ulang bundle yang sama 3× (tidak ada perubahan/event); ubah satu cabang di console lalu jalan ulang (`keep_platform`); revert satu company lalu impor ulang.
+5. `complete` dua company; bundle berbeda → 409.
+
+Selesai bila: kriteria bagian 11 terpenuhi dan temuan pilot dicatat di plan ini.
 
 ## 9. Pekerjaan solution (contoh POS)
 
@@ -367,6 +514,8 @@ Urutan: I0 → I1 (tunggu persetujuan kontrak) → I2–I7 → I8–I9. I3 dan I
 | P4 | Pindah & rollback | `complete` lalu saklar dikelola platform; atau `revert` lalu saklar mati |
 | P5 | Gema event | Lewati event ber-`origin: import` untuk `import_id` sendiri |
 | P6 | Ref stabil | `ref` = primary key lokal yang tidak pernah berubah, sebagai string; `source.instance` tetap per server; `exported_at` dari jam server (UTC). Retry selalu mengirim ulang bundle yang sama, bukan membangun ulang dengan ref baru |
+
+Ketergantungan: P1 `--dry-run` butuh F5, `--apply` butuh F4 + F5, P4 butuh F7. P1–P6 dikerjakan di repo ERP-POS paralel dengan F3–F7, terhadap fixture F0.4.
 
 Kode tulis-terus lama (`PlatformUserService`, `PlatformRoleService`, M1/M2) tidak perlu diperbaiki; impor tidak memakainya.
 
@@ -384,6 +533,6 @@ Kode tulis-terus lama (`PlatformUserService`, `PlatformRoleService`, M1/M2) tida
 ## 11. Selesai bila
 
 - Skema v1 dipublikasikan dan disetujui tim POS; contoh fixture lulus di validator platform.
-- I2–I7 selesai dengan handler test hijau; I8–I9 selesai.
-- Satu company POS dari salinan production diimpor di platform-dev: validasi bersih, apply, hitungan cocok, owner dan kasir login dengan password lama. Rencana dry run sama persis dengan hasil apply, dan dry run tidak meninggalkan jejak data. Apply diulang 3× tanpa perubahan data maupun event; apply dengan bundle diperbarui hanya mengubah selisihnya; revert lalu impor ulang berhasil; `complete` lalu bundle identik 200, bundle berbeda 409.
+- F0–F8 selesai sesuai kriteria tiap fase, dengan handler test hijau.
+- Pilot F9: company POS dari salinan production diimpor di platform-dev: validasi bersih, apply, hitungan cocok, owner dan kasir login dengan password lama. Rencana dry run sama persis dengan hasil apply, dan dry run tidak meninggalkan jejak data. Apply diulang 3× tanpa perubahan data maupun event; apply dengan bundle diperbarui hanya mengubah selisihnya; revert lalu impor ulang berhasil; `complete` lalu bundle identik 200, bundle berbeda 409.
 - Roadmap dan keputusan dicatat.
