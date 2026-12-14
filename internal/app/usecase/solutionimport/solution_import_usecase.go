@@ -16,6 +16,7 @@ import (
 	domainerr "platform-service/internal/domain/errors"
 	orgentity "platform-service/internal/domain/organization/entity"
 	orgrepo "platform-service/internal/domain/organization/repository"
+	orgservice "platform-service/internal/domain/organization/service"
 	permrepo "platform-service/internal/domain/permission/repository"
 	planrepo "platform-service/internal/domain/plan/repository"
 	roleentity "platform-service/internal/domain/role/entity"
@@ -49,6 +50,7 @@ type OrgWriter interface {
 	UpdateBranch(ctx context.Context, b *orgentity.Branch) error
 	MemberForUpdate(ctx context.Context, companyID, userID string) (*orgentity.CompanyMember, error)
 	SaveMemberStatus(ctx context.Context, m *orgentity.CompanyMember, now time.Time) error
+	BranchesByCode(ctx context.Context, companyID string, codes []string) (map[string]*orgentity.Branch, error)
 }
 
 // RoleCreator — role.RoleUseCase.
@@ -93,6 +95,8 @@ type ImportDeps struct {
 	Clients     clientrepo.SolutionClientRepository
 	Console     authzservice.ConsoleSolution
 	Companies   orgrepo.CompanyRepository
+	// Access — AccessPolicy untuk company tujuan mode merge.
+	Access      *orgservice.AccessPolicy
 	Users       userrepo.UserRepository
 	Plans       planrepo.PlanRepository
 	Roles       rolerepo.RoleRepository
@@ -330,10 +334,6 @@ func (uc *ImportUseCase) parse(actor *principal.Principal, raw []byte) (vo.Bundl
 	}
 	if b.ExistingAccounts == vo.ExistingAccountsActivate && !isPlatformAdmin(actor) {
 		return vo.Bundle{}, mapImportError(domainerr.New(constant.CodeImportActivateForbidden))
-	}
-	if b.Mode == vo.ModeMerge {
-		// Mode merge menyusul (F6).
-		return vo.Bundle{}, invalid(vo.FieldErrors{{Path: "mode", Code: constant.FieldInvalid}})
 	}
 	return b, nil
 }

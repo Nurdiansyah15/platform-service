@@ -214,6 +214,40 @@ func (r *PostgresBranchRepository) FindByID(ctx context.Context, id string) (*en
 	return &b, nil
 }
 
+func (r *PostgresBranchRepository) FindByCodes(ctx context.Context, companyID string, codes []string) (map[string]*entity.Branch, error) {
+	out := map[string]*entity.Branch{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, `
+		SELECT id, company_id, name, code, status, created_at, updated_at, deleted_at, timezone
+		FROM branches WHERE company_id = $1 AND code = ANY($2) AND deleted_at IS NULL`, companyID, codes)
+	if err != nil {
+		return nil, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			b            entity.Branch
+			code, status string
+		)
+		if err := rows.Scan(&b.ID, &b.CompanyID, &b.Name, &code, &status, &b.CreatedAt, &b.UpdatedAt, &b.DeletedAt, &b.Timezone); err != nil {
+			return nil, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
+		}
+		if b.Code, err = valueobject.NewOrgCode(code); err != nil {
+			return nil, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
+		}
+		if b.Status, err = valueobject.NewOrgStatus(status); err != nil {
+			return nil, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
+		}
+		out[code] = &b
+	}
+	if err := rows.Err(); err != nil {
+		return nil, domainerr.Wrap(constant.CodeOrgQueryFailed, err)
+	}
+	return out, nil
+}
+
 // HasActiveAccess dipanggil di setiap request ber-cid, jadi cukup satu query.
 func (r *PostgresCompanyMemberRepository) HasActiveAccess(ctx context.Context, companyID, userID string) (bool, error) {
 	var ok bool

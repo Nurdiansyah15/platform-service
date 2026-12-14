@@ -395,5 +395,7 @@
   "import.REF_IDENTITY_CHANGED": "Ref ini sudah diimpor dengan identitas lain (code atau identifier); id lokal yang dipakai ulang tidak diterima.",
   "import.REF_PLATFORM_GONE": "Entitas platform yang dipetakan ke ref ini sudah dihapus atau ditutup.",
   "import.IMPORT_PLATFORM_CHANGED_KEPT": "Field ini diubah di platform sesudah run sebelumnya; nilai platform dipertahankan.",
-  "import.IMPORT_ENTITY_MISSING_KEPT": "Entitas dari run sebelumnya tidak ada di bundle; tetap dipertahankan di platform."
+  "import.IMPORT_ENTITY_MISSING_KEPT": "Entitas dari run sebelumnya tidak ada di bundle; tetap dipertahankan di platform.",
+  "import.TARGET_COMPANY_UNAVAILABLE": "Company tujuan tidak ada, tidak aktif, atau tidak dapat diakses.",
+  "import.IMPORT_BRANCH_MATCHED": "Cabang dengan code ini sudah ada di company; ditautkan dan tidak diubah."
 }

@@ -113,7 +113,7 @@ func fingerprint(p *dto.ImportPlan) string {
 }
 
 // dryRunView menyembunyikan id dari transaksi yang di-rollback: entitas baru bernilai null, dan refs
-// disusun dari rencana. Impor baru tidak punya import_id / company_id.
+// disusun dari rencana. Impor baru tidak punya import_id, dan company_id bila company-nya juga baru.
 func dryRunView(resp *dto.ImportResponse, newImport bool) {
 	resp.DryRun = true
 	if resp.Plan == nil {
@@ -137,6 +137,9 @@ func dryRunView(resp *dto.ImportResponse, newImport bool) {
 		}
 	}
 	if newImport {
-		resp.ImportID, resp.CompanyID = "", ""
+		resp.ImportID = ""
+		if len(p.Company) > 0 && p.Company[0].Action == actionCreate {
+			resp.CompanyID = "" // merge: company tujuan sudah ada
+		}
 	}
 }

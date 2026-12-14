@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F5 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F6–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F6 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F7–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -549,6 +549,14 @@ Hasil F5 (2026-12-14):
 | F6.5 | Penanda entitas yang dibuat vs ditautkan impor di `external_refs` (kolom `origin` `created`/`matched`) untuk revert merge F7 |
 
 Test: merge ke company yang sudah memakai solution lain (cabang dan user yang ada tidak berubah, hanya ditautkan), `activate` oleh service ditolak, langganan live ditolak, identifier milik company lain → `invited`. Selesai bila: event ke solution lain untuk company itu hanya berisi entitas yang benar-benar baru.
+
+Hasil F6 (2026-12-14):
+- `solutionimport/merge.go`: `loadTarget` (kunci company → `AccessPolicy` → active; satu kode `TARGET_COMPANY_UNAVAILABLE`), `checkMergeBranches` (pencocokan code lewat `BranchRepository.FindByCodes`, satu query), `writeMerge` (impor + ref company `matched`, tanpa membuat company), `linkBranch`, `existingMember`. Jalan ulang: `checkMergeTarget` (mode dan company tujuan tetap, akses diperiksa ulang); cabang baru yang code-nya sudah ada ikut ditautkan.
+- Entitas yang ditautkan disimpan tanpa hash field, jadi R7 tidak pernah menulisnya pada jalan ulang. `origin` (`created`/`matched`) di `external_refs` sudah ada sejak F2 (F6.5).
+- Keputusan: owner diabaikan pada merge (tidak memberi `company_admin` di company yang sudah punya admin; token impor solution tidak boleh menjadi jalan pengambilalihan company); member yang sudah ada tidak diubah dan statusnya tidak disamakan; langganan opsional pada merge walau solution ber-langganan.
+- Perbaikan F5: dry run merge tidak lagi mengosongkan `company_id` (company tujuan sudah ada).
+- Catatan keamanan: untuk solution `open`, token service ber-`org:import` dapat menargetkan company aktif mana pun, sama dengan scope service lain (`org:write`, `users:write`) pada model akses yang ada. Scope `org:import` karena itu hanya diberikan selama masa migrasi.
+- Test handler bertambah 5 (total 39): `TestImport_Merge_{Success,Forbidden,SubscriptionLive,CompanyTaken,Rerun}`. `Success` juga membandingkan dry run dengan apply dan memastikan cabang/member yang ditautkan tidak menghasilkan event.
 
 ### F7 — Siklus hidup dan riwayat
 

@@ -395,5 +395,7 @@
   "import.REF_IDENTITY_CHANGED": "This ref was imported earlier with a different identity (code or identifier); a reused local id is not accepted.",
   "import.REF_PLATFORM_GONE": "The platform entity mapped to this ref has been deleted or closed.",
   "import.IMPORT_PLATFORM_CHANGED_KEPT": "This field was changed on the platform after the previous run; the platform value is kept.",
-  "import.IMPORT_ENTITY_MISSING_KEPT": "Entities from a previous run are missing from the bundle; they are kept on the platform."
+  "import.IMPORT_ENTITY_MISSING_KEPT": "Entities from a previous run are missing from the bundle; they are kept on the platform.",
+  "import.TARGET_COMPANY_UNAVAILABLE": "The target company does not exist, is not active, or cannot be accessed.",
+  "import.IMPORT_BRANCH_MATCHED": "A branch with this code already exists in the company; it is linked and left unchanged."
 }

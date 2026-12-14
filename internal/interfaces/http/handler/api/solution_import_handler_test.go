@@ -1142,3 +1142,210 @@ func TestImport_Apply_PlanChanged(t *testing.T) {
 	applied := mustApplyPlan(t, s, rerun, 200, resp.Errors.PlanFingerprint)
 	assert.Equal(t, resp.Errors.PlanFingerprint, applied.PlanFingerprint)
 }
+
+// ── Merge ───────────────────────────────────────────────────────────────────
+
+type mergeTarget struct {
+	companyID, branchID, memberID, memberEmail, otherEmail string
+}
+
+// newMergeTarget — company platform yang sudah berjalan: cabang B31, satu member active, dan satu akun
+// yang belum menjadi member.
+func newMergeTarget(t *testing.T) mergeTarget {
+	t.Helper()
+	m := mergeTarget{companyID: mustCreateCompany(t, adminHeader())}
+	m.branchID = mustCreateBranch(t, adminHeader(), m.companyID, "B31")
+	m.memberEmail, m.otherEmail = testhelper.UniqueEmail("member"), testhelper.UniqueEmail("lain")
+	m.memberID = mustCreateUser(t, m.memberEmail)
+	mustCreateUser(t, m.otherEmail)
+	w := testSrv.POST(membersPath(m.companyID), map[string]any{"user_id": m.memberID, "status": "active"}, adminHeader())
+	require.Equal(t, 201, w.Code, w.Body.String())
+	return m
+}
+
+// mergeBundle — full.json ke company tujuan: Budi = member yang sudah ada, Sari = akun yang sudah ada.
+func mergeBundle(t *testing.T, target mergeTarget, mutate func(m map[string]any)) (map[string]any, []byte) {
+	t.Helper()
+	var bundle map[string]any
+	raw := importBundle(t, "valid/full.json", func(m map[string]any) {
+		m["mode"] = "merge"
+		m["target_company_id"] = target.companyID
+		bundleUser(m, 0)["email"] = target.memberEmail
+		bundleUser(m, 1)["email"] = target.otherEmail
+		if mutate != nil {
+			mutate(m)
+		}
+		bundle = m
+	})
+	return bundle, raw
+}
+
+func memberStatusOf(t *testing.T, companyID, userID string) string {
+	t.Helper()
+	var st string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(),
+		`SELECT status FROM company_members WHERE company_id = $1 AND user_id = $2`, companyID, userID).Scan(&st))
+	return st
+}
+
+// Merge ke company yang sudah berjalan: cabang dan member yang ada ditautkan tanpa diubah; event hanya
+// untuk entitas yang benar-benar baru.
+func TestImport_Merge_Success(t *testing.T) {
+	s := newImportSolution(t)
+	target := newMergeTarget(t)
+	var companyName string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM companies WHERE id = $1`, target.companyID).Scan(&companyName))
+	_, raw := mergeBundle(t, target, nil)
+
+	dry := mustDryRun(t, s, raw)
+	require.True(t, dry.Valid, "%+v", dry.Errors)
+	assert.Equal(t, target.companyID, dry.CompanyID, "company tujuan sudah ada")
+	w := testSrv.POSTRaw(importPath(s.id), raw, s.svc)
+	require.Equal(t, 201, w.Code, w.Body.String())
+	var got importResult
+	var applied appliedResult
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &struct {
+		Data *importResult `json:"data"`
+	}{&got}))
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &struct {
+		Data *appliedResult `json:"data"`
+	}{&applied}))
+	assertSamePlan(t, dry, applied)
+
+	assert.Equal(t, target.companyID, got.CompanyID)
+	assert.Equal(t, map[string]int{"created": 2, "matched": 1}, got.Counts["branches"])
+	assert.Equal(t, map[string]int{"created": 3, "linked": 2}, got.Counts["users"])
+	assert.Equal(t, target.branchID, got.Refs.Branches["31"])
+	assert.Equal(t, target.memberID, got.Refs.Users["101"])
+	for _, w := range []importWarning{
+		{Path: "company", Code: "IMPORT_FIELD_IGNORED"},
+		{Path: "owners", Code: "IMPORT_FIELD_IGNORED"},
+		{Path: "branches[0]", Code: "IMPORT_BRANCH_MATCHED"},
+		{Path: "users[1]", Code: "IMPORT_USER_EXISTING_INVITED"},
+	} {
+		assert.Contains(t, got.Warnings, w)
+	}
+
+	// Company, cabang, dan member yang ada tidak berubah; akun yang ada masuk sebagai invited.
+	var name, branchName string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM companies WHERE id = $1`, target.companyID).Scan(&name))
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM branches WHERE id = $1`, target.branchID).Scan(&branchName))
+	assert.Equal(t, companyName, name)
+	assert.Equal(t, "Branch B31", branchName)
+	assert.Equal(t, "active", memberStatusOf(t, target.companyID, target.memberID))
+	assert.Equal(t, "invited", memberStatusOf(t, target.companyID, got.Refs.Users["102"]))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+		WHERE ura.company_id = $1 AND r.code = 'company_admin'`, target.companyID), "merge tidak memberi company_admin")
+	assert.Equal(t, "origin=matched", "origin="+refOrigin(t, got.ImportID, target.companyID))
+	assert.Equal(t, "origin=matched", "origin="+refOrigin(t, got.ImportID, target.branchID))
+	assert.Equal(t, "origin=created", "origin="+refOrigin(t, got.ImportID, got.Refs.Branches["32"]))
+
+	// Event impor: hanya cabang dan keanggotaan baru, tanpa perubahan company.
+	byType := func(eventType string) int {
+		return countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND event_type = $2 AND payload->>'import_id' = $3`,
+			target.companyID, eventType, got.ImportID)
+	}
+	assert.Equal(t, 2, byType("branch.created"))
+	assert.Equal(t, 4, byType("company_member.added"))
+	assert.Zero(t, byType("company.updated"))
+	assert.Zero(t, byType("company.created"))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND payload->>'import_id' = $2
+		AND event_type LIKE ANY (ARRAY['branch.%', 'company_member.%'])
+		AND (payload->>'id' = $3 OR payload->>'user_id' = $4)`, target.companyID, got.ImportID, target.branchID, target.memberID),
+		"cabang dan member yang ditautkan tidak menghasilkan event")
+}
+
+// Company tujuan harus ada, active, dan boleh diakses pelaku; activate hanya platform admin.
+func TestImport_Merge_Forbidden(t *testing.T) {
+	s := newImportSolution(t)
+	target := newMergeTarget(t)
+
+	_, activate := mergeBundle(t, target, func(m map[string]any) { m["existing_accounts"] = "activate" })
+	assert.Equal(t, 403, testSrv.POSTRaw(importPath(s.id), activate, s.svc).Code)
+
+	unavailable := func(raw []byte) {
+		t.Helper()
+		w := testSrv.POSTRaw(importPath(s.id), raw, s.svc)
+		require.Equal(t, 422, w.Code, w.Body.String())
+		_, errs := importErrors(t, w.Body.Bytes())
+		assert.Equal(t, []importFieldErr{{Path: "target_company_id", Code: "TARGET_COMPANY_UNAVAILABLE"}}, errs)
+	}
+	_, missing := mergeBundle(t, target, func(m map[string]any) { m["target_company_id"] = uuid.NewString() })
+	unavailable(missing)
+
+	// Solution ber-langganan: company yang belum berlangganan tidak boleh diakses token service.
+	setGate(t, s.id, "subscription")
+	_, gated := mergeBundle(t, target, func(m map[string]any) { m["subscription"] = nil })
+	unavailable(gated)
+	setGate(t, s.id, "open")
+
+	exec(t, `UPDATE companies SET status = 'closed' WHERE id = $1`, target.companyID)
+	_, closed := mergeBundle(t, target, nil)
+	unavailable(closed)
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
+}
+
+// Company yang sudah berlangganan solution ini: bundle tidak boleh membawa langganan; tanpa langganan,
+// impor berjalan dan token service lolos gate.
+func TestImport_Merge_SubscriptionLive(t *testing.T) {
+	s := newImportSolution(t)
+	setGate(t, s.id, "subscription")
+	target := newMergeTarget(t)
+	var planID string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(),
+		`SELECT id FROM plans WHERE solution_id = $1 AND code = 'standard'`, s.id).Scan(&planID))
+	mustSubscribe(t, target.companyID, planID)
+
+	_, withSub := mergeBundle(t, target, nil)
+	w := testSrv.POSTRaw(importPath(s.id), withSub, s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{{Path: "subscription", Code: "SUBSCRIPTION_LIVE_EXISTS"}}, errs)
+
+	_, noSub := mergeBundle(t, target, func(m map[string]any) { m["subscription"] = nil })
+	got := mustImport(t, s, noSub, 201)
+	assert.Equal(t, target.companyID, got.CompanyID)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM subscriptions WHERE company_id = $1 AND solution_id = $2`, target.companyID, s.id))
+}
+
+// Satu company hanya punya satu impor live per solution, dari sumber mana pun.
+func TestImport_Merge_CompanyTaken(t *testing.T) {
+	s := newImportSolution(t)
+	target := newMergeTarget(t)
+	_, first := mergeBundle(t, target, nil)
+	mustImport(t, s, first, 201)
+
+	_, second := mergeBundle(t, target, func(m map[string]any) { m["subscription"] = nil })
+	w := testSrv.POSTRaw(importPath(s.id), second, s.svc)
+	assert.Equal(t, 409, w.Code, w.Body.String())
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM solution_imports WHERE solution_id = $1`, s.id))
+}
+
+// Jalan ulang merge: cabang baru yang code-nya sudah ada di company ditautkan; cabang yang ditautkan
+// tidak pernah diubah; company tujuan tidak boleh berganti.
+func TestImport_Merge_Rerun(t *testing.T) {
+	s := newImportSolution(t)
+	target := newMergeTarget(t)
+	m, raw := mergeBundle(t, target, nil)
+	first := mustImport(t, s, raw, 201)
+	b35 := mustCreateBranch(t, adminHeader(), target.companyID, "B35")
+
+	got := mustImport(t, s, nextRun(t, m, func(m map[string]any) {
+		branches := m["branches"].([]any)
+		branches[0].(map[string]any)["name"] = "Pusat Versi Sumber"
+		m["branches"] = append(branches, map[string]any{"ref": "35", "code": "B35", "name": "Cabang 35", "status": "active", "timezone": nil})
+	}), 200)
+	assert.Equal(t, map[string]int{"created": 0, "matched": 1, "updated": 0, "unchanged": 3, "missing_kept": 0}, got.Counts["branches"])
+	assert.Equal(t, b35, got.Refs.Branches["35"])
+	assert.Contains(t, got.Warnings, importWarning{Path: "branches[3]", Code: "IMPORT_BRANCH_MATCHED"})
+	var name string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT name FROM branches WHERE id = $1`, target.branchID).Scan(&name))
+	assert.Equal(t, "Branch B31", name)
+	assert.Equal(t, first.Refs.Users, got.Refs.Users)
+
+	other := newMergeTarget(t)
+	w := testSrv.POSTRaw(importPath(s.id), nextRun(t, m, func(m map[string]any) { m["target_company_id"] = other.companyID }), s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, []importFieldErr{{Path: "target_company_id", Code: "FIELD_INVALID"}}, errs)
+}

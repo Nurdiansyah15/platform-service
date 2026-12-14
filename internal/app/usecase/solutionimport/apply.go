@@ -73,6 +73,9 @@ func newApplier(uc *ImportUseCase, actor *principal.Principal, who entity.Actor,
 		"users":       {"created": 0, "linked": 0},
 		"assignments": {"created": 0},
 	}
+	if imp == nil && b.Mode == vo.ModeMerge {
+		counts["branches"]["matched"] = 0
+	}
 	if imp != nil {
 		counts = map[string]map[string]int{
 			"company":     {"updated": 0, "unchanged": 0},
@@ -80,6 +83,9 @@ func newApplier(uc *ImportUseCase, actor *principal.Principal, who entity.Actor,
 			"roles":       {"created": 0, "updated": 0, "unchanged": 0, "missing_kept": 0},
 			"users":       {"created": 0, "linked": 0, "updated": 0, "unchanged": 0, "missing_kept": 0},
 			"assignments": {"created": 0, "removed": 0, "unchanged": 0},
+		}
+		if b.Mode == vo.ModeMerge {
+			counts["branches"]["matched"] = 0
 		}
 	}
 	return &applier{
@@ -110,9 +116,14 @@ func (a *applier) run(ctx context.Context) (*dto.ImportResponse, error) {
 		return nil, err
 	}
 	a.buildIdentifiers()
-	if a.imp != nil {
+	switch {
+	case a.imp != nil:
 		// Jalan ulang: kunci company, pemetaan ref, identitas (R5), entitas yang hilang di platform (R17).
 		if err := a.loadMapped(ctx); err != nil {
+			return nil, err
+		}
+	case a.merging():
+		if err := a.loadTarget(ctx, *a.b.TargetCompanyID); err != nil {
 			return nil, err
 		}
 	}
@@ -122,8 +133,11 @@ func (a *applier) run(ctx context.Context) (*dto.ImportResponse, error) {
 	if len(a.errs) > 0 {
 		return nil, invalid(a.errs)
 	}
-	if a.imp != nil {
+	switch {
+	case a.imp != nil:
 		return a.rewrite(ctx)
+	case a.merging():
+		return a.writeMerge(ctx)
 	}
 	return a.write(ctx)
 }
@@ -145,7 +159,8 @@ func (a *applier) buildIdentifiers() {
 
 func (a *applier) check(ctx context.Context) error {
 	for _, step := range []func(context.Context) error{
-		a.checkSlug, a.checkRoles, a.checkAssignments, a.checkUsers, a.checkSubscription, a.checkGoneRefs,
+		a.checkMergeTarget, a.checkSlug, a.checkMergeBranches, a.checkRoles, a.checkAssignments, a.checkUsers,
+		a.checkSubscription, a.checkGoneRefs,
 	} {
 		if err := step(ctx); err != nil {
 			return err
@@ -157,6 +172,9 @@ func (a *applier) check(ctx context.Context) error {
 // checkSlug — slug eksplisit yang sudah dipakai = galat; tanpa slug diturunkan dari nama dengan akhiran
 // bila bentrok.
 func (a *applier) checkSlug(ctx context.Context) error {
+	if a.merging() {
+		return nil // merge: company yang ada tidak diubah
+	}
 	if a.imp != nil {
 		a.checkSlugKept()
 		return nil
@@ -304,6 +322,10 @@ func (a *applier) checkUsers(ctx context.Context) error {
 	}
 
 	// Minimal satu owner berakhir active: akun yang sudah ada masuk sebagai invited kecuali activate.
+	// Merge: owner tidak dipakai (company tujuan sudah punya admin).
+	if a.merging() {
+		return nil
+	}
 	activeOwner := false
 	byRef := map[string]int{}
 	for i, u := range a.b.Users {
@@ -352,8 +374,8 @@ func (a *applier) checkSubscription(ctx context.Context) error {
 	}
 	s := a.b.Subscription
 	if s == nil {
-		if a.imp != nil {
-			return nil // jalan ulang: langganan dikelola platform sesudah run pertama
+		if a.imp != nil || a.merging() {
+			return nil // jalan ulang / merge: langganan dikelola platform
 		}
 		if a.sol.RequiresSubscription() {
 			a.add("subscription", constant.SubscriptionRequired)
@@ -433,6 +455,10 @@ func (a *applier) writeBranches(ctx context.Context) error {
 			}
 			continue
 		}
+		if b := a.matchedBranches[br.Ref]; b != nil {
+			a.linkBranch(path, br, b)
+			continue
+		}
 		b, err := orgentity.NewBranch(a.company.ID, orgentity.OrgUnitParams{Name: br.Name, Code: br.Code, Status: br.Status}, a.now)
 		if err != nil {
 			return a.fail(path, err)
@@ -494,6 +520,21 @@ func (a *applier) writeUsers(ctx context.Context) error {
 			continue
 		}
 		if acc := a.accounts[i]; acc != nil {
+			member, err := a.existingMember(ctx, acc.ID)
+			if err != nil {
+				return err
+			}
+			if member != nil {
+				// Merge: sudah member company tujuan; ditautkan tanpa mengubah keanggotaannya.
+				a.users[u.Ref] = acc.ID
+				a.counts["users"]["linked"]++
+				e := planned(u.Ref, actionLinkExisting, acc.ID)
+				e.MemberStatus = memberStatusPtr(member.Status.String())
+				a.plan(planUsers, e)
+				a.ref(entity.EntityUser, u.Ref, acc.ID, identityHash(a.ids[i]), nil)
+				a.refs[len(a.refs)-1].Origin = entity.OriginMatched
+				continue
+			}
 			if err := a.linkAccount(ctx, path, acc, status); err != nil {
 				return err
 			}

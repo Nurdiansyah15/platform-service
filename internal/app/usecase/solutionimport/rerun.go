@@ -39,6 +39,8 @@ type rerunState struct {
 	goneRoles     map[string]bool
 	curBranches   map[string]*orgentity.Branch
 	curRoles      map[string]roleState
+	// matchedBranches — merge: cabang company yang code-nya sama dengan cabang bundle yang belum dipetakan.
+	matchedBranches map[string]*orgentity.Branch
 	// skipSubscription — langganan dari run sebelumnya sudah ada; bundle tidak lagi mengubahnya.
 	skipSubscription bool
 	// dirty — perubahan di luar hitungan (langganan dibuat pada jalan ulang).
@@ -53,6 +55,7 @@ func newRerunState() rerunState {
 		owned:        map[entity.EntityType]map[string]*entity.ExternalRef{},
 		goneBranches: map[string]bool{}, goneRoles: map[string]bool{},
 		curBranches: map[string]*orgentity.Branch{}, curRoles: map[string]roleState{},
+		matchedBranches: map[string]*orgentity.Branch{},
 	}
 }
 
@@ -257,7 +260,7 @@ func (a *applier) rewrite(ctx context.Context) (*dto.ImportResponse, error) {
 		return nil, err
 	}
 	for _, step := range []func(context.Context) error{
-		a.writeBranches, a.writeRoles, a.writeUsers, a.writeOwners, a.applyStops, a.writeSubscription, a.writeAssignments,
+		a.writeBranches, a.writeRoles, a.writeUsers, a.writeOwnersUnlessMerge, a.applyStops, a.writeSubscription, a.writeAssignments,
 	} {
 		if err := step(ctx); err != nil {
 			return nil, err
@@ -531,6 +534,13 @@ func (a *applier) applyMembership(ctx context.Context, path, userID string, m *o
 		return false, a.fail(path, err)
 	}
 	return true, nil
+}
+
+func (a *applier) writeOwnersUnlessMerge(ctx context.Context) error {
+	if a.merging() {
+		return nil
+	}
+	return a.writeOwners(ctx)
 }
 
 func (a *applier) applyStops(ctx context.Context) error {

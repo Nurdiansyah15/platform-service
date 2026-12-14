@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F5 selesai.** Impor mode `create`, jalan ulang yang idempotent, dan dry run sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: mode `merge` (F6; sementara 422 `mode FIELD_INVALID`), `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
+> **Status: F0–F6 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dan dry run sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -24,11 +24,11 @@ Versi skema dinaikkan (`schema_version`) untuk setiap perubahan yang tidak kompa
 | `source` | Ya | `system`, `instance` (server asal; bagian dari kunci setiap ref), `exported_at` (tidak boleh mundur) |
 | `mode` | Ya | `create` (company baru) atau `merge` (ke `target_company_id` yang sudah ada) |
 | `existing_accounts` | Tidak | `invite` (default) atau `activate` (platform admin saja) |
-| `company` | Ya | `ref`, `name`, `slug` opsional, `timezone` |
+| `company` | Ya | `ref`, `name`, `slug` opsional, `timezone` (pada `merge` hanya `ref` yang dipakai) |
 | `branches` | Ya, ≥ 1 | `ref`, `code` (huruf besar), `name`, `status` |
 | `roles` | Tidak | Role custom company: `ref`, `code`, `name`, `permissions[{code, scope_type}]` |
 | `users` | Ya, ≥ 1 | `ref`, `name`, `email`/`phone`/`username` (minimal satu, kunci wajib ada, nilai boleh `null`), `password` (`null` atau hash bcrypt), `member_status` |
-| `owners` | Ya, ≥ 1 | Ref user `active` yang diberi `company_admin` |
+| `owners` | Ya, ≥ 1 | Ref user `active` yang diberi `company_admin` (diabaikan pada `merge`) |
 | `assignments` | Tidak | `user_ref`, `role` (`{ref}` atau `{system_code}`), `scope_values` (`branch: {ref}`, scope custom `{value, label}`) |
 | `subscription` | Bila solution ber-`access_mode = subscription` | `plan_code`, `cycle`, `status` (`active`/`trialing`), periode berjalan dari sistem lama |
 | `active_branches` | Tidak | Untuk solution berbatas cabang |
@@ -92,6 +92,7 @@ Per path (`errors[].code`):
 | Kelompok | Kode |
 |---|---|
 | Bentuk | `FIELD_REQUIRED`, `FIELD_UNKNOWN`, `FIELD_INVALID`, `TOO_FEW_ITEMS`, `TOO_MANY_ITEMS`, `JSON_DUPLICATE_KEY`, `TEXT_INVALID`, `TIME_INVALID` |
+| Company tujuan | `TARGET_COMPANY_UNAVAILABLE` |
 | Rujukan | `REF_INVALID`, `REF_DUPLICATE`, `REF_UNKNOWN`, `REF_IDENTITY_CHANGED`, `REF_PLATFORM_GONE` (juga sebagai peringatan untuk cabang/role) |
 | User | `IDENTIFIER_REQUIRED`, `IDENTIFIER_INVALID`, `IDENTIFIER_DUPLICATE`, `IDENTIFIER_ACCOUNT_CONFLICT`, `PASSWORD_HASH_INVALID`, `PASSWORD_PLAINTEXT_FORBIDDEN`, `OWNER_REQUIRED`, `OWNER_NOT_ACTIVE` |
 | Cabang dan role | `BRANCH_CODE_DUPLICATE`, `BRANCH_NOT_ACTIVE`, `ROLE_CODE_DUPLICATE`, `ROLE_FOREIGN`, `PERMISSION_UNKNOWN`, `PERMISSION_DEPRECATED`, `PERMISSION_DUPLICATE`, `SCOPE_NOT_ALLOWED`, `SCOPE_VALUES_INCOMPLETE` |
@@ -120,6 +121,23 @@ Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`
 - `active_branches` diabaikan dengan peringatan `IMPORT_FIELD_IGNORED` bila solution tidak membatasi cabang.
 - Event yang ditulis membawa `origin: "import"` dan `import_id`; ringkasan diaudit sekali lewat `company.imported`.
 - Mode `on_prem`: belum ada pemeriksaan lisensi (tabel lisensi belum ada).
+
+## Mode merge
+
+`mode: merge` memasukkan data solution ke company platform yang sudah ada (`target_company_id`), mis. company yang sudah memakai solution A lalu memindahkan data solution B-nya.
+
+| Bagian | Perlakuan |
+|---|---|
+| Company tujuan | Harus ada, `active`, dan boleh diakses pelaku: token service lewat `AccessPolicy` (pada solution ber-langganan, company harus sudah berlangganan solution ini). Semua penolakan → 422 `target_company_id TARGET_COMPANY_UNAVAILABLE`, tanpa membedakan alasannya. Company tidak diubah: `company.name/slug/timezone` diabaikan (`IMPORT_FIELD_IGNORED` di `company`) |
+| Cabang | Dicocokkan lewat `code` dengan cabang company yang tidak terhapus. Yang cocok ditautkan dan tidak pernah diubah, termasuk pada jalan ulang (`IMPORT_BRANCH_MATCHED`, `counts.branches.matched`, aksi `link_existing`). Sisanya dibuat |
+| User | Dicocokkan lewat identifier seperti mode `create`. Akun yang sudah menjadi member company (bukan dikeluarkan) ditautkan tanpa mengubah keanggotaannya, dan statusnya tidak disamakan pada jalan ulang. Akun lain masuk sebagai `invited` (`activate`: platform admin saja) |
+| Owner | Diabaikan (`IMPORT_FIELD_IGNORED` di `owners`): impor tidak memberi `company_admin` di company yang sudah punya admin. Aturan "minimal satu owner active" tidak berlaku |
+| Role custom | Dibuat; code yang sudah dipakai role company → `ROLE_CODE_DUPLICATE` |
+| Langganan | Boleh tidak dikirim walau solution ber-langganan. Bila dikirim dan company sudah punya langganan live → `SUBSCRIPTION_LIVE_EXISTS` |
+| Impor lain | Satu company hanya punya satu impor live per solution, dari sumber mana pun → 409 |
+| Jalan ulang | `mode` dan `target_company_id` tidak boleh berganti (`FIELD_INVALID`); akses pelaku diperiksa ulang |
+
+Pemetaan yang ditautkan dicatat `origin = matched` (company, cabang, user), yang dibuat `origin = created`. Revert merge (F7) hanya membatalkan entitas `created` dan keanggotaan/penugasan baru. Karena entitas yang ditautkan tidak ditulis, solution lain yang dipakai company itu hanya menerima event untuk entitas yang benar-benar baru.
 
 ## Idempotensi
 

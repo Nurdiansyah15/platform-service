@@ -117,6 +117,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F5 | Dry run menjalankan kode apply yang sama di transaksi yang selalu di-rollback (2026-12-14) | Hasil dry run tidak bisa menyimpang dari apply; tidak ada validator kedua yang harus dijaga sejalan |
 | F5 | `expect_plan_fingerprint` lewat query parameter, bukan isi bundle (2026-12-14) | Bundle tetap data murni; hash bundle (replay) tidak dipengaruhi parameter kendali |
 | F5 | Dry run tidak diaudit (2026-12-14) | Tidak mengubah data, sama dengan operasi baca lain |
+| F6 | Merge tidak memberi `company_admin` ke owner bundle (2026-12-14) | Company tujuan sudah punya admin; token impor solution tidak boleh menjadi jalan mengambil alih company |
+| F6 | Cabang dan member yang ditautkan merge tidak pernah diubah impor, termasuk pada jalan ulang (2026-12-14) | Data itu milik company dan solution lain yang sudah memakainya |
+| F6 | Semua penolakan company tujuan memakai satu kode `TARGET_COMPANY_UNAVAILABLE` (2026-12-14) | Keberadaan dan status company lain tidak bocor lewat galat |
 
 ## Event dan teknis
 

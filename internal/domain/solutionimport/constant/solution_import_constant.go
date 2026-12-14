@@ -96,6 +96,9 @@ const (
 	// RefPlatformGone — entitas yang dipetakan sudah dihapus / ditutup di platform (R17). Galat untuk
 	// company dan rujukan baru; peringatan untuk entitas itu sendiri.
 	RefPlatformGone FieldCode = "REF_PLATFORM_GONE"
+	// TargetCompanyUnavailable — company tujuan merge tidak ada, tidak active, atau tidak boleh diakses
+	// pelaku (tidak dibedakan).
+	TargetCompanyUnavailable FieldCode = "TARGET_COMPANY_UNAVAILABLE"
 )
 
 // Peringatan: tidak menolak impor, dikembalikan di respons sukses.
@@ -106,6 +109,8 @@ const (
 	WarnPlatformChangedKept FieldCode = "IMPORT_PLATFORM_CHANGED_KEPT"
 	// WarnEntityMissingKept — entitas dari run sebelumnya tidak ada lagi di bundle; tidak dihapus (ID5).
 	WarnEntityMissingKept FieldCode = "IMPORT_ENTITY_MISSING_KEPT"
+	// WarnBranchMatched — merge: cabang dengan code yang sama sudah ada di company; ditautkan, tidak diubah.
+	WarnBranchMatched FieldCode = "IMPORT_BRANCH_MATCHED"
 )
 
 // SchemaVersion1 — satu-satunya versi bundle yang dikenal.
@@ -142,7 +147,7 @@ var FieldCodes = []FieldCode{
 	AssignmentDuplicate, PeriodInvalid, SlugTaken, PlanUnknown, CycleUnknown, SubscriptionRequired,
 	SubscriptionLiveExists, SeatLimitReached, BranchLimitReached, PermissionUnknown, PermissionDeprecated, RoleForeign,
 	IdentifierAccountConflict, RefIdentityChanged, RefPlatformGone, WarnUserExistingInvited, WarnFieldIgnored,
-	WarnPlatformChangedKept, WarnEntityMissingKept,
+	WarnPlatformChangedKept, WarnEntityMissingKept, TargetCompanyUnavailable, WarnBranchMatched,
 }
 
 // TranslationKey — key locales untuk kode galat per path.

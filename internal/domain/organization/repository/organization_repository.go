@@ -33,6 +33,8 @@ type BranchRepository interface {
 	Save(ctx context.Context, b *entity.Branch) error
 	// FindByID mengabaikan branch yang sudah di-soft delete.
 	FindByID(ctx context.Context, id string) (*entity.Branch, error)
+	// FindByCodes — cabang company (tidak terhapus) dengan code yang diminta, per code.
+	FindByCodes(ctx context.Context, companyID string, codes []string) (map[string]*entity.Branch, error)
 }
 
 // SolutionBranchRepository — cabang aktif per solution ber-batas cabang (tabel solution_branches).

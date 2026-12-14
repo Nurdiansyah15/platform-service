@@ -416,6 +416,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		Solutions:        solutionRepo,
 		Clients:          clientRepo,
 		Console:          consoleLocator,
+		Access:           orgservice.NewAccessPolicy(memberRepo, companyRepo, gate),
 		Companies:        companyRepo,
 		Users:            userRepo,
 		Plans:            planRepo,

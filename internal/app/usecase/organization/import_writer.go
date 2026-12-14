@@ -106,3 +106,8 @@ func (w *ImportWriter) MemberForUpdate(ctx context.Context, companyID, userID st
 func (w *ImportWriter) SaveMemberStatus(ctx context.Context, m *entity.CompanyMember, now time.Time) error {
 	return saveMemberStatus(ctx, w.deps, m, now)
 }
+
+// BranchesByCode — cabang company yang sudah ada per code (pencocokan mode merge).
+func (w *ImportWriter) BranchesByCode(ctx context.Context, companyID string, codes []string) (map[string]*entity.Branch, error) {
+	return w.deps.Branches.FindByCodes(ctx, companyID, codes)
+}
