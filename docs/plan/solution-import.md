@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0–F6 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F7–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F7 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`, tabel di [database](../reference/database.md#solution_imports)); F8–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -513,12 +513,12 @@ Hasil F4 (2026-12-14):
 | R17 | `TestImport_Apply_PlatformGone` |
 | R18 | Urutan kunci tetap (bagian 6, `docs/domain/solution-import.md#penerapan`); tidak ada test deadlock |
 | R19 | `TestImport_Apply_Success` (origin), `TestImport_Apply_RerunUnchanged_NoEvents` (ID8) |
-| R20 | `TestImport_Apply_Replay` (refs lengkap); `GET …/refs` di F7 |
+| R20 | `TestImport_Apply_Replay` (refs lengkap), `TestImport_Refs_Success` |
 | R21 | Tanggung jawab solution (bagian 9) |
 | R22 | fixture `assignment_user_not_active`, `assignment_branch_inactive`, `active_branch_inactive` |
 | R23 | `TestImport_Apply_LastOwnerProtected`, `TestImport_Apply_OwnerWouldBeInvited`, `TestImport_Apply_MemberStatusSynced` |
 | R24 | Galat hanya `{path, code}` (`TestImport_Apply_InvalidPayload`); body tidak di-log |
-| R25 | F7 |
+| R25 | `TestImport_Revert_Blocked`, `TestImport_Complete_Success` (revert setelah complete 409), `TestImportRepository_HasForeignEvents` |
 
 ### F5 — Dry run dan fingerprint
 
@@ -568,6 +568,15 @@ Hasil F6 (2026-12-14):
 | F7.4 | `GET …/imports` (paginasi, filter `status`, `company_id`) dan `GET …/imports/{id}/refs` (paginasi, filter `entity_type`) |
 
 Test: complete dua kali, revert dua kali, revert setelah complete (409), revert setelah ada aktivitas console (409), impor ulang sesudah revert membuat company baru, list/refs dengan `meta`. Selesai bila: semua endpoint 4.1 terdaftar dengan handler test.
+
+Hasil F7 (2026-12-14):
+- `solutionimport/lifecycle.go`: `Complete`, `Revert`, `List`, `Refs`. `complete` dan `revert` memuat impor, mengambil kunci impor (advisory, sama dengan apply), lalu `FindByIDForUpdate`; audit `solution_import.completed` / `solution_import.reverted` di transaksi yang sama.
+- Revert memakai jalur biasa lewat method `…ForImport` di dalam transaksi revert (transactor tidak bersarang): `ImportWriter.CloseCompany` (simpan, lepas sesi, `Lifecycle.CompanyStatusChanged`, `company.updated`), `ImportWriter.DeleteBranch`, `SaveMemberStatus` (override ke `inactive`), `RoleUseCase.DeleteCompanyRoleForImport`, `AuthzUseCase.RevokeForImport`, `SubscriptionUseCase.CancelForImport`, `UserUseCase.DeactivateForImport`. Urutan kunci: impor → role company_admin → company → baris lain. Event revert diberi `origin: import` dan `import_id` impor itu.
+- F7.3: `ImportRepository.HasForeignEvents` memeriksa event company sejak impor **dibuat** (bukan sejak run terakhir) yang `payload->>'import_id'`-nya bukan impor ini. Lebih ketat dari rancangan: perubahan console di antara run juga menghalangi, karena revert akan membuangnya. Event worker (trial, perpanjangan) ikut menghalangi.
+- Mode merge: keanggotaan "ditambahkan impor" = ref user yang punya hash `member_status` (member yang sudah ada ditautkan tanpa hash); langganan "dibuat impor" = hash `subscription` company tidak kosong. Mengeluarkan `company_admin` aktif terakhir → `IMPORT_REVERT_BLOCKED`.
+- Penyimpangan: revert **tidak** melepas pemetaan user `origin = created` (`ExternalRefRepository.ReleaseByImport`). Tanpa itu impor ulang sesudah revert gagal: akun yang dinonaktifkan dikenali sebagai akun yang sudah ada sehingga owner menjadi `invited` (`OWNER_NOT_ACTIVE`). Run pertama impor baru (`reclaim.go`) memakai kembali akun itu bila identifier bundle masih menunjuknya dan impor pemilik pemetaannya `reverted`: akun diaktifkan lagi (`UserUseCase.ReactivateForImport`) dan diperlakukan sebagai akun yang dibuat impor; pemetaan yang tidak cocok dilepas sebelum ditulis. Tanpa migrasi.
+- Riwayat: `port.ImportQueryReadModel` (`postgres_solution_import_query.go`); refs tanpa hash identitas dan hash field. Respons revert pertama membawa `revert_counts`.
+- Test handler bertambah 17 (total 56): `TestImport_Complete_{Unauthenticated,Forbidden,NotFound,Success}`, `TestImport_Revert_{Unauthenticated,Forbidden,NotFound,Create,Blocked,Reimport,Merge}`, `TestImport_List_{Unauthenticated,Forbidden,InvalidPayload,Success}`, `TestImport_Refs_{NotFound,Success}`. Persistence: `TestExternalRefRepository_ReleaseByImport`, `TestImportRepository_HasForeignEvents`.
 
 ### F8 — Console dan dokumentasi
 

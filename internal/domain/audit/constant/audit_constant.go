@@ -60,6 +60,9 @@ const (
 	ActionOverrideSet          = "entitlement_override.set"
 	ActionOverrideRemoved      = "entitlement_override.removed"
 	ActionBenefitCatalogSynced = "benefit.catalog_synced"
+
+	ActionImportCompleted = "solution_import.completed"
+	ActionImportReverted  = "solution_import.reverted"
 )
 
 const (
@@ -76,6 +79,7 @@ const (
 	TargetPlanRequest     = "plan_request"
 	TargetBenefit         = "benefit"
 	TargetRoute           = "route"
+	TargetImport          = "solution_import"
 )
 
 const (

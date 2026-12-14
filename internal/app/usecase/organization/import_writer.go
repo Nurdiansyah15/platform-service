@@ -6,8 +6,10 @@ import (
 
 	"platform-service/internal/app/port"
 	auditconstant "platform-service/internal/domain/audit/constant"
+	"platform-service/internal/domain/organization/constant"
 	"platform-service/internal/domain/organization/entity"
 	"platform-service/internal/domain/organization/event"
+	"platform-service/internal/domain/organization/valueobject"
 	userentity "platform-service/internal/domain/user/entity"
 )
 
@@ -110,4 +112,52 @@ func (w *ImportWriter) SaveMemberStatus(ctx context.Context, m *entity.CompanyMe
 // BranchesByCode — cabang company yang sudah ada per code (pencocokan mode merge).
 func (w *ImportWriter) BranchesByCode(ctx context.Context, companyID string, codes []string) (map[string]*entity.Branch, error) {
 	return w.deps.Branches.FindByCodes(ctx, companyID, codes)
+}
+
+// CloseCompany menutup company hasil impor yang dibatalkan (revert) lewat akibat yang sama dengan
+// perubahan status di CompanyUseCase.Update: sesi dilepas, langganan live dibatalkan, event
+// company.updated. Company sudah dikunci pemanggil (LockCompany). Sudah closed = tidak berubah.
+func (w *ImportWriter) CloseCompany(ctx context.Context, c *entity.Company, now time.Time) (bool, error) {
+	changed, err := c.ChangeStatus(valueobject.CompanyStatusClosed.String(), now)
+	if err != nil || !changed {
+		return false, err
+	}
+	if err := w.deps.Companies.Save(ctx, c); err != nil {
+		return false, err
+	}
+	if err := w.deps.Sessions.DetachCompany(ctx, c.ID, nil); err != nil {
+		return false, err
+	}
+	if err := w.deps.Lifecycle.CompanyStatusChanged(ctx, c.ID, c.Status, now); err != nil {
+		return false, err
+	}
+	return true, w.deps.Outbox.Append(ctx, companyEvent(event.TypeCompanyUpdated, c))
+}
+
+// DeleteBranch menghapus (soft delete) cabang hasil impor seperti BranchUseCase.Delete: assignment
+// ber-scope cabang dan aktivasinya di solution ber-batas cabang ikut dihapus. Sudah terhapus = false.
+func (w *ImportWriter) DeleteBranch(ctx context.Context, id string, now time.Time) (bool, error) {
+	b, err := w.deps.Branches.FindByID(ctx, id)
+	switch {
+	case isDomainCode(err, constant.CodeBranchNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	b.Delete(now)
+	if err := w.deps.Branches.Save(ctx, b); err != nil {
+		return false, err
+	}
+	if err := w.deps.RoleAssignments.DeleteByScope(ctx, branchScopeType, b.ID); err != nil {
+		return false, err
+	}
+	if err := w.deps.SolutionBranches.BranchDeleted(ctx, b.ID); err != nil {
+		return false, err
+	}
+	return true, w.deps.Outbox.Append(ctx, branchEvent(event.TypeBranchDeleted, b))
+}
+
+// HasOtherMembership — akun masih punya keanggotaan berlaku di company lain.
+func (w *ImportWriter) HasOtherMembership(ctx context.Context, userID, companyID string) (bool, error) {
+	return w.deps.Members.HasOtherMembership(ctx, userID, companyID)
 }

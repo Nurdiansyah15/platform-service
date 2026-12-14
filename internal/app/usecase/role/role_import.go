@@ -3,6 +3,7 @@ package role
 import (
 	"context"
 
+	"platform-service/internal/domain/role/constant"
 	"platform-service/internal/domain/role/entity"
 	"platform-service/internal/domain/role/event"
 )
@@ -87,4 +88,33 @@ func (uc *RoleUseCase) UpdateCompanyRoleForImport(ctx context.Context, r *entity
 		return err
 	}
 	return uc.applyPermissions(ctx, r, grants, current)
+}
+
+// DeleteCompanyRoleForImport menghapus custom role hasil impor yang dibatalkan (revert) seperti jalur
+// biasa: soft delete, assignment role ikut dihapus, event role.deleted. Role dikunci lebih dulu; sudah
+// terhapus = false.
+func (uc *RoleUseCase) DeleteCompanyRoleForImport(ctx context.Context, roleID string) (bool, error) {
+	if err := uc.deps.Roles.Lock(ctx, roleID); err != nil {
+		if isDomainCode(err, constant.CodeRoleNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	r, err := uc.deps.Roles.FindByID(ctx, roleID)
+	switch {
+	case isDomainCode(err, constant.CodeRoleNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	if err := r.Delete(uc.now()); err != nil {
+		return false, err
+	}
+	if err := uc.deps.Roles.Save(ctx, r); err != nil {
+		return false, err
+	}
+	if err := uc.deps.Assignments.DeleteByRole(ctx, r.ID); err != nil {
+		return false, err
+	}
+	return true, uc.deps.Outbox.Append(ctx, roleEvent(event.TypeRoleDeleted, r, nil))
 }

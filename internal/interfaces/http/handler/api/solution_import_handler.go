@@ -155,6 +155,137 @@ func (h *SolutionImportHandler) Get(c *gin.Context) {
 	respond.OK(c, "company import", resp)
 }
 
+// Complete godoc
+//
+//	@Summary		Complete a solution import
+//	@Description	Menutup impor: platform menjadi sumber kebenaran; sesudahnya hanya bundle identik (replay) yang diterima, bundle lain 409 IMPORT_ALREADY_COMPLETED. Idempotent. Impor yang sudah di-revert → 409.
+//	@Tags			Solution Import
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			solutionId		path		string	true	"Solution ID"
+//	@Param			importId		path		string	true	"Import ID"
+//	@Success		200				{object}	respond.SuccessBody{data=dto.ImportResponse}
+//	@Failure		401,403,404,409	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/imports/{importId}/complete [post]
+func (h *SolutionImportHandler) Complete(c *gin.Context) {
+	var param importIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Complete(c.Request.Context(), actor, param.SolutionID, param.ImportID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "company import completed", resp)
+}
+
+// Revert godoc
+//
+//	@Summary		Revert a solution import
+//	@Description	Khusus platform admin. Membatalkan impor applied: mode create menutup company (member dikeluarkan, langganan dibatalkan); mode merge hanya mencabut yang ditambahkan impor. Akun yang dibuat impor tanpa keanggotaan lain dinonaktifkan, pemetaan ref dilepas. Company yang sudah berubah di luar impor → 409 IMPORT_REVERT_BLOCKED; impor completed → 409 IMPORT_ALREADY_COMPLETED. Idempotent (revert_counts hanya pada pembatalan pertama).
+//	@Tags			Solution Import
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			solutionId		path		string	true	"Solution ID"
+//	@Param			importId		path		string	true	"Import ID"
+//	@Success		200				{object}	respond.SuccessBody{data=dto.ImportResponse}
+//	@Failure		401,403,404,409	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/imports/{importId}/revert [post]
+func (h *SolutionImportHandler) Revert(c *gin.Context) {
+	var param importIDParam
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	resp, err := h.useCase.Revert(c.Request.Context(), actor, param.SolutionID, param.ImportID)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.OK(c, "company import reverted", resp)
+}
+
+// List godoc
+//
+//	@Summary	List solution imports
+//	@Tags		Solution Import
+//	@Security	BearerAuth
+//	@Produce	json
+//	@Param		solutionId	path		string	true	"Solution ID"
+//	@Param		status		query		string	false	"applied | completed | reverted"
+//	@Param		company_id	query		string	false	"Company ID"
+//	@Param		page		query		int		false	"Page"
+//	@Param		limit		query		int		false	"Limit (maks 100)"
+//	@Param		sort_by		query		string	false	"created_at | updated_at"
+//	@Param		sort_type	query		string	false	"asc | desc"
+//	@Success	200			{object}	respond.SuccessBody{data=[]dto.ImportListItem,meta=dto.Meta}
+//	@Failure	401,403,404,422	{object}	respond.ErrorBody
+//	@Router		/api/v1/solutions/{solutionId}/imports [get]
+func (h *SolutionImportHandler) List(c *gin.Context) {
+	var (
+		param dto.SolutionIDParam
+		query dto.ListImportQuery
+	)
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	if err := c.ShouldBindQuery(&query); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	items, meta, err := h.useCase.List(c.Request.Context(), actor, param.SolutionID, query)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.SuccessWithMeta(c, http.StatusOK, "company imports", items, meta)
+}
+
+// Refs godoc
+//
+//	@Summary		List refs of a solution import
+//	@Description	Pemetaan ref lokal → entitas platform milik impor, termasuk penugasan. origin: created (dibuat impor) / matched (ditautkan, mode merge). Impor yang sudah di-revert tidak punya pemetaan.
+//	@Tags			Solution Import
+//	@Security		BearerAuth
+//	@Produce		json
+//	@Param			solutionId	path		string	true	"Solution ID"
+//	@Param			importId	path		string	true	"Import ID"
+//	@Param			entity_type	query		string	false	"company | branch | role | user | assignment"
+//	@Param			page		query		int		false	"Page"
+//	@Param			limit		query		int		false	"Limit (maks 500)"
+//	@Param			sort_by		query		string	false	"entity_type | external_ref | created_at"
+//	@Param			sort_type	query		string	false	"asc | desc"
+//	@Success		200			{object}	respond.SuccessBody{data=[]dto.ImportRefItem,meta=dto.Meta}
+//	@Failure		401,403,404,422	{object}	respond.ErrorBody
+//	@Router			/api/v1/solutions/{solutionId}/imports/{importId}/refs [get]
+func (h *SolutionImportHandler) Refs(c *gin.Context) {
+	var (
+		param importIDParam
+		query dto.ListImportRefQuery
+	)
+	if err := c.ShouldBindUri(&param); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	if err := c.ShouldBindQuery(&query); err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	actor, _ := middleware.PrincipalFrom(c)
+	items, meta, err := h.useCase.Refs(c.Request.Context(), actor, param.SolutionID, param.ImportID, query)
+	if err != nil {
+		httperror.Handle(c, err)
+		return
+	}
+	respond.SuccessWithMeta(c, http.StatusOK, "company import refs", items, meta)
+}
+
 // Schema godoc
 //
 //	@Summary		Import bundle JSON Schema

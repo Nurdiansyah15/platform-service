@@ -147,6 +147,7 @@ var statusByCode = map[appErr.Code]int{
 	appErr.CodeImportAlreadyCompleted:  http.StatusConflict,
 	appErr.CodeImportStale:             http.StatusConflict,
 	appErr.CodeImportPlanChanged:       http.StatusConflict,
+	appErr.CodeImportRevertBlocked:     http.StatusConflict,
 	appErr.CodeTooManyRequests:         http.StatusTooManyRequests,
 	appErr.CodeServiceUnavailable:      http.StatusServiceUnavailable,
 	appErr.CodeUpstreamUnavailable:     http.StatusBadGateway,

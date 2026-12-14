@@ -410,8 +410,10 @@ func New(ctx context.Context, opts Options) (*App, error) {
 	importUC := solutionimport.NewImportUseCase(solutionimport.ImportDeps{
 		Tx:               transactor,
 		Outbox:           outbox,
+		Audit:            auditLog,
 		Imports:          persistence.NewPostgresImportRepository(opts.DB, 0),
 		Refs:             persistence.NewPostgresExternalRefRepository(opts.DB),
+		Query:            persistence.NewPostgresImportQuery(opts.DB),
 		CallingCode:      cfg.Auth.PhoneCallingCode,
 		Solutions:        solutionRepo,
 		Clients:          clientRepo,
@@ -429,6 +431,7 @@ func New(ctx context.Context, opts Options) (*App, error) {
 		CompanyAdmin:     companyAdmin,
 		Subscriptions:    subscriptionUC,
 		SolutionBranches: branchGuard,
+		Accounts:         userUC,
 		InvitationTTL:    cfg.Auth.InvitationTTL,
 	})
 

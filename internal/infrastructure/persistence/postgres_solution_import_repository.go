@@ -287,6 +287,14 @@ func (r *PostgresExternalRefRepository) DeleteByImport(ctx context.Context, impo
 	return nil
 }
 
+func (r *PostgresExternalRefRepository) ReleaseByImport(ctx context.Context, importID string) error {
+	if _, err := execFromContext(ctx, r.db).ExecContext(ctx, `
+		DELETE FROM external_refs WHERE import_id = $1 AND NOT (entity_type = 'user' AND origin = 'created')`, importID); err != nil {
+		return domainerr.Wrap(constant.CodeImportPersistenceFailed, err)
+	}
+	return nil
+}
+
 func (r *PostgresExternalRefRepository) query(ctx context.Context, q string, args ...any) ([]*entity.ExternalRef, error) {
 	rows, err := execFromContext(ctx, r.db).QueryContext(ctx, q, args...)
 	if err != nil {
@@ -321,4 +329,16 @@ func nonNilHashes(h map[string]string) map[string]string {
 		return map[string]string{}
 	}
 	return h
+}
+
+func (r *PostgresImportRepository) HasForeignEvents(ctx context.Context, companyID, importID string, since time.Time) (bool, error) {
+	var ok bool
+	err := execFromContext(ctx, r.db).QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM events WHERE company_id = $1 AND occurred_at >= $3
+			AND (payload->>'import_id') IS DISTINCT FROM $2)`,
+		companyID, importID, since).Scan(&ok)
+	if err != nil {
+		return false, domainerr.Wrap(constant.CodeImportQueryFailed, err)
+	}
+	return ok, nil
 }

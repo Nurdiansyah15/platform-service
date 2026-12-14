@@ -120,6 +120,9 @@ Keputusan yang **masih berlaku** dan tidak langsung terbaca dari kode. Kolom fas
 | F6 | Merge tidak memberi `company_admin` ke owner bundle (2026-12-14) | Company tujuan sudah punya admin; token impor solution tidak boleh menjadi jalan mengambil alih company |
 | F6 | Cabang dan member yang ditautkan merge tidak pernah diubah impor, termasuk pada jalan ulang (2026-12-14) | Data itu milik company dan solution lain yang sudah memakainya |
 | F6 | Semua penolakan company tujuan memakai satu kode `TARGET_COMPANY_UNAVAILABLE` (2026-12-14) | Keberadaan dan status company lain tidak bocor lewat galat |
+| F7 | Penghalang revert dihitung dari event company sejak impor dibuat, bukan sejak run terakhir (2026-12-14) | Perubahan console di antara run juga akan dibuang revert; lebih aman ditolak dan diperbaiki manual |
+| F7 | Revert menyimpan pemetaan user yang dibuat impor; impor ulang memakai kembali akunnya (2026-12-14) | Tanpa itu akun yang dinonaktifkan dikenali sebagai akun yang sudah ada dan owner menjadi `invited`, sehingga "revert lalu impor ulang" tidak mungkin berhasil |
+| F7 | Revert merge hanya mencabut yang ditambahkan impor; mengeluarkan `company_admin` aktif terakhir ditolak (2026-12-14) | Company tujuan tetap hidup dan milik pelanggan |
 
 ## Event dan teknis
 

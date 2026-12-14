@@ -79,4 +79,49 @@ type ImportResponse struct {
 	UpdatedAt      time.Time                 `json:"updated_at"`
 	CompletedAt    *time.Time                `json:"completed_at"`
 	RevertedAt     *time.Time                `json:"reverted_at"`
+	// RevertCounts — hanya pada respons revert yang membatalkan: jumlah per akibat, mis.
+	// {"members_removed": 3, "company_closed": 1}.
+	RevertCounts map[string]int `json:"revert_counts,omitempty"`
+}
+
+// ListImportQuery — GET /solutions/{sid}/imports.
+type ListImportQuery struct {
+	Status    *string `form:"status" binding:"omitempty,oneof=applied completed reverted"`
+	CompanyID *string `form:"company_id" binding:"omitempty,uuid"`
+	PaginationParams
+}
+
+// ImportListItem — ringkasan impor di riwayat (tanpa jumlah, peringatan, dan ref).
+type ImportListItem struct {
+	ImportID       string     `json:"import_id"`
+	Status         string     `json:"status"`
+	CompanyID      string     `json:"company_id"`
+	Mode           string     `json:"mode"`
+	SourceSystem   string     `json:"source_system"`
+	SourceInstance string     `json:"source_instance"`
+	CompanyRef     string     `json:"company_ref"`
+	Run            int        `json:"run"`
+	BundleHash     string     `json:"bundle_hash"`
+	ExportedAt     time.Time  `json:"exported_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	CompletedAt    *time.Time `json:"completed_at"`
+	RevertedAt     *time.Time `json:"reverted_at"`
+}
+
+// ListImportRefQuery — GET /solutions/{sid}/imports/{id}/refs.
+type ListImportRefQuery struct {
+	EntityType *string `form:"entity_type" binding:"omitempty,oneof=company branch role user assignment"`
+	PaginationParams
+}
+
+// ImportRefItem — satu pemetaan ref lokal → entitas platform. Origin: created (dibuat impor) atau
+// matched (sudah ada, ditautkan mode merge). Hash identitas dan field tidak ditampilkan.
+type ImportRefItem struct {
+	EntityType  string    `json:"entity_type"`
+	ExternalRef string    `json:"external_ref"`
+	PlatformID  string    `json:"platform_id"`
+	Origin      string    `json:"origin"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }

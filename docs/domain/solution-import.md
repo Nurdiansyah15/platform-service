@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: F0–F6 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dan dry run sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports/{id}`, `GET /import-schemas/{version}`). Belum: `complete`/`revert`/riwayat (F7). Bagian yang belum dibangun tetap kontrak [plan impor](../plan/solution-import.md).
+> **Status: F0–F7 selesai.** Impor mode `create` dan `merge`, jalan ulang yang idempotent, dry run, `complete`/`revert`, dan riwayat sudah berjalan (`POST /solutions/{sid}/imports`, `POST …/imports/dry-run`, `GET …/imports`, `GET …/imports/{id}`, `GET …/imports/{id}/refs`, `POST …/imports/{id}/complete`, `POST …/imports/{id}/revert`, `GET /import-schemas/{version}`). Belum: console dan panduan integrasi (F8), uji kontrak end-to-end (F9); lihat [plan impor](../plan/solution-import.md).
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -172,10 +172,26 @@ Pemetaan yang ditautkan dicatat `origin = matched` (company, cabang, user), yang
 | Status | Arti | Berikutnya |
 |---|---|---|
 | `applied` | Data tertulis, solution belum memastikan | Jalan ulang, `complete`, `revert` |
-| `completed` | Solution sudah pindah | — |
-| `reverted` | Dibatalkan sebelum pindah | — (ref dilepas) |
+| `completed` | Solution sudah pindah; platform sumber kebenaran | — (bundle identik tetap replay, bundle lain 409 `IMPORT_ALREADY_COMPLETED`) |
+| `reverted` | Dibatalkan sebelum pindah | — (bundle yang sama berikutnya = impor baru, company baru) |
 
-Revert hanya oleh platform admin dan hanya bila belum ada aktivitas lain pada company itu sesudah impor. Revert menutup company (bukan menghapus), mengeluarkan member, menonaktifkan user hasil impor yang tidak punya keanggotaan lain, membatalkan langganan impor, dan melepas ref.
+`complete` (client `org:import` atau platform admin) dan `revert` (platform admin saja) idempotent: memanggil ulang pada status tujuan = 200 tanpa perubahan. Keduanya mengambil kunci impor yang sama dengan apply, jadi tidak berbarengan dengan run untuk company itu. Impor `completed` tidak dapat di-revert, impor `reverted` tidak dapat di-complete (409). Audit: `solution_import.completed`, `solution_import.reverted` (dengan jumlah akibat).
+
+**Penghalang revert.** Revert ditolak 409 `IMPORT_REVERT_BLOCKED` bila company punya event sejak impor dibuat yang tidak memuat `import_id` impor itu, yaitu perubahan dari console, API, impor lain, atau worker (mis. pengingat trial, perpanjangan periode). Perbaikan sesudahnya manual oleh platform admin. Mode merge juga ditolak bila revert akan mengeluarkan `company_admin` aktif terakhir.
+
+**Akibat revert.** Semua lewat jalur biasa (event ber-`origin: import` dan `import_id`, tanpa hard delete):
+
+| Mode | Akibat |
+|---|---|
+| `create` | Member hasil impor dikeluarkan (role company ikut dicabut), company `closed` (sesi dilepas, langganan live dibatalkan) |
+| `merge` | Penugasan milik impor dicabut; keanggotaan yang ditambahkan impor dikeluarkan (member yang sudah ada sebelum impor tidak disentuh); cabang dan role `origin = created` dihapus; langganan yang dibuat impor dibatalkan. Company, cabang, dan akun yang ditautkan tetap |
+| Keduanya | Akun yang dibuat impor dinonaktifkan bila tidak punya keanggotaan berlaku di company lain. Pemetaan ref dilepas, kecuali user `origin = created` |
+
+Respons revert pertama membawa `revert_counts` (`members_removed`, `company_closed`, `assignments_removed`, `roles_deleted`, `branches_deleted`, `subscription_canceled`, `users_deactivated`; hanya yang terjadi).
+
+**Impor ulang sesudah revert.** Bundle dengan kunci yang sama menjadi impor baru dan membuat company baru. Slug eksplisit yang sama ditolak `company.slug SLUG_TAKEN` karena masih dipegang company yang ditutup; ganti slug atau biarkan diturunkan dari nama. Akun yang dinonaktifkan revert dipakai kembali bila identifier bundle masih menunjuk akun itu: diaktifkan lagi dan diperlakukan seperti akun yang dibuat impor (dihitung `users.created`, boleh menjadi owner `active`), bukan akun yang sudah ada (`invited`). Pemetaan user yang tidak lagi cocok dilepas.
+
+**Riwayat.** `GET …/imports` (filter `status`, `company_id`) dan `GET …/imports/{id}/refs` (filter `entity_type`; tanpa hash identitas maupun hash field) berpaginasi. Impor yang di-revert hanya menyisakan pemetaan user yang dibuat impor, dan pemetaan itu pindah ke impor baru saat akunnya dipakai kembali.
 
 ## Dry run
 

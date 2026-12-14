@@ -12,5 +12,10 @@ func RegisterSolutionImportRoutes(r Routes, h *api.SolutionImportHandler) {
 	r.Authenticated.GET("/import-schemas/:version", h.Schema)
 	r.Authenticated.POST("/solutions/:solutionId/imports", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Apply)
 	r.Authenticated.POST("/solutions/:solutionId/imports/dry-run", middleware.RequireUserOrService(constant.ScopeOrgImport), h.DryRun)
+	r.Authenticated.GET("/solutions/:solutionId/imports", middleware.RequireUserOrService(constant.ScopeOrgImport), h.List)
 	r.Authenticated.GET("/solutions/:solutionId/imports/:importId", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Get)
+	r.Authenticated.GET("/solutions/:solutionId/imports/:importId/refs", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Refs)
+	r.Authenticated.POST("/solutions/:solutionId/imports/:importId/complete", middleware.RequireUserOrService(constant.ScopeOrgImport), h.Complete)
+	// Revert: platform admin saja (dicek usecase).
+	r.Authenticated.POST("/solutions/:solutionId/imports/:importId/revert", middleware.RequireUser(), h.Revert)
 }

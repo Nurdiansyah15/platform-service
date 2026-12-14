@@ -44,6 +44,7 @@ const (
 	CodeImportAlreadyCompleted  Code = "IMPORT_ALREADY_COMPLETED"
 	CodeImportStale             Code = "IMPORT_STALE"
 	CodeImportPlanChanged       Code = "IMPORT_PLAN_CHANGED"
+	CodeImportRevertBlocked     Code = "IMPORT_REVERT_BLOCKED"
 )
 
 // Message key lintas domain (key terjemahan di locales/*.json).

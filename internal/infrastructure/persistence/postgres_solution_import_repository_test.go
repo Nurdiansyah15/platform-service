@@ -256,6 +256,56 @@ func TestExternalRefRepository_UpsertFindDelete(t *testing.T) {
 	})
 }
 
+// Revert melepas semua pemetaan kecuali user yang dibuat impor (dipakai kembali impor berikutnya).
+func TestExternalRefRepository_ReleaseByImport(t *testing.T) {
+	testhelper.WithTestTx(t, testDB, func(ctx context.Context) {
+		f := seedImportFixture(t, ctx)
+		imports := persistence.NewPostgresImportRepository(testDB, 0)
+		refs := persistence.NewPostgresExternalRefRepository(testDB)
+		i := newTestImport(t, f, seedCompanyTx(t, ctx), "inst", "12", time.Now())
+		require.NoError(t, imports.Save(ctx, i))
+		mk := func(t entity.EntityType, ref string, origin entity.Origin) *entity.ExternalRef {
+			return &entity.ExternalRef{SolutionID: f.solutionID, SourceInstance: "inst", EntityType: t, ExternalRef: ref,
+				PlatformID: uuid.NewString(), Origin: origin, IdentityHash: "id", ImportID: i.ID, UpdatedAt: time.Now()}
+		}
+		require.NoError(t, refs.Upsert(ctx, []*entity.ExternalRef{
+			mk(entity.EntityCompany, "12", entity.OriginCreated), mk(entity.EntityBranch, "1", entity.OriginCreated),
+			mk(entity.EntityUser, "1", entity.OriginCreated), mk(entity.EntityUser, "2", entity.OriginMatched),
+		}))
+
+		require.NoError(t, refs.ReleaseByImport(ctx, i.ID))
+		list, err := refs.FindByImport(ctx, i.ID)
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, entity.EntityUser, list[0].EntityType)
+		assert.Equal(t, "1", list[0].ExternalRef)
+	})
+}
+
+// Penghalang revert: event company sejak impor dibuat yang tidak memuat import_id impor itu.
+func TestImportRepository_HasForeignEvents(t *testing.T) {
+	testhelper.WithTestTx(t, testDB, func(ctx context.Context) {
+		imports := persistence.NewPostgresImportRepository(testDB, 0)
+		company, importID := seedCompanyTx(t, ctx), uuid.NewString()
+		since := time.Now().Add(-time.Minute)
+		insert := func(payload string, at time.Time) {
+			_, err := persistence.TxFromContext(ctx).ExecContext(ctx,
+				`INSERT INTO events (event_type, company_id, payload, occurred_at) VALUES ('x', $1, $2, $3)`, company, payload, at)
+			require.NoError(t, err)
+		}
+		insert(`{"id": "lama"}`, since.Add(-time.Hour)) // sebelum impor
+		insert(`{"origin": "import", "import_id": "`+importID+`"}`, since.Add(time.Second))
+		got, err := imports.HasForeignEvents(ctx, company, importID, since)
+		require.NoError(t, err)
+		assert.False(t, got)
+
+		insert(`{"origin": "import", "import_id": "`+uuid.NewString()+`"}`, since.Add(time.Second))
+		got, err = imports.HasForeignEvents(ctx, company, importID, since)
+		require.NoError(t, err)
+		assert.True(t, got, "impor lain")
+	})
+}
+
 // ── Pendukung impor di repository lain ──────────────────────────────────────
 
 func TestPlanRepository_FindByCodeForShare(t *testing.T) {

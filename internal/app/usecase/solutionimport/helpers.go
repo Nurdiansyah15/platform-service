@@ -67,6 +67,8 @@ func mapImportError(err error) error {
 		return apperror.New(apperror.CodeImportAlreadyCompleted, msg, nil)
 	case constant.CodeImportStale:
 		return apperror.New(apperror.CodeImportStale, msg, nil)
+	case constant.CodeImportRevertBlocked:
+		return apperror.New(apperror.CodeImportRevertBlocked, msg, nil)
 	case constant.CodeImportCompanyTaken, constant.CodeImportRefConflict, constant.CodeImportStatusInvalid:
 		return apperror.Conflict(msg, err)
 	case constant.CodeImportForbidden, constant.CodeImportActivateForbidden:

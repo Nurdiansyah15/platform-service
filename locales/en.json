@@ -371,6 +371,7 @@
   "DOMAIN_SOLUTION_IMPORT_ALREADY_COMPLETED": "The import is completed; only an identical bundle is accepted.",
   "DOMAIN_SOLUTION_IMPORT_STALE": "The bundle is older than the last applied bundle (exported_at).",
   "DOMAIN_SOLUTION_IMPORT_PLAN_CHANGED": "The import plan changed since the dry run; review the new plan and try again.",
+  "DOMAIN_SOLUTION_IMPORT_REVERT_BLOCKED": "The import cannot be reverted: the company was changed outside the import after it was created, or reverting would remove its last active company admin.",
   "DOMAIN_SOLUTION_IMPORT_STATUS_INVALID": "The import status does not allow this action.",
   "DOMAIN_SOLUTION_IMPORT_COMPANY_TAKEN": "This company already has another live import.",
   "DOMAIN_SOLUTION_IMPORT_REF_CONFLICT": "The ref or platform entity is already mapped to something else.",

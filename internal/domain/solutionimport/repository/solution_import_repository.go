@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"platform-service/internal/domain/solutionimport/entity"
 )
@@ -26,6 +27,9 @@ type ImportRepository interface {
 	AppendRun(ctx context.Context, run *entity.Run) error
 	// LastRun — run terakhir; belum ada → CodeImportNotFound.
 	LastRun(ctx context.Context, importID string) (*entity.Run, error)
+	// HasForeignEvents — ada event company sejak waktu itu yang tidak ditulis impor ini (payload tanpa
+	// import_id yang sama): company sudah diubah di luar impor (penghalang revert).
+	HasForeignEvents(ctx context.Context, companyID, importID string, since time.Time) (bool, error)
 }
 
 type ExternalRefRepository interface {
@@ -39,6 +43,9 @@ type ExternalRefRepository interface {
 	Upsert(ctx context.Context, refs []*entity.ExternalRef) error
 	// Delete melepas pemetaan satu jenis untuk ref tertentu (mis. penugasan yang dicabut).
 	Delete(ctx context.Context, solutionID, sourceInstance string, t entity.EntityType, refs []string) error
-	// DeleteByImport melepas seluruh pemetaan impor (revert).
+	// DeleteByImport melepas seluruh pemetaan impor.
 	DeleteByImport(ctx context.Context, importID string) error
+	// ReleaseByImport melepas pemetaan impor yang di-revert kecuali user origin created: akun yang
+	// dinonaktifkan revert dipakai kembali oleh impor berikutnya dengan kunci sumber yang sama.
+	ReleaseByImport(ctx context.Context, importID string) error
 }

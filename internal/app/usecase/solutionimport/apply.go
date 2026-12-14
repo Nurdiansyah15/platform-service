@@ -49,8 +49,13 @@ type applier struct {
 	slug        string
 	systemRoles map[int]string // indeks assignment → id role sistem/global
 	accounts    []*userentity.User
-	planID      string
-	limited     bool
+	// reclaimed — akun yang dibuat impor ter-revert dengan kunci sumber dan ref yang sama: dipakai kembali
+	// seperti akun yang dibuat impor ini. releasedRefs — pemetaan user impor ter-revert yang tidak dipakai
+	// kembali (dilepas sebelum ditulis).
+	reclaimed    []*userentity.User
+	releasedRefs []string
+	planID       string
+	limited      bool
 
 	// Hasil penulisan: ref → id platform.
 	importID string
@@ -321,6 +326,10 @@ func (a *applier) checkUsers(ctx context.Context) error {
 		}
 	}
 
+	if err := a.checkReleased(ctx); err != nil {
+		return err
+	}
+
 	// Minimal satu owner berakhir active: akun yang sudah ada masuk sebagai invited kecuali activate.
 	// Merge: owner tidak dipakai (company tujuan sudah punya admin).
 	if a.merging() {
@@ -509,12 +518,23 @@ func (a *applier) writeRoles(ctx context.Context) error {
 }
 
 func (a *applier) writeUsers(ctx context.Context) error {
+	if len(a.releasedRefs) > 0 {
+		if err := a.uc.deps.Refs.Delete(ctx, a.sol.ID, a.b.Source.Instance, entity.EntityUser, a.releasedRefs); err != nil {
+			return err
+		}
+	}
 	for i, u := range a.b.Users {
 		path := index("users", i)
 		status := a.memberStatus(i)
 		a.status[u.Ref] = status
 		if r := a.mapped(entity.EntityUser, u.Ref); r != nil {
 			if err := a.updateUser(ctx, path, u, r, status); err != nil {
+				return err
+			}
+			continue
+		}
+		if acc := a.reclaimedAccount(i); acc != nil {
+			if err := a.reclaim(ctx, i, acc, status); err != nil {
 				return err
 			}
 			continue

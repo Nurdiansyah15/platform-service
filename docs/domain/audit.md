@@ -13,7 +13,7 @@ Tabel: `audit_logs` ([skema](../reference/database.md#audit_logs)). Endpoint: [A
 | Jenis | Cara |
 |---|---|
 | Perubahan yang menulis event | Otomatis oleh `usecase/audit.Outbox`, di transaksi yang sama. Nama aksi = nama event |
-| Perubahan tanpa event (login, password, client, solution, webhook) | `AuditLog.Record`, di transaksi yang sama. Gagal mencatat = perubahan dibatalkan |
+| Perubahan tanpa event (login, password, client, solution, webhook, `complete`/`revert` impor solution) | `AuditLog.Record`, di transaksi yang sama. Gagal mencatat = perubahan dibatalkan |
 | Kegagalan dan penolakan | `AuditLog.RecordDetached`, di luar transaksi. Gagal mencatat hanya masuk log aplikasi |
 
 Event baru wajib dipetakan di `entryOf` atau didaftarkan di `skipped`; `TestOutbox_EveryEventMapped` gagal bila terlewat. Kode aksi tanpa event ada di `domain/audit/constant`.

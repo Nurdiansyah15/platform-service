@@ -51,6 +51,9 @@ type OrgWriter interface {
 	MemberForUpdate(ctx context.Context, companyID, userID string) (*orgentity.CompanyMember, error)
 	SaveMemberStatus(ctx context.Context, m *orgentity.CompanyMember, now time.Time) error
 	BranchesByCode(ctx context.Context, companyID string, codes []string) (map[string]*orgentity.Branch, error)
+	CloseCompany(ctx context.Context, c *orgentity.Company, now time.Time) (bool, error)
+	DeleteBranch(ctx context.Context, id string, now time.Time) (bool, error)
+	HasOtherMembership(ctx context.Context, userID, companyID string) (bool, error)
 }
 
 // RoleCreator — role.RoleUseCase.
@@ -58,6 +61,7 @@ type RoleCreator interface {
 	CreateCompanyRoleForImport(ctx context.Context, p roleentity.NewRoleParams, perms []roleentity.PermissionInput) (*roleentity.Role, error)
 	LoadCompanyRoleForImport(ctx context.Context, roleID string) (*roleentity.Role, map[string]string, error)
 	UpdateCompanyRoleForImport(ctx context.Context, r *roleentity.Role, name, description *string, perms []roleentity.PermissionInput) error
+	DeleteCompanyRoleForImport(ctx context.Context, roleID string) (bool, error)
 }
 
 // RoleAssigner — authz.AuthzUseCase.
@@ -76,6 +80,14 @@ type CompanyAdminGranter interface {
 // SubscriptionCreator — subscription.SubscriptionUseCase.
 type SubscriptionCreator interface {
 	CreateForImport(ctx context.Context, p subscription.ImportSubscriptionParams, now time.Time) (*subentity.Subscription, error)
+	CancelForImport(ctx context.Context, companyID, solutionID string, now time.Time) (bool, error)
+}
+
+// AccountStatus — user.UserUseCase: menonaktifkan akun hasil impor (revert) dan mengaktifkannya kembali
+// (impor ulang sesudah revert).
+type AccountStatus interface {
+	DeactivateForImport(ctx context.Context, userID string) (bool, error)
+	ReactivateForImport(ctx context.Context, userID string) (bool, error)
 }
 
 // SolutionBranches — entitlement.BranchGuard.
@@ -87,8 +99,10 @@ type SolutionBranches interface {
 type ImportDeps struct {
 	Tx      port.Transactor
 	Outbox  port.EventOutbox
+	Audit   port.AuditLog
 	Imports importrepo.ImportRepository
 	Refs    importrepo.ExternalRefRepository
+	Query   port.ImportQueryReadModel
 	// CallingCode — kode negara untuk normalisasi telepon (sama dengan login).
 	CallingCode string
 	Solutions   solutionrepo.SolutionRepository
@@ -109,6 +123,7 @@ type ImportDeps struct {
 	CompanyAdmin     CompanyAdminGranter
 	Subscriptions    SubscriptionCreator
 	SolutionBranches SolutionBranches
+	Accounts         AccountStatus
 	// InvitationTTL — umur undangan member invited (sama dengan jalur member biasa).
 	InvitationTTL time.Duration
 }

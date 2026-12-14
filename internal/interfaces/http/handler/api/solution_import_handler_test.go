@@ -1349,3 +1349,357 @@ func TestImport_Merge_Rerun(t *testing.T) {
 	_, errs := importErrors(t, w.Body.Bytes())
 	assert.Equal(t, []importFieldErr{{Path: "target_company_id", Code: "FIELD_INVALID"}}, errs)
 }
+
+// ── Complete ────────────────────────────────────────────────────────────────
+
+func importActionPath(solutionID, importID, action string) string {
+	return importPath(solutionID) + "/" + importID + "/" + action
+}
+
+type importLifecycle struct {
+	ImportID     string         `json:"import_id"`
+	Status       string         `json:"status"`
+	CompanyID    string         `json:"company_id"`
+	CompletedAt  *time.Time     `json:"completed_at"`
+	RevertedAt   *time.Time     `json:"reverted_at"`
+	RevertCounts map[string]int `json:"revert_counts"`
+	Refs         struct {
+		Users map[string]string `json:"users"`
+	} `json:"refs"`
+}
+
+func mustImportAction(t *testing.T, s importSolution, importID, action string, headers map[string]string, want int) importLifecycle {
+	t.Helper()
+	w := testSrv.POST(importActionPath(s.id, importID, action), nil, headers)
+	require.Equal(t, want, w.Code, w.Body.String())
+	var got importLifecycle
+	if want == 200 {
+		testhelper.DecodeBody(t, w, &got)
+	}
+	return got
+}
+
+func TestImport_Complete_Unauthenticated(t *testing.T) {
+	w := testSrv.POST(importActionPath(uuid.NewString(), uuid.NewString(), "complete"), nil)
+	assert.Equal(t, 401, w.Code)
+}
+
+func TestImport_Complete_Forbidden(t *testing.T) {
+	s := newImportSolution(t)
+	first := mustImport(t, s, importBundle(t, "valid/minimal.json", nil), 201)
+
+	assert.Equal(t, 403, testSrv.POST(importActionPath(s.id, first.ImportID, "complete"), nil, userHeader()).Code)
+	other := newImportSolution(t)
+	assert.Equal(t, 403, testSrv.POST(importActionPath(s.id, first.ImportID, "complete"), nil, other.svc).Code)
+	noScope := testhelper.BearerHeader(mustServiceToken(t, mustCreateClient(t, s.id, "catalog:sync"), ""))
+	assert.Equal(t, 403, testSrv.POST(importActionPath(s.id, first.ImportID, "complete"), nil, noScope).Code)
+	assert.Equal(t, "applied", importStatusOf(t, first.ImportID))
+}
+
+func TestImport_Complete_NotFound(t *testing.T) {
+	s := newImportSolution(t)
+	assert.Equal(t, 404, testSrv.POST(importActionPath(s.id, uuid.NewString(), "complete"), nil, s.svc).Code)
+	// Impor milik solution lain dilaporkan tidak ada.
+	other := newImportSolution(t)
+	first := mustImport(t, other, importBundle(t, "valid/minimal.json", nil), 201)
+	assert.Equal(t, 404, testSrv.POST(importActionPath(s.id, first.ImportID, "complete"), nil, s.svc).Code)
+	w := testSrv.POST(importActionPath(s.id, "bukan-uuid", "complete"), nil, s.svc)
+	assert.True(t, w.Code == 400 || w.Code == 422, w.Body.String())
+}
+
+func importStatusOf(t *testing.T, importID string) string {
+	t.Helper()
+	var st string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM solution_imports WHERE id = $1`, importID).Scan(&st))
+	return st
+}
+
+// Complete dua kali tetap satu catatan audit; sesudahnya hanya replay yang diterima.
+func TestImport_Complete_Success(t *testing.T) {
+	s := newImportSolution(t)
+	var m map[string]any
+	raw := importBundle(t, "valid/minimal.json", func(b map[string]any) { m = b })
+	first := mustImport(t, s, raw, 201)
+
+	done := mustImportAction(t, s, first.ImportID, "complete", s.svc, 200)
+	assert.Equal(t, "completed", done.Status)
+	require.NotNil(t, done.CompletedAt)
+	assert.Equal(t, first.Refs.Users["1"], done.Refs.Users["1"])
+
+	again := mustImportAction(t, s, first.ImportID, "complete", adminHeader(), 200)
+	assert.Equal(t, "completed", again.Status)
+	assert.True(t, done.CompletedAt.Equal(*again.CompletedAt), "complete kedua tidak mengubah apa pun")
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM audit_logs WHERE action = 'solution_import.completed' AND target_id = $1`, first.ImportID))
+
+	assert.True(t, mustImport(t, s, raw, 200).Replay, "bundle identik tetap replay")
+	w := testSrv.POSTRaw(importPath(s.id), nextRun(t, m, nil), s.svc)
+	require.Equal(t, 409, w.Code, w.Body.String())
+	code, _ := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, "IMPORT_ALREADY_COMPLETED", code)
+
+	// Impor completed tidak dapat di-revert.
+	w = testSrv.POST(importActionPath(s.id, first.ImportID, "revert"), nil, adminHeader())
+	require.Equal(t, 409, w.Code, w.Body.String())
+	code, _ = importErrors(t, w.Body.Bytes())
+	assert.Equal(t, "IMPORT_ALREADY_COMPLETED", code)
+}
+
+// ── Revert ──────────────────────────────────────────────────────────────────
+
+func TestImport_Revert_Unauthenticated(t *testing.T) {
+	w := testSrv.POST(importActionPath(uuid.NewString(), uuid.NewString(), "revert"), nil)
+	assert.Equal(t, 401, w.Code)
+}
+
+// Revert khusus platform admin: client pengimpor sekalipun ditolak.
+func TestImport_Revert_Forbidden(t *testing.T) {
+	s := newImportSolution(t)
+	first := mustImport(t, s, importBundle(t, "valid/minimal.json", nil), 201)
+
+	assert.Equal(t, 403, testSrv.POST(importActionPath(s.id, first.ImportID, "revert"), nil, s.svc).Code)
+	assert.Equal(t, 403, testSrv.POST(importActionPath(s.id, first.ImportID, "revert"), nil, userHeader()).Code)
+	assert.Equal(t, "applied", importStatusOf(t, first.ImportID))
+}
+
+func TestImport_Revert_NotFound(t *testing.T) {
+	s := newImportSolution(t)
+	assert.Equal(t, 404, testSrv.POST(importActionPath(s.id, uuid.NewString(), "revert"), nil, adminHeader()).Code)
+	assert.Equal(t, 404, testSrv.POST(importActionPath(uuid.NewString(), uuid.NewString(), "revert"), nil, adminHeader()).Code)
+}
+
+// Revert mode create: member dikeluarkan, company ditutup, langganan dibatalkan, akun hasil impor
+// dinonaktifkan, pemetaan dilepas. Revert kedua tidak mengubah apa pun.
+func TestImport_Revert_Create(t *testing.T) {
+	s := newImportSolution(t)
+	_, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+	cid := first.CompanyID
+
+	got := mustImportAction(t, s, first.ImportID, "revert", adminHeader(), 200)
+	assert.Equal(t, "reverted", got.Status)
+	require.NotNil(t, got.RevertedAt)
+	assert.Equal(t, 1, got.RevertCounts["company_closed"])
+	assert.Equal(t, 4, got.RevertCounts["members_removed"], "member inactive sudah dikeluarkan")
+	assert.Equal(t, 5, got.RevertCounts["users_deactivated"])
+	assert.Equal(t, first.Refs.Users, got.Refs.Users, "pemetaan akun yang dibuat impor disimpan untuk impor ulang")
+
+	var status string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM companies WHERE id = $1`, cid).Scan(&status))
+	assert.Equal(t, "closed", status)
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM company_members WHERE company_id = $1 AND status <> 'inactive'`, cid))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM user_role_assignments WHERE company_id = $1`, cid))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM subscriptions WHERE company_id = $1 AND status IN ('trialing', 'active', 'past_due')`, cid))
+	for ref, id := range first.Refs.Users {
+		var st string
+		require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM users WHERE id = $1`, id).Scan(&st))
+		assert.Equal(t, "inactive", st, "user %s", ref)
+	}
+	assert.Equal(t, 5, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1`, first.ImportID))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1 AND entity_type <> 'user'`, first.ImportID))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND (payload->>'import_id') IS DISTINCT FROM $2`, cid, first.ImportID),
+		"event revert ikut ditandai origin impor")
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1 AND event_type = 'company.updated' AND payload->>'status' = 'closed'`, cid))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM audit_logs WHERE action = 'solution_import.reverted' AND target_id = $1`, first.ImportID))
+
+	events := countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1`, cid)
+	again := mustImportAction(t, s, first.ImportID, "revert", adminHeader(), 200)
+	assert.Equal(t, "reverted", again.Status)
+	assert.Nil(t, again.RevertCounts)
+	assert.Equal(t, events, countRows(t, `SELECT COUNT(*) FROM events WHERE company_id = $1`, cid))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM audit_logs WHERE action = 'solution_import.reverted' AND target_id = $1`, first.ImportID))
+
+	// Impor yang sudah di-revert tidak dapat di-complete.
+	assert.Equal(t, 409, testSrv.POST(importActionPath(s.id, first.ImportID, "complete"), nil, s.svc).Code)
+
+	// Impor ulang dengan slug eksplisit: slug masih dipegang company yang ditutup.
+	w := testSrv.POSTRaw(importPath(s.id), raw, s.svc)
+	require.Equal(t, 422, w.Code, w.Body.String())
+	_, errs := importErrors(t, w.Body.Bytes())
+	assert.Contains(t, errs, importFieldErr{Path: "company.slug", Code: "SLUG_TAKEN"})
+}
+
+// Perubahan company dari console sesudah impor menghalangi revert.
+func TestImport_Revert_Blocked(t *testing.T) {
+	s := newImportSolution(t)
+	first := mustImport(t, s, importBundle(t, "valid/minimal.json", nil), 201)
+	w := testSrv.PATCH("/api/v1/companies/"+first.CompanyID, map[string]any{"name": "Diubah Console"}, adminHeader())
+	require.Equal(t, 200, w.Code, w.Body.String())
+
+	w = testSrv.POST(importActionPath(s.id, first.ImportID, "revert"), nil, adminHeader())
+	require.Equal(t, 409, w.Code, w.Body.String())
+	code, _ := importErrors(t, w.Body.Bytes())
+	assert.Equal(t, "IMPORT_REVERT_BLOCKED", code)
+	assert.Equal(t, "applied", importStatusOf(t, first.ImportID))
+	var status string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM companies WHERE id = $1`, first.CompanyID).Scan(&status))
+	assert.Equal(t, "active", status)
+	assert.NotZero(t, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1`, first.ImportID))
+}
+
+// Bundle yang sama sesudah revert menjadi impor baru dengan company baru. Akun yang dinonaktifkan revert
+// dipakai kembali (aktif lagi, boleh menjadi owner), bukan diperlakukan sebagai akun yang sudah ada.
+func TestImport_Revert_Reimport(t *testing.T) {
+	s := newImportSolution(t)
+	raw := importBundle(t, "valid/minimal.json", nil)
+	first := mustImport(t, s, raw, 201)
+	mustImportAction(t, s, first.ImportID, "revert", adminHeader(), 200)
+
+	second := mustImport(t, s, raw, 201)
+	assert.NotEqual(t, first.ImportID, second.ImportID)
+	assert.NotEqual(t, first.CompanyID, second.CompanyID)
+	assert.Equal(t, map[string]int{"created": 1, "linked": 0}, second.Counts["users"])
+	assert.Equal(t, first.Refs.Users["1"], second.Refs.Users["1"], "akun yang sama dipakai kembali")
+	assert.Empty(t, second.Warnings)
+
+	var userStatus string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM users WHERE id = $1`, second.Refs.Users["1"]).Scan(&userStatus))
+	assert.Equal(t, "active", userStatus)
+	assert.Equal(t, "active", memberStatusOf(t, second.CompanyID, second.Refs.Users["1"]))
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+		WHERE ura.company_id = $1 AND ura.user_id = $2 AND r.code = 'company_admin'`, second.CompanyID, second.Refs.Users["1"]))
+	assert.Equal(t, "reverted", importStatusOf(t, first.ImportID))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1`, first.ImportID), "pemetaan pindah ke impor baru")
+}
+
+// Revert mode merge: hanya yang ditambahkan impor yang dicabut; company, cabang, dan member yang sudah
+// ada tetap.
+func TestImport_Revert_Merge(t *testing.T) {
+	s := newImportSolution(t)
+	target := newMergeTarget(t)
+	_, raw := mergeBundle(t, target, nil)
+	first := mustImport(t, s, raw, 201)
+	created := first.Refs.Branches["32"]
+
+	got := mustImportAction(t, s, first.ImportID, "revert", adminHeader(), 200)
+	assert.Equal(t, "reverted", got.Status)
+	assert.Zero(t, got.RevertCounts["company_closed"])
+	assert.Equal(t, 1, got.RevertCounts["subscription_canceled"])
+	assert.Equal(t, 2, got.RevertCounts["branches_deleted"], "B32, B33 dibuat impor; B31 ditautkan")
+	assert.Equal(t, 3, got.RevertCounts["roles_deleted"])
+
+	var status string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM companies WHERE id = $1`, target.companyID).Scan(&status))
+	assert.Equal(t, "active", status)
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM branches WHERE id = $1 AND deleted_at IS NULL`, target.branchID), "cabang yang ditautkan tetap")
+	assert.Equal(t, 1, countRows(t, `SELECT COUNT(*) FROM branches WHERE id = $1 AND deleted_at IS NOT NULL`, created))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM roles WHERE company_id = $1 AND deleted_at IS NULL`, target.companyID))
+	assert.Equal(t, "active", memberStatusOf(t, target.companyID, target.memberID), "member yang sudah ada tetap")
+	assert.Equal(t, "inactive", memberStatusOf(t, target.companyID, first.Refs.Users["102"]), "undangan impor dibatalkan")
+	var linked string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT status FROM users WHERE id = $1`, first.Refs.Users["102"]).Scan(&linked))
+	assert.Equal(t, "active", linked, "akun yang ditautkan tidak dinonaktifkan")
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM company_members WHERE company_id = $1 AND status <> 'inactive'`, target.companyID)-1,
+		"hanya member awal yang tersisa")
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM user_role_assignments WHERE company_id = $1`, target.companyID))
+	assert.Zero(t, countRows(t, `SELECT COUNT(*) FROM subscriptions WHERE company_id = $1 AND solution_id = $2
+		AND status IN ('trialing', 'active', 'past_due')`, target.companyID, s.id))
+}
+
+// ── Riwayat & refs ──────────────────────────────────────────────────────────
+
+func TestImport_List_Unauthenticated(t *testing.T) {
+	assert.Equal(t, 401, testSrv.GET(importPath(uuid.NewString())).Code)
+	assert.Equal(t, 401, testSrv.GET(importPath(uuid.NewString())+"/"+uuid.NewString()+"/refs").Code)
+}
+
+func TestImport_List_Forbidden(t *testing.T) {
+	s := newImportSolution(t)
+	other := newImportSolution(t)
+	assert.Equal(t, 403, testSrv.GET(importPath(s.id), userHeader()).Code)
+	assert.Equal(t, 403, testSrv.GET(importPath(s.id), other.svc).Code)
+	assert.Equal(t, 403, testSrv.GET(importPath(s.id)+"/"+uuid.NewString()+"/refs", other.svc).Code)
+}
+
+func TestImport_List_InvalidPayload(t *testing.T) {
+	s := newImportSolution(t)
+	w := testSrv.GET(importPath(s.id)+"?status=hapus", s.svc)
+	assert.True(t, w.Code == 400 || w.Code == 422, w.Body.String())
+	w = testSrv.GET(importPath(s.id)+"/"+uuid.NewString()+"/refs?entity_type=plan", s.svc)
+	assert.True(t, w.Code == 400 || w.Code == 422, w.Body.String())
+}
+
+func TestImport_List_Success(t *testing.T) {
+	s := newImportSolution(t)
+	a := mustImport(t, s, importBundle(t, "valid/minimal.json", nil), 201)
+	b := mustImport(t, s, importBundle(t, "valid/minimal.json", nil), 201)
+	mustImportAction(t, s, a.ImportID, "complete", s.svc, 200)
+
+	var resp struct {
+		Data []struct {
+			ImportID  string `json:"import_id"`
+			Status    string `json:"status"`
+			CompanyID string `json:"company_id"`
+			Run       int    `json:"run"`
+		} `json:"data"`
+		Meta struct {
+			Total int64 `json:"total"`
+		} `json:"meta"`
+	}
+	w := testSrv.GET(importPath(s.id), s.svc)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, int64(2), resp.Meta.Total)
+	require.Len(t, resp.Data, 2)
+	assert.Equal(t, b.ImportID, resp.Data[0].ImportID, "terbaru lebih dulu")
+	assert.Equal(t, 1, resp.Data[0].Run)
+
+	w = testSrv.GET(importPath(s.id)+"?status=completed", adminHeader())
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, int64(1), resp.Meta.Total)
+	assert.Equal(t, a.ImportID, resp.Data[0].ImportID)
+
+	w = testSrv.GET(importPath(s.id)+"?company_id="+b.CompanyID, s.svc)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Len(t, resp.Data, 1)
+	assert.Equal(t, b.ImportID, resp.Data[0].ImportID)
+}
+
+func TestImport_Refs_NotFound(t *testing.T) {
+	s := newImportSolution(t)
+	assert.Equal(t, 404, testSrv.GET(importPath(s.id)+"/"+uuid.NewString()+"/refs", s.svc).Code)
+}
+
+func TestImport_Refs_Success(t *testing.T) {
+	s := newImportSolution(t)
+	_, raw := fullBundle(t)
+	first := mustImport(t, s, raw, 201)
+
+	type refItem struct {
+		EntityType  string `json:"entity_type"`
+		ExternalRef string `json:"external_ref"`
+		PlatformID  string `json:"platform_id"`
+		Origin      string `json:"origin"`
+	}
+	var resp struct {
+		Data []refItem `json:"data"`
+		Meta struct {
+			Total      int64 `json:"total"`
+			TotalPages int64 `json:"total_pages"`
+		} `json:"meta"`
+	}
+	base := importPath(s.id) + "/" + first.ImportID + "/refs"
+	w := testSrv.GET(base, s.svc)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, int64(countRows(t, `SELECT COUNT(*) FROM external_refs WHERE import_id = $1`, first.ImportID)), resp.Meta.Total)
+	assert.Equal(t, int64(len(resp.Data)), resp.Meta.Total)
+
+	w = testSrv.GET(base+"?entity_type=user&limit=2", s.svc)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, int64(5), resp.Meta.Total)
+	assert.Equal(t, int64(3), resp.Meta.TotalPages)
+	require.Len(t, resp.Data, 2)
+	for _, it := range resp.Data {
+		assert.Equal(t, "user", it.EntityType)
+		assert.Equal(t, "created", it.Origin)
+		assert.Equal(t, first.Refs.Users[it.ExternalRef], it.PlatformID)
+	}
+
+	w = testSrv.GET(base+"?entity_type=assignment", adminHeader())
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	assert.Equal(t, int64(4), resp.Meta.Total)
+}
