@@ -153,7 +153,7 @@
     {
       "file": "invalid/ref_duplicate.json",
       "stage": "validator",
-      "path": "branches[1].ref",
+      "path": "branches[2].ref",
       "code": "REF_DUPLICATE"
     },
     {

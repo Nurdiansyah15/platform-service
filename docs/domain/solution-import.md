@@ -1,6 +1,6 @@
 # Impor Company dari Solution Standalone
 
-> **Status: kontrak (F0).** Belum diimplementasikan. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
+> **Status: kontrak (F0) + decoder dan validator (F1).** Endpoint belum ada. Endpoint, tabel, dan kode galat di bawah adalah kontrak yang akan dibangun di fase F1–F9 [plan impor](../plan/solution-import.md). Perubahan kontrak sebelum implementasi dicatat di sini dan di skema.
 
 Company yang sudah berjalan di solution standalone (cabang, user, role, password sendiri) dipindah ke platform dalam **satu bundle per company**. Setelah pindah, platform menjadi sumber kebenaran dan solution mencerminkan data lewat webhook dan `GET /events`, sama seperti company yang dibuat di console.
 
@@ -100,7 +100,7 @@ Per path (`errors[].code`):
 
 Peringatan (tidak menolak, ada di respons sukses): `IMPORT_USER_EXISTING_INVITED`, `IMPORT_BRANCH_MATCHED`, `IMPORT_FIELD_IGNORED`, `IMPORT_PLATFORM_CHANGED_KEPT`, `IMPORT_ENTITY_MISSING_KEPT`.
 
-Setiap kode adalah key terjemahan di `locales/{en,id}.json`.
+Kode per path diterjemahkan dengan key `import.<KODE>` di `locales/{en,id}.json`; galat tingkat request memakai kode domain `DOMAIN_SOLUTION_IMPORT_*` yang dipetakan ke `IMPORT_*` di API. Kode di bundle yang ditolak decoder dan validator diperiksa terhadap seluruh fixture (`internal/domain/solutionimport`).
 
 ## Akun dan password
 

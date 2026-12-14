@@ -1,6 +1,6 @@
 # Plan Impor Solution Standalone ke Platform
 
-Status: **F0 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md)); F1–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
+Status: **F0–F1 selesai 2026-12-14** (kontrak: [domain](../domain/solution-import.md), [skema](../reference/import-bundle.v1.schema.json), [fixture](../../internal/testhelper/fixtures/import/README.md), kode `internal/domain/solutionimport`); F2–F9 belum, fase di bagian 8 · Cakupan: platform-service saja · Dasar: platform `main` `5ddc30b`
 
 Arah sebaliknya dari init yang sudah ada. Selama ini company **lahir di platform** (console), lalu solution membuat salinannya saat pertama dibuka (POS: `PlatformCompanyProvisioner`, plan [ERP-POS](erp-pos-integration.md) A4; HR: pemetaan company → tenant). Plan ini menangani kasus sebaliknya: company yang **sudah berjalan di solution standalone** (POS Web, POS Local, HR lama, solution berikutnya) dengan cabang, user, role, dan password sendiri, lalu **dipindah ke platform**. Setelah pindah, platform menjadi sumber kebenaran dan solution kembali ke pola cermin yang sudah ada.
 
@@ -411,6 +411,14 @@ Tujuan: semua yang bisa diputuskan **tanpa DB** ditolak di sini, dengan path dan
 | F1.3 | Bentuk kanonik + `Hash()` (SHA-256 dari JSON terurut setelah normalisasi; urutan array dipertahankan kecuali yang tidak bermakna: `owners`, `active_branches` diurutkan) | `valueobject/bundle_hash.go` |
 | F1.4 | `service.BundleValidator.Validate(b) []FieldError`: ref unik per jenis, rujukan internal (owner, assignment → user/role/branch), identifier minimal satu + normalisasi lewat `user/service.Identifiers` + duplikat pasca-normalisasi, format bcrypt (prefix `$2a$/$2b$/$2y$`, cost 4–31, panjang 60), owner `active`, assignment hanya untuk user `active`/`suspended`, aturan periode langganan. Galat diurutkan path | `internal/domain/solutionimport/service/bundle_validator.go` |
 | F1.5 | Turunan ref penugasan deterministik (`user_ref|role|scope_values` terurut) | `valueobject/assignment_ref.go` |
+
+**Hasil F1 (2026-12-14):** `internal/domain/solutionimport/{constant,valueobject,service}`, `internal/testhelper/import_fixtures.go`, terjemahan `DOMAIN_SOLUTION_IMPORT_*` dan `import.<KODE>` di `locales/{en,id}.json`, `golang.org/x/text` menjadi dependensi langsung.
+
+- Decoder membangun pohon dari token JSON (kunci ganda terdeteksi; angka tetap `json.Number`), lalu memeriksa aturan skema dan mengumpulkan semua galat dengan path persis. Nilai berpola (code, slug, uuid, zona waktu) harus persis tanpa normalisasi; teks bebas di-trim + NFC dan ditolak bila berisi karakter kontrol C0/DEL/C1. Galat tingkat request: `MALFORMED` (sintaks, data sesudah objek, kedalaman > 16), `SCHEMA_UNSUPPORTED` (juga untuk versi berupa angka), `TOO_LARGE` (body > 10 MiB atau bagian utama melewati batas, diperiksa sebelum isi).
+- Validator memakai value object user (`NewEmail`, `NewPhone`, `NewUsername`) sehingga duplikat dihitung setelah normalisasi yang sama dengan login. Kelengkapan `scope_values` diperiksa untuk role di bundle; role `system_code` diserahkan ke F3. Aturan periode disamakan dengan entity subscription: untuk `active`, `trial_ends_at` (trial yang sudah terpakai) boleh kapan pun.
+- `Bundle.Hash()` (kanonik: hasil decode, `owners`/`active_branches` diurutkan) dan `Assignment.AssignmentRef()` (label tidak ikut, nilai custom di-escape).
+- Fixture `ref_duplicate` diperbaiki agar tidak memutus rujukan lain (duplikat kini di `branches[2].ref`).
+- Test: 4 + 44 fixture lewat manifest (setiap fixture tidak sah menghasilkan tepat satu galat yang diharapkan), normalisasi, galat terkumpul dan urutan path alami, galat tingkat request, hash kanonik, ref penugasan, hash `$2y$`/`$2a$`/`$2b$` dibaca `bcrypt` Go, semua kode punya terjemahan, kode di manifest dikenal. Coverage: constant 100 %, service 97,6 %, valueobject 91,6 %. `go vet` bersih; `make dev-lint` hanya melaporkan temuan lama di `solution_branch_usecase.go:119`.
 
 Test: table-driven yang memuat **setiap** fixture F0.4 (`valid/*` tanpa galat, `invalid/<code>.json` menghasilkan tepat kode itu); hash stabil terhadap urutan kunci objek dan spasi; `bcrypt.CompareHashAndPassword` membaca hash `$2y$` dari Laravel (fixture hash dibuat `password_hash()` PHP / `htpasswd -B`, tanpa data nyata). Selesai bila: semua fixture lulus, coverage paket ≥ 90 %.
 
