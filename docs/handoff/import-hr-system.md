@@ -6,7 +6,7 @@ Dokumen ini menjelaskan cara memindah **tenant HR yang sudah berjalan sebelum in
 
 ## 1. Ringkasan
 
-- Platform sudah siap: endpoint impor, dry run, `complete`/`revert`, tab Impor di console, dan uji kontrak (F0–F9 [plan impor](../plan/solution-import.md)). Sisi HR **sudah diimplementasikan (2026-12-14, belum di-commit di HR)**: `cmd/platform-import` + target `make {dev,pdev,staging}-import-*`, runbook `HR-SYSTEM-API-DEV-PLATFORM/docs/platform-import.md`.
+- Platform sudah siap: endpoint impor, dry run, `complete`/`revert`, tab Impor di console, dan uji kontrak (F0–F9 [plan impor](../plan/solution-import.md)). Sisi HR **sudah diimplementasikan (2026-12-14, belum di-commit di HR)**: `cmd/platform-import` + target `make {dev,pdev,staging}-import-*`, runbook `HR-SYSTEM-API-DEV-PLATFORM/docs/integrations/platform-import.md`.
 - Satu tenant HR = satu **bundle** JSON = satu request. Platform memvalidasi seluruh bundle lalu menulis dalam satu transaksi; gagal = tidak ada yang tertulis.
 - **Password lama tetap berlaku.** Hash Argon2id HR (`$argon2id$v=19$m=65536,t=3,p=2$…`) diterima platform apa adanya sejak 2026-12-14. User login dengan password lamanya, dan password berikutnya disimpan bcrypt oleh platform.
 - **HR wajib menautkan tenant lama ke company hasil impor sebelum login SSO pertama.** `ProvisionPlatformTenantUseCase.EnsureTenant` sekarang selalu membuat tenant baru untuk company platform yang belum dikenal; tanpa penautan, user hasil impor akan masuk ke tenant kosong.
