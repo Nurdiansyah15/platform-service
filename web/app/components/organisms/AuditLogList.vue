@@ -6,7 +6,7 @@ const props = defineProps<{ path: string | null; admin?: boolean }>()
 
 const action = ref<string | undefined>(undefined)
 const list = useListQuery<AuditLogResponse>(() => props.path, { filters: { action }, syncUrl: true })
-const groups = computed(() => (props.admin ? AUDIT_ADMIN_GROUPS : AUDIT_GROUPS))
+const groups = computed(() => auditGroups(props.admin))
 const selected = ref<AuditLogResponse | null>(null)
 
 const rows = computed<[string, string | null][]>(() => {

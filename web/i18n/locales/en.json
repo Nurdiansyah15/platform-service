@@ -1,0 +1,213 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "close": "Close",
+    "back": "Back",
+    "search": "Search",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "locale": {
+    "label": "Language"
+  },
+  "format": {
+    "justNow": "just now"
+  },
+  "error": {
+    "network": "Unable to reach the server.",
+    "generic": "Something went wrong. Please try again.",
+    "unprocessable": "The request could not be processed.",
+    "usageExceeds": "Current usage exceeds the plan limits."
+  },
+  "status": {
+    "all": "All statuses",
+    "active": "Active",
+    "invited": "Invited",
+    "inactive": "Inactive",
+    "suspended": "Suspended",
+    "closed": "Closed",
+    "revoked": "Revoked",
+    "disabled": "Disabled",
+    "pending": "Queued",
+    "success": "Delivered",
+    "failed": "Failed, will retry",
+    "dead": "Failed",
+    "trialing": "Trial",
+    "past_due": "Past due",
+    "canceled": "Canceled",
+    "expired": "Expired",
+    "waiting": "Waiting",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "deprecated": "Deprecated",
+    "applied": "Applied",
+    "completed": "Completed",
+    "reverted": "Reverted"
+  },
+  "audit": {
+    "action": {
+      "auth": {
+        "login": "Login",
+        "sso_login": "Login via SSO",
+        "login_failed": "Login failed",
+        "login_locked": "Login rejected (locked)",
+        "refresh_token_reused": "Refresh token reused",
+        "client_failed": "Invalid client credentials"
+      },
+      "access": {
+        "denied": "Access denied"
+      },
+      "user": {
+        "created": "Account created",
+        "status_changed": "Account status changed",
+        "platform_admin_changed": "Platform admin rights changed",
+        "password_changed": "Password changed",
+        "password_check_failed": "Wrong current password",
+        "password_reset_issued": "Password reset link issued",
+        "activation_issued": "Activation link issued",
+        "identifiers_changed": "Account login changed",
+        "email_change_requested": "Email change requested",
+        "email_verified": "Email verified",
+        "sessions_revoked": "Sessions revoked"
+      },
+      "company": {
+        "created": "Company created",
+        "updated": "Company updated"
+      },
+      "branch": {
+        "created": "Branch created",
+        "updated": "Branch updated",
+        "deleted": "Branch deleted"
+      },
+      "company_member": {
+        "added": "Member added / invited",
+        "updated": "Member status changed",
+        "removed": "Member removed"
+      },
+      "role": {
+        "created": "Role created",
+        "updated": "Role updated",
+        "deleted": "Role deleted",
+        "permissions_changed": "Role permissions changed"
+      },
+      "role_assignment": {
+        "created": "Role assigned",
+        "deleted": "Role unassigned"
+      },
+      "subscription": {
+        "created": "Subscription created",
+        "updated": "Subscription terms changed",
+        "renewed": "Subscription renewed",
+        "plan_changed": "Plan changed",
+        "status_changed": "Subscription status changed"
+      },
+      "subscription_addon": {
+        "added": "Add-on added",
+        "updated": "Add-on quantity changed",
+        "removed": "Add-on removed"
+      },
+      "client": {
+        "created": "Client created",
+        "updated": "Client updated",
+        "revoked": "Client revoked",
+        "secret_rotated": "Client secret rotated"
+      },
+      "solution": {
+        "created": "Solution created",
+        "updated": "Solution updated",
+        "access_mode_changed": "Solution access mode changed",
+        "companies_enrolled": "Companies enrolled in a plan"
+      },
+      "webhook_endpoint": {
+        "created": "Webhook created",
+        "updated": "Webhook updated",
+        "deleted": "Webhook deleted",
+        "secret_rotated": "Webhook secret rotated",
+        "delivery_retried": "Webhook delivery retried"
+      },
+      "plan": {
+        "created": "Plan created",
+        "updated": "Plan updated",
+        "archived": "Plan archived",
+        "benefits_changed": "Plan benefits changed",
+        "applied": "Plan benefits applied to subscriptions"
+      },
+      "addon": {
+        "created": "Add-on created",
+        "updated": "Add-on updated",
+        "archived": "Add-on archived",
+        "benefits_changed": "Add-on benefits changed"
+      },
+      "benefit": {
+        "created": "Benefit created",
+        "updated": "Benefit updated",
+        "catalog_synced": "Benefit catalog synced"
+      },
+      "entitlement_override": {
+        "set": "Benefit adjustment set",
+        "removed": "Benefit adjustment removed"
+      },
+      "plan_request": {
+        "created": "Plan requested",
+        "approved": "Plan request approved",
+        "rejected": "Plan request rejected",
+        "canceled": "Plan request withdrawn"
+      }
+    },
+    "actor": {
+      "user": "User",
+      "admin": "Platform admin",
+      "service": "Application",
+      "system": "System",
+      "anonymous": "Not signed in"
+    },
+    "group": {
+      "all": "All actions",
+      "auth": "Login & sessions",
+      "access": "Access denied",
+      "user": "Accounts",
+      "company_member": "Members",
+      "role": "Roles",
+      "role_assignment": "Role assignments",
+      "company": "Company",
+      "branch": "Branches",
+      "subscription": "Subscriptions",
+      "plan_request": "Plan requests",
+      "client": "Clients",
+      "solution": "Solutions",
+      "webhook_endpoint": "Webhooks",
+      "plan": "Plans",
+      "addon": "Add-ons",
+      "benefit": "Benefits",
+      "entitlement_override": "Benefit adjustments"
+    }
+  },
+  "catalog": {
+    "perMonth": "per month",
+    "perYear": "per year",
+    "perMonths": "per {months} months",
+    "unlimited": "Unlimited",
+    "usageExceeds": "{benefit}: used {used}, limit {limit}"
+  },
+  "permission": {
+    "otherGroup": "Other"
+  },
+  "identifier": {
+    "required": "Fill in at least one: email, phone, or username",
+    "emailInvalid": "Invalid email format",
+    "phoneInvalid": "Invalid phone number",
+    "usernameInvalid": "3–50 characters, starting with a letter; only letters, digits, dots, _ or -"
+  },
+  "userMenu": {
+    "platformAdmin": "Platform admin",
+    "backHome": "Back to home",
+    "manageCompany": "Manage company",
+    "profile": "Profile",
+    "invitations": "Invitations",
+    "logout": "Sign out"
+  }
+}

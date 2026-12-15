@@ -57,7 +57,7 @@ export function groupPermissions<T extends GroupablePermission>(items: T[]): Per
     }
     const prefix = /^[^.:]+[.:]/.test(p.code) ? p.code.split(/[.:]/)[0]! : OTHER
     const view = fallback.get(prefix)
-      ?? { key: `p:${prefix}`, label: prefix.charAt(0).toUpperCase() + prefix.slice(1), defined: false, depth: 0, items: [], children: [] }
+      ?? { key: `p:${prefix}`, label: prefix === OTHER ? tr('permission.otherGroup') : prefix.charAt(0).toUpperCase() + prefix.slice(1), defined: false, depth: 0, items: [], children: [] }
     view.items.push(p)
     fallback.set(prefix, view)
   }

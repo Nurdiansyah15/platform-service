@@ -517,6 +517,14 @@ Pola sama: usecase + handler + handler test wajib.
 - ~~GATE-SUBSCRIPTION~~ — diganti [gate langganan](domain/catalog-subscription.md#gate-langganan) per solution (2026-12-01, [plan S6](plan/subscription.md#s6--gate-per-solution)).
 - **Implementasi `KeyStore` produksi** (KMS / Vault) — dev & test memakai file lokal / fake.
 
+### Console dua bahasa ([plan](plan/console-i18n.md))
+- [x] I1 — Fondasi: `@nuxtjs/i18n`, pemilih bahasa, `Accept-Language` mengikuti bahasa aktif, util label & format, pemeriksa key (2026-12-15)
+- [ ] I2 — Kerangka dan halaman akun
+- [ ] I3 — Kelola company
+- [ ] I4 — Platform admin
+- [ ] I5 — Preferensi bahasa di akun (`users.locale`, email memakai bahasa penerima)
+- [ ] I6 — Verifikasi
+
 ### Endpoint pembantu UI console (bukan spec)
 - [x] `GET /companies/{companyId}/member-candidates?search=` — cari user terdaftar untuk ditambahkan sebagai member (min. 3 karakter, maks. 10 hasil, field minimal)
 - [x] `GET /companies/{companyId}/summary` — jumlah member/branch/custom role/assignment

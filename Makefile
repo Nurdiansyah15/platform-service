@@ -1,4 +1,4 @@
-.PHONY: help dev-up dev-down dev-logs dev-ps dev-restart dev-migrate dev-migrate-create dev-seed dev-shell dev-build dev-web dev-web-install dev-web-serve dev-web-build dev-web-typecheck dev-test dev-test-unit dev-test-handler dev-test-integration dev-swagger dev-lint
+.PHONY: help dev-up dev-down dev-logs dev-ps dev-restart dev-migrate dev-migrate-create dev-seed dev-shell dev-build dev-web dev-web-install dev-web-serve dev-web-build dev-web-typecheck dev-web-i18n-check dev-test dev-test-unit dev-test-handler dev-test-integration dev-swagger dev-lint
 
 # Lewat `sudo make`, id -u = 0; pakai UID pemanggil asli agar file di bind mount tidak root-owned.
 DEV_UID       ?= $(or $(SUDO_UID),$(shell id -u))
@@ -35,6 +35,7 @@ help:
 	@echo "    make dev-web-serve             bun dev (foreground, port di-publish)"
 	@echo "    make dev-web-build             bun build"
 	@echo "    make dev-web-typecheck         Vue typecheck"
+	@echo "    make dev-web-i18n-check        Paritas & pemakaian key terjemahan (id/en)"
 	@echo ""
 	@echo "  Quality (container toolbox; testcontainers lewat socket Docker host):"
 	@echo "    make dev-test                  Semua test"
@@ -102,6 +103,9 @@ dev-web-build:
 
 dev-web-typecheck:
 	$(WEB_BUN) run typecheck
+
+dev-web-i18n-check:
+	$(WEB_BUN) run i18n:check
 
 # ── Quality (container toolbox) ───────────────────────────────────────────────
 dev-test:

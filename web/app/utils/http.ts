@@ -14,7 +14,7 @@ export function toAppError(err: unknown): AppError {
   const status = e?.response?.status ?? 0
   const body = e?.data
   const fields: Record<string, string> = {}
-  let message = status === 0 ? 'Tidak dapat terhubung ke server.' : 'Terjadi kesalahan. Coba lagi.'
+  let message = status === 0 ? tr('error.network') : tr('error.generic')
 
   if (body) {
     if (typeof body.errors === 'string') {
@@ -27,12 +27,12 @@ export function toAppError(err: unknown): AppError {
       const first = Object.values(fields)[0]
       if (first) message = first
     } else if (body.error_code) {
-      message = 'Permintaan tidak dapat diproses.'
+      message = tr('error.unprocessable')
     }
   }
 
   const details = typeof body?.errors === 'object' ? body.errors : undefined
-  if (details && 'benefits' in details) message = 'Pemakaian saat ini melebihi batas plan.'
+  if (details && 'benefits' in details) message = tr('error.usageExceeds')
   return { status, code: body?.error_code ?? 'UNKNOWN', message, fields, details }
 }
 
@@ -57,8 +57,8 @@ export async function apiFetch<T = unknown>(
       body: opts.body as Record<string, unknown> | undefined,
       query: opts.query,
       headers: {
-        // Pesan error API diterjemahkan sesuai bahasa ini (locales/id.json).
-        'Accept-Language': 'id',
+        // Pesan error API (dan email yang dipicu request ini) mengikuti bahasa aktif console.
+        'Accept-Language': activeLocale(),
         ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}),
         ...(opts.headers ?? {}),
       },

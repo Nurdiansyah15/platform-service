@@ -21,12 +21,12 @@ export function validateIdentifiers(f: IdentifierForm): { name: string; message:
   const email = f.email.trim()
   const phone = f.phone.trim()
   const username = f.username.trim()
-  if (!email && !phone && !username) return [{ name: 'email', message: 'Isi minimal satu: email, telepon, atau username' }]
+  if (!email && !phone && !username) return [{ name: 'email', message: tr('identifier.required') }]
   const errors: { name: string; message: string }[] = []
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) errors.push({ name: 'email', message: 'Format email tidak valid' })
-  if (phone && !/^[+(]?[\d\s().-]{8,20}$/.test(phone)) errors.push({ name: 'phone', message: 'Nomor telepon tidak valid' })
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) errors.push({ name: 'email', message: tr('identifier.emailInvalid') })
+  if (phone && !/^[+(]?[\d\s().-]{8,20}$/.test(phone)) errors.push({ name: 'phone', message: tr('identifier.phoneInvalid') })
   if (username && !/^[a-z][a-z0-9._-]{2,49}$/i.test(username)) {
-    errors.push({ name: 'username', message: '3–50 karakter, diawali huruf; hanya huruf, angka, titik, _ atau -' })
+    errors.push({ name: 'username', message: tr('identifier.usernameInvalid') })
   }
   return errors
 }

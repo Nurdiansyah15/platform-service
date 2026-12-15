@@ -1,5 +1,8 @@
 <template>
-  <div class="flex min-h-dvh items-center justify-center bg-canvas p-4">
+  <div class="relative flex min-h-dvh items-center justify-center bg-canvas p-4">
+    <div class="absolute top-4 right-4">
+      <LocaleSwitcher />
+    </div>
     <div class="w-full max-w-md">
       <div class="mb-8 flex justify-center">
         <BrandLogo />

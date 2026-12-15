@@ -1,0 +1,213 @@
+{
+  "common": {
+    "save": "Simpan",
+    "cancel": "Batal",
+    "delete": "Hapus",
+    "edit": "Ubah",
+    "create": "Buat",
+    "close": "Tutup",
+    "back": "Kembali",
+    "search": "Cari",
+    "yes": "Ya",
+    "no": "Tidak"
+  },
+  "locale": {
+    "label": "Bahasa"
+  },
+  "format": {
+    "justNow": "baru saja"
+  },
+  "error": {
+    "network": "Tidak dapat terhubung ke server.",
+    "generic": "Terjadi kesalahan. Coba lagi.",
+    "unprocessable": "Permintaan tidak dapat diproses.",
+    "usageExceeds": "Pemakaian saat ini melebihi batas plan."
+  },
+  "status": {
+    "all": "Semua status",
+    "active": "Aktif",
+    "invited": "Diundang",
+    "inactive": "Nonaktif",
+    "suspended": "Ditangguhkan",
+    "closed": "Ditutup",
+    "revoked": "Dicabut",
+    "disabled": "Dimatikan",
+    "pending": "Antre",
+    "success": "Terkirim",
+    "failed": "Gagal, akan diulang",
+    "dead": "Gagal",
+    "trialing": "Uji coba",
+    "past_due": "Lewat periode",
+    "canceled": "Dibatalkan",
+    "expired": "Berakhir",
+    "waiting": "Menunggu",
+    "approved": "Disetujui",
+    "rejected": "Ditolak",
+    "deprecated": "Usang",
+    "applied": "Diterapkan",
+    "completed": "Selesai",
+    "reverted": "Di-revert"
+  },
+  "audit": {
+    "action": {
+      "auth": {
+        "login": "Login",
+        "sso_login": "Login lewat SSO",
+        "login_failed": "Login gagal",
+        "login_locked": "Login ditolak (terkunci)",
+        "refresh_token_reused": "Refresh token dipakai ulang",
+        "client_failed": "Kredensial client salah"
+      },
+      "access": {
+        "denied": "Akses ditolak"
+      },
+      "user": {
+        "created": "Akun dibuat",
+        "status_changed": "Status akun diubah",
+        "platform_admin_changed": "Hak platform admin diubah",
+        "password_changed": "Password diubah",
+        "password_check_failed": "Password lama salah",
+        "password_reset_issued": "Tautan reset password dibuat",
+        "activation_issued": "Tautan aktivasi dibuat",
+        "identifiers_changed": "Login akun diubah",
+        "email_change_requested": "Ganti email diminta",
+        "email_verified": "Email diverifikasi",
+        "sessions_revoked": "Sesi dicabut"
+      },
+      "company": {
+        "created": "Company dibuat",
+        "updated": "Company diubah"
+      },
+      "branch": {
+        "created": "Cabang dibuat",
+        "updated": "Cabang diubah",
+        "deleted": "Cabang dihapus"
+      },
+      "company_member": {
+        "added": "Anggota ditambahkan / diundang",
+        "updated": "Status anggota diubah",
+        "removed": "Anggota dikeluarkan"
+      },
+      "role": {
+        "created": "Role dibuat",
+        "updated": "Role diubah",
+        "deleted": "Role dihapus",
+        "permissions_changed": "Permission role diubah"
+      },
+      "role_assignment": {
+        "created": "Role diberikan",
+        "deleted": "Role dicabut"
+      },
+      "subscription": {
+        "created": "Subscription dibuat",
+        "updated": "Ketentuan subscription diubah",
+        "renewed": "Subscription diperpanjang",
+        "plan_changed": "Plan diubah",
+        "status_changed": "Status subscription diubah"
+      },
+      "subscription_addon": {
+        "added": "Add-on ditambahkan",
+        "updated": "Jumlah add-on diubah",
+        "removed": "Add-on dilepas"
+      },
+      "client": {
+        "created": "Client dibuat",
+        "updated": "Client diubah",
+        "revoked": "Client dicabut",
+        "secret_rotated": "Secret client diganti"
+      },
+      "solution": {
+        "created": "Solution dibuat",
+        "updated": "Solution diubah",
+        "access_mode_changed": "Mode akses solution diubah",
+        "companies_enrolled": "Company didaftarkan ke plan"
+      },
+      "webhook_endpoint": {
+        "created": "Webhook dibuat",
+        "updated": "Webhook diubah",
+        "deleted": "Webhook dihapus",
+        "secret_rotated": "Secret webhook diganti",
+        "delivery_retried": "Pengiriman webhook diulang"
+      },
+      "plan": {
+        "created": "Plan dibuat",
+        "updated": "Plan diubah",
+        "archived": "Plan diarsipkan",
+        "benefits_changed": "Benefit plan diubah",
+        "applied": "Benefit plan diterapkan ke langganan"
+      },
+      "addon": {
+        "created": "Add-on dibuat",
+        "updated": "Add-on diubah",
+        "archived": "Add-on diarsipkan",
+        "benefits_changed": "Benefit add-on diubah"
+      },
+      "benefit": {
+        "created": "Benefit dibuat",
+        "updated": "Benefit diubah",
+        "catalog_synced": "Katalog benefit diselaraskan"
+      },
+      "entitlement_override": {
+        "set": "Penyesuaian benefit dipasang",
+        "removed": "Penyesuaian benefit dilepas"
+      },
+      "plan_request": {
+        "created": "Plan diajukan",
+        "approved": "Pengajuan plan disetujui",
+        "rejected": "Pengajuan plan ditolak",
+        "canceled": "Pengajuan plan ditarik"
+      }
+    },
+    "actor": {
+      "user": "User",
+      "admin": "Platform admin",
+      "service": "Aplikasi",
+      "system": "Sistem",
+      "anonymous": "Belum login"
+    },
+    "group": {
+      "all": "Semua aksi",
+      "auth": "Login & sesi",
+      "access": "Akses ditolak",
+      "user": "Akun",
+      "company_member": "Anggota",
+      "role": "Role",
+      "role_assignment": "Pemberian role",
+      "company": "Company",
+      "branch": "Cabang",
+      "subscription": "Langganan",
+      "plan_request": "Pengajuan plan",
+      "client": "Client",
+      "solution": "Solution",
+      "webhook_endpoint": "Webhook",
+      "plan": "Plan",
+      "addon": "Add-on",
+      "benefit": "Benefit",
+      "entitlement_override": "Penyesuaian benefit"
+    }
+  },
+  "catalog": {
+    "perMonth": "per bulan",
+    "perYear": "per tahun",
+    "perMonths": "per {months} bulan",
+    "unlimited": "Tak terbatas",
+    "usageExceeds": "{benefit}: terpakai {used}, batas {limit}"
+  },
+  "permission": {
+    "otherGroup": "Lainnya"
+  },
+  "identifier": {
+    "required": "Isi minimal satu: email, telepon, atau username",
+    "emailInvalid": "Format email tidak valid",
+    "phoneInvalid": "Nomor telepon tidak valid",
+    "usernameInvalid": "3–50 karakter, diawali huruf; hanya huruf, angka, titik, _ atau -"
+  },
+  "userMenu": {
+    "platformAdmin": "Platform admin",
+    "backHome": "Kembali ke beranda",
+    "manageCompany": "Kelola company",
+    "profile": "Profil",
+    "invitations": "Undangan",
+    "logout": "Keluar"
+  }
+}

@@ -1,21 +1,21 @@
 import type { BenefitResponse } from '~/types/api'
 
 export function formatPrice(price: string, currency: string): string {
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(price))
+  return new Intl.NumberFormat(intlLocale(), { style: 'currency', currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(price))
 }
 
 export function cycleLabel(months: number): string {
-  if (months === 1) return 'per bulan'
-  if (months === 12) return 'per tahun'
-  return `per ${months} bulan`
+  if (months === 1) return tr('catalog.perMonth')
+  if (months === 12) return tr('catalog.perYear')
+  return tr('catalog.perMonths', { months })
 }
 
 /** Nilai benefit untuk ditampilkan; undefined / null = tidak diberikan. */
 export function benefitValueLabel(value: unknown, b?: Pick<BenefitResponse, 'unit'>): string {
   if (value === undefined || value === null) return '—'
-  if (value === true) return 'Ya'
-  if (value === false) return 'Tidak'
-  if (value === -1) return 'Tak terbatas'
+  if (value === true) return tr('common.yes')
+  if (value === false) return tr('common.no')
+  if (value === -1) return tr('catalog.unlimited')
   if (typeof value === 'object') return JSON.stringify(value)
   return b?.unit ? `${value} ${b.unit}` : String(value)
 }
@@ -27,5 +27,5 @@ export function usageExceedsOf(err: unknown): { benefit: string, used: string, l
 }
 
 export function usageExceedsText(items: { benefit: string, used: string, limit: string }[]): string {
-  return items.map(i => `${i.benefit}: terpakai ${i.used}, batas ${i.limit}`).join('; ')
+  return items.map(i => tr('catalog.usageExceeds', i)).join('; ')
 }

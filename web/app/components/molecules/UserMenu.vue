@@ -3,8 +3,10 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 
 // Menu akun (avatar, nama, keterangan) di pojok kanan atas header (AppPage & layout hub).
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
+const appLocale = useAppLocale()
 const perms = useCompanyPermissions(() => auth.activeCompanyId)
 
 async function logout() {
@@ -13,7 +15,7 @@ async function logout() {
 }
 
 const role = computed(() => {
-  if (auth.isPlatformAdmin) return 'Platform admin'
+  if (auth.isPlatformAdmin) return t('userMenu.platformAdmin')
   return auth.activeCompany?.name ?? identifierOf(auth.user)
 })
 
@@ -22,20 +24,30 @@ const companyItems = computed<DropdownMenuItem[]>(() => {
   const cid = auth.activeCompanyId
   if (!cid) return []
   if (route.path.startsWith(`/companies/${cid}`)) {
-    return [{ label: 'Kembali ke beranda', icon: 'i-lucide-house', to: '/' }]
+    return [{ label: t('userMenu.backHome'), icon: 'i-lucide-house', to: '/' }]
   }
   if (!perms.canManage.value) return []
-  return [{ label: 'Kelola company', icon: 'i-lucide-building-2', to: `/companies/${cid}` }]
+  return [{ label: t('userMenu.manageCompany'), icon: 'i-lucide-building-2', to: `/companies/${cid}` }]
 })
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: 'label', label: auth.user?.name ?? '', description: identifierOf(auth.user), avatar: { text: initials(auth.user?.name) } }],
   ...(companyItems.value.length ? [companyItems.value] : []),
   [
-    { label: 'Profil', icon: 'i-lucide-user-round', to: '/profile' },
-    { label: 'Undangan', icon: 'i-lucide-mail-open', to: '/invitations' },
+    { label: t('userMenu.profile'), icon: 'i-lucide-user-round', to: '/profile' },
+    { label: t('userMenu.invitations'), icon: 'i-lucide-mail-open', to: '/invitations' },
+    {
+      label: t('locale.label'),
+      icon: 'i-lucide-languages',
+      children: appLocale.options.map(o => ({
+        label: o.label,
+        type: 'checkbox' as const,
+        checked: o.code === appLocale.locale.value,
+        onSelect: () => appLocale.setLocale(o.code),
+      })),
+    },
   ],
-  [{ label: 'Keluar', icon: 'i-lucide-log-out', color: 'error', onSelect: logout }],
+  [{ label: t('userMenu.logout'), icon: 'i-lucide-log-out', color: 'error', onSelect: logout }],
 ])
 </script>
 
