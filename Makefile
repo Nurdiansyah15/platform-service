@@ -161,7 +161,7 @@ dev-restore:
 # ── Produksi (docker-compose.prod.yml) ────────────────────────────────────────
 prod-check-env:
 	@[ -f .env.prod ] || { \
-		echo "File .env.prod belum ada. Jalankan: cp .env.prod.example .env.prod && chmod 600 .env.prod (lalu isi nilainya)"; \
+		echo "File .env.prod belum ada. Jalankan: cp .env.prod.example .env.prod && chmod 640 .env.prod (lalu isi nilainya)"; \
 		exit 1; \
 	}
 

@@ -109,7 +109,7 @@ Tidak ada reverse proxy di dalam compose; API dan console dipublikasikan langsun
 ### Instalasi awal
 
 ```bash
-cp .env.prod.example .env.prod && chmod 600 .env.prod   # isi seluruh nilai
+cp .env.prod.example .env.prod && chmod 640 .env.prod   # isi seluruh nilai
 make prod-up                          # membuat direktori data, build, dan menjalankan stack
 make prod-migrate
 make prod-seed                        # console-solution
