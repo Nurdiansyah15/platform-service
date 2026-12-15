@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Kartu KPI: tile ikon, label, nilai, keterangan.
 defineProps<{ label: string; value?: number | string | null; icon: string; to?: string; hint?: string }>()
+// Di script (bukan template) agar Nuxt mengubahnya menjadi import langsung.
+const NuxtLink = resolveComponent('NuxtLink')
 </script>
 
 <template>
   <component
-    :is="to ? resolveComponent('NuxtLink') : 'div'"
+    :is="to ? NuxtLink : 'div'"
     :to="to"
     class="flex items-start gap-3 rounded-lg border border-default bg-default p-4 transition"
     :class="to && 'hover:border-primary/50 hover:shadow-sm'"

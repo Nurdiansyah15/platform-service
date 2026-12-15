@@ -8,6 +8,8 @@ const props = withDefaults(defineProps<{
   to?: string
 }>(), { size: 'md', vendor: true, to: undefined })
 
+// Di script (bukan template) agar Nuxt mengubahnya menjadi import langsung.
+const NuxtLink = resolveComponent('NuxtLink')
 const brand = useBrand()
 const colorMode = useColorMode()
 const src = computed(() => (colorMode.value === 'dark' && brand.logoDark) || brand.logo)
@@ -21,7 +23,7 @@ const s = computed(() => sizes[props.size])
 </script>
 
 <template>
-  <component :is="to ? resolveComponent('NuxtLink') : 'div'" :to="to" class="inline-flex flex-col items-center">
+  <component :is="to ? NuxtLink : 'div'" :to="to" class="inline-flex flex-col items-center">
     <img v-if="src" :src="src" :alt="brand.name" :class="s.img" class="w-auto">
     <span v-else class="inline-flex items-center gap-2">
       <span class="flex shrink-0 items-center justify-center bg-primary text-inverted" :class="s.mark">
