@@ -2,6 +2,7 @@
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 import type { UpdateMeRequest, UpdateMeResponse } from '~/types/api'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const api = useApi()
 const toast = useToast()
@@ -17,11 +18,11 @@ const savingName = ref(false)
 const pw = reactive({ current: '', next: '', confirm: '' })
 const savingPassword = ref(false)
 
-const themes = [
-  { label: 'Terang', value: 'light', icon: 'i-lucide-sun' },
-  { label: 'Gelap', value: 'dark', icon: 'i-lucide-moon' },
-  { label: 'Sistem', value: 'system', icon: 'i-lucide-monitor' },
-]
+const themes = computed(() => [
+  { label: t('page.profile.appearance.light'), value: 'light', icon: 'i-lucide-sun' },
+  { label: t('page.profile.appearance.dark'), value: 'dark', icon: 'i-lucide-moon' },
+  { label: t('page.profile.appearance.system'), value: 'system', icon: 'i-lucide-monitor' },
+])
 
 async function update(body: UpdateMeRequest) {
   const res = await api.patch<UpdateMeResponse>('/api/v1/users/me', body)
@@ -51,7 +52,7 @@ async function saveEmail(e: FormSubmitEvent<typeof emailForm>) {
     emailForm.email = ''
     emailForm.password = ''
   } catch (err) {
-    toastError(err, 'Gagal meminta ganti email')
+    toastError(err, t('page.profile.emailChangeFailed'))
   } finally {
     savingEmail.value = false
   }
@@ -62,9 +63,9 @@ async function saveName(e: FormSubmitEvent<typeof profile>) {
   try {
     await update({ ...profileChanges(e.data) })
     Object.assign(profile, { phone: auth.user?.phone ?? '', username: auth.user?.username ?? '' })
-    toast.add({ title: 'Profil diperbarui', color: 'success' })
+    toast.add({ title: t('page.profile.updated'), color: 'success' })
   } catch (err) {
-    toastError(err, 'Gagal memperbarui profil')
+    toastError(err, t('page.profile.updateFailed'))
   } finally {
     savingName.value = false
   }
@@ -77,9 +78,9 @@ async function sendVerification() {
   verifying.value = true
   try {
     await api.post('/api/v1/users/me/email/verification')
-    toast.add({ title: 'Tautan verifikasi dikirim', description: 'Periksa email kamu.', color: 'success' })
+    toast.add({ title: t('page.profile.verificationSent'), description: t('page.profile.verificationSentDescription'), color: 'success' })
   } catch (err) {
-    toastError(err, 'Gagal mengirim verifikasi')
+    toastError(err, t('page.profile.verificationFailed'))
   } finally {
     verifying.value = false
   }
@@ -87,10 +88,10 @@ async function sendVerification() {
 
 function validatePw(s: typeof pw): FormError[] {
   const errors: FormError[] = []
-  if (!s.current) errors.push({ name: 'current', message: 'Wajib diisi' })
+  if (!s.current) errors.push({ name: 'current', message: t('common.required') })
   const weak = policy.check(s.next)
   if (weak) errors.push({ name: 'next', message: weak })
-  if (s.confirm !== s.next) errors.push({ name: 'confirm', message: 'Konfirmasi tidak sama' })
+  if (s.confirm !== s.next) errors.push({ name: 'confirm', message: t('page.auth.confirmMismatch') })
   return errors
 }
 
@@ -98,14 +99,14 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
   savingPassword.value = true
   try {
     await update({ password: e.data.next, current_password: e.data.current })
-    toast.add({ title: 'Password diganti', color: 'success' })
+    toast.add({ title: t('page.auth.passwordChanged'), color: 'success' })
     pw.current = ''
     pw.next = ''
     pw.confirm = ''
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) pwForm.value?.setErrors(fields)
-    else pwForm.value?.setErrors([{ name: 'current', message: (err as { message?: string }).message ?? 'Gagal' }])
+    else pwForm.value?.setErrors([{ name: 'current', message: (err as { message?: string }).message ?? t('page.profile.failed') }])
   } finally {
     savingPassword.value = false
   }
@@ -113,86 +114,86 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
 </script>
 
 <template>
-  <AppPage title="Profil" narrow>
-    <SectionCard title="Data diri" description="Email, nomor telepon, dan username bisa dipakai untuk masuk.">
+  <AppPage :title="t('page.profile.title')" narrow>
+    <SectionCard :title="t('page.profile.personal.title')" :description="t('page.profile.personal.description')">
       <UForm :state="profile" :validate="validateProfile" class="space-y-4" @submit="saveName">
         <UFormField label="Email">
-          <UInput :model-value="auth.user?.email ?? 'Belum ada email'" disabled class="w-full" />
+          <UInput :model-value="auth.user?.email ?? t('page.profile.personal.noEmail')" disabled class="w-full" />
           <p v-if="auth.user?.email_verified_at" class="mt-1 flex items-center gap-1 text-xs text-success">
-            <UIcon name="i-lucide-badge-check" class="size-3.5" /> Terverifikasi
+            <UIcon name="i-lucide-badge-check" class="size-3.5" /> {{ t('page.profile.personal.verified') }}
           </p>
           <UButton v-else-if="auth.user?.email" class="mt-1" size="xs" variant="link" :loading="verifying" @click="sendVerification">
-            Verifikasi email
+            {{ t('page.profile.personal.verifyEmail') }}
           </UButton>
         </UFormField>
-        <UFormField label="Nama" name="name" required>
+        <UFormField :label="t('common.name')" name="name" required>
           <UInput v-model="profile.name" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Nomor telepon" name="phone">
+          <UFormField :label="t('page.profile.personal.phone')" name="phone">
             <UInput v-model="profile.phone" type="tel" placeholder="081234567890" class="w-full" />
           </UFormField>
           <UFormField label="Username" name="username">
-            <UInput v-model="profile.username" autocapitalize="none" placeholder="budi.s" class="w-full" />
+            <UInput v-model="profile.username" autocapitalize="none" :placeholder="t('page.profile.personal.usernamePlaceholder')" class="w-full" />
           </UFormField>
         </div>
         <UButton type="submit" :loading="savingName" :disabled="!profileDirty">
-          Simpan
+          {{ t('common.save') }}
         </UButton>
       </UForm>
     </SectionCard>
 
-    <SectionCard title="Ganti email" description="Email baru dipakai setelah kamu membuka tautan konfirmasi yang dikirim ke sana.">
+    <SectionCard :title="t('page.profile.email.title')" :description="t('page.profile.email.description')">
       <UAlert
         v-if="pendingEmail"
         color="success"
         variant="subtle"
         icon="i-lucide-mail-check"
-        title="Periksa email baru kamu"
-        :description="`Buka tautan konfirmasi yang dikirim ke ${pendingEmail}.`"
+        :title="t('page.profile.email.pendingTitle')"
+        :description="t('page.profile.email.pendingDescription', { email: pendingEmail })"
         class="mb-4"
       />
       <UForm :state="emailForm" class="space-y-4" @submit="saveEmail">
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Email baru" name="email" required>
+          <UFormField :label="t('page.profile.email.newEmail')" name="email" required>
             <UInput v-model="emailForm.email" type="email" autocomplete="off" class="w-full" />
           </UFormField>
-          <UFormField label="Password saat ini" name="password" required>
+          <UFormField :label="t('page.auth.currentPassword')" name="password" required>
             <UInput v-model="emailForm.password" type="password" autocomplete="current-password" class="w-full" />
           </UFormField>
         </div>
-        <UButton type="submit" :loading="savingEmail" :disabled="!emailForm.email.trim() || !emailForm.password">Kirim tautan konfirmasi</UButton>
+        <UButton type="submit" :loading="savingEmail" :disabled="!emailForm.email.trim() || !emailForm.password">{{ t('page.profile.email.submit') }}</UButton>
       </UForm>
     </SectionCard>
 
-    <SectionCard title="Ganti password" :description="`${policy.hint.value} Perangkat lain otomatis keluar.`">
+    <SectionCard :title="t('page.profile.password.title')" :description="t('page.profile.password.description', { hint: policy.hint.value })">
       <UForm ref="pwForm" :state="pw" :validate="validatePw" :validate-on="['blur']" class="space-y-4" @submit="savePassword">
-        <UFormField label="Password saat ini" name="current" required>
+        <UFormField :label="t('page.auth.currentPassword')" name="current" required>
           <UInput v-model="pw.current" type="password" autocomplete="current-password" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Password baru" name="next" required>
+          <UFormField :label="t('page.auth.newPassword')" name="next" required>
             <UInput v-model="pw.next" type="password" autocomplete="new-password" class="w-full" />
           </UFormField>
-          <UFormField label="Ulangi password baru" name="confirm" required>
+          <UFormField :label="t('page.auth.repeatNewPassword')" name="confirm" required>
             <UInput v-model="pw.confirm" type="password" autocomplete="new-password" class="w-full" />
           </UFormField>
         </div>
-        <UButton type="submit" :loading="savingPassword">Ganti password</UButton>
+        <UButton type="submit" :loading="savingPassword">{{ t('page.profile.password.submit') }}</UButton>
       </UForm>
     </SectionCard>
 
-    <SectionCard title="Tampilan" description="Tema console di perangkat ini.">
+    <SectionCard :title="t('page.profile.appearance.title')" :description="t('page.profile.appearance.description')">
       <div class="flex flex-wrap gap-2">
         <UButton
-          v-for="t in themes"
-          :key="t.value"
-          :icon="t.icon"
-          :color="colorMode.preference === t.value ? 'primary' : 'neutral'"
-          :variant="colorMode.preference === t.value ? 'soft' : 'outline'"
-          @click="colorMode.preference = t.value"
+          v-for="theme in themes"
+          :key="theme.value"
+          :icon="theme.icon"
+          :color="colorMode.preference === theme.value ? 'primary' : 'neutral'"
+          :variant="colorMode.preference === theme.value ? 'soft' : 'outline'"
+          @click="colorMode.preference = theme.value"
         >
-          {{ t.label }}
+          {{ theme.label }}
         </UButton>
       </div>
     </SectionCard>

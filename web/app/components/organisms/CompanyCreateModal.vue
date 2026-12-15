@@ -5,6 +5,7 @@ import type { CompanyResponse } from '~/types/api'
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [company: CompanyResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const form = useTemplateRef('form')
@@ -27,8 +28,8 @@ watch(open, (v) => {
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.slug)) errors.push({ name: 'slug', message: 'Hanya huruf kecil, angka, dan tanda hubung' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('common.nameRequired') })
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s.slug)) errors.push({ name: 'slug', message: t('companyCreateModal.validation.slug') })
   return errors
 }
 
@@ -41,7 +42,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) form.value?.setErrors(fields)
-    else toastError(err, 'Gagal membuat company')
+    else toastError(err, t('companyCreateModal.toast.createFailed'))
   } finally {
     saving.value = false
   }
@@ -49,18 +50,18 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Buat company" description="Company adalah organisasi pelanggan yang memakai solution.">
+  <UModal v-model:open="open" :title="t('companyCreateModal.title')" :description="t('companyCreateModal.description')">
     <template #body>
       <UForm ref="form" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama company" name="name" required>
-          <UInput v-model="state.name" placeholder="PT Contoh Jaya" class="w-full" autofocus />
+        <UFormField :label="t('companyCreateModal.fields.name.label')" name="name" required>
+          <UInput v-model="state.name" :placeholder="t('companyCreateModal.fields.name.placeholder')" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Slug" name="slug" required help="Pengenal unik di URL. Dibuat otomatis dari nama.">
-          <UInput v-model="state.slug" placeholder="contoh-jaya" class="w-full" @update:model-value="slugTouched = true" />
+        <UFormField label="Slug" name="slug" required :help="t('companyCreateModal.fields.slug.help')">
+          <UInput v-model="state.slug" :placeholder="t('companyCreateModal.fields.slug.placeholder')" class="w-full" @update:model-value="slugTouched = true" />
         </UFormField>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">Buat company</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ t('companyCreateModal.submit') }}</UButton>
         </div>
       </UForm>
     </template>

@@ -30,9 +30,11 @@ export function useScopeTypes(solutionId: MaybeRefOrGetter<string | null | undef
 
   watch(() => toValue(solutionId), () => load(), { immediate: true })
 
-  const BUILTIN: Record<string, string> = { company: 'Company', branch: 'Cabang' }
+  const BUILTIN: Record<string, string> = { company: 'useScopeTypes.company', branch: 'useScopeTypes.branch' }
   function nameOf(code: string) {
-    return BUILTIN[code] ?? items.value.find(s => s.code === code)?.name ?? code
+    const builtin = BUILTIN[code]
+    if (builtin) return tr(builtin)
+    return items.value.find(s => s.code === code)?.name ?? code
   }
 
   return { items, loading, load, nameOf }

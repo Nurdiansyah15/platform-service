@@ -1,6 +1,6 @@
 # Plan Console Dua Bahasa (Indonesia & Inggris)
 
-Status: **berjalan** (I1 selesai 2026-12-15) · Disusun 2026-12-15 · Dasar: `main` `0508134`
+Status: **berjalan** (I1–I2 selesai 2026-12-15) · Disusun 2026-12-15 · Dasar: `main` `0508134`
 
 Console (`web/`, backoffice platform admin dan pengelola company) dapat ditampilkan dalam bahasa Indonesia atau Inggris. Bahasa dipilih user dari menu avatar dan halaman login, tersimpan di peramban, dan diteruskan ke API sehingga pesan error dan email ikut memakai bahasa yang sama.
 
@@ -60,7 +60,7 @@ Dengan kata lain, backend sudah siap; pekerjaan utama ada di console.
 - Layout `default`, `hub`, `auth`, `docs`; `useCompanyNav` (label menu & breadcrumb).
 - Komponen `atoms`, `molecules`, `organisms`, `templates` (termasuk `ConfirmModal`, `SecretModal`, `AppPage`, `CompanyPage`, `SolutionPage`).
 - Halaman: `index`, `login`, `register/*`, `forgot-password`, `reset-password`, `verify-email`, `onboarding`, `invitations`, `authorize`, `profile`.
-- Brand: `tagline` dan `footer` (`app.config.ts` / `NUXT_PUBLIC_BRAND_*`) masih satu bahasa; tentukan apakah dibuat per bahasa atau tetap satu teks.
+- Brand: `tagline` dan `footer` (`app.config.ts` / `NUXT_PUBLIC_BRAND_*`) tetap satu teks untuk semua bahasa (diputuskan 2026-12-15).
 
 ### I3 — Kelola company
 - `pages/companies/[companyId]/**`: ringkasan, members, branches, roles, subscriptions, settings.

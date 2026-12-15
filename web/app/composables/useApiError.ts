@@ -4,8 +4,8 @@ import type { AppError } from '~/types/api'
 export function useApiError() {
   const toast = useToast()
 
-  function messageOf(err: unknown, fallback = 'Terjadi kesalahan. Coba lagi.'): string {
-    return (err as Partial<AppError>)?.message || fallback
+  function messageOf(err: unknown, fallback?: string): string {
+    return (err as Partial<AppError>)?.message || fallback || tr('error.generic')
   }
 
   function toastError(err: unknown, title?: string) {

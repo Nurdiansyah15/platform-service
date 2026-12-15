@@ -52,7 +52,7 @@ export function useListQuery<T>(path: MaybeRefOrGetter<string | null>, opts: Lis
       meta.value = res.meta ?? null
     } catch (err) {
       if (mySeq !== seq) return
-      error.value = (err as { message?: string }).message || 'Gagal memuat data'
+      error.value = (err as { message?: string }).message || tr('useListQuery.loadFailed')
     } finally {
       if (mySeq === seq) loading.value = false
     }

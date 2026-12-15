@@ -5,6 +5,7 @@ import type { UserResponse } from '~/types/api'
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [user: UserResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const formRef = useTemplateRef('formRef')
@@ -29,7 +30,7 @@ const policy = usePasswordPolicy()
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('common.nameRequired') })
   errors.push(...validateIdentifiers(s))
   const weak = s.password ? policy.check(s.password) : ''
   if (weak) errors.push({ name: 'password', message: weak })
@@ -50,7 +51,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal membuat user')
+    else toastError(err, t('userCreateModal.toast.createFailed'))
   } finally {
     saving.value = false
   }
@@ -58,24 +59,24 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Buat user" description="Registrasi publik tidak tersedia; akun dibuat admin.">
+  <UModal v-model:open="open" :title="t('userCreateModal.title')" :description="t('userCreateModal.description')">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama" name="name" required>
-          <UInput v-model="state.name" placeholder="Budi Santoso" class="w-full" autofocus />
+        <UFormField :label="t('common.name')" name="name" required>
+          <UInput v-model="state.name" :placeholder="t('userCreateModal.fields.name.placeholder')" class="w-full" autofocus />
         </UFormField>
         <IdentifierFields :state="state" />
-        <UFormField label="Password awal" name="password" help="Kosongkan bila belum ingin user login; bisa di-set nanti.">
+        <UFormField :label="t('userCreateModal.fields.password.label')" name="password" :help="t('userCreateModal.fields.password.help')">
           <UFieldGroup class="w-full">
-            <UInput v-model="state.password" :type="showPassword ? 'text' : 'password'" class="flex-1" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" />
-            <UButton color="neutral" variant="outline" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" aria-label="Tampilkan password" @click="showPassword = !showPassword" />
-            <UButton color="neutral" variant="outline" icon="i-lucide-wand-sparkles" @click="generate">Buat</UButton>
+            <UInput v-model="state.password" :type="showPassword ? 'text' : 'password'" class="flex-1" :placeholder="t('userCreateModal.fields.password.placeholder', { n: policy.policy.value.min_length })" />
+            <UButton color="neutral" variant="outline" :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'" :aria-label="t('userCreateModal.showPassword')" @click="showPassword = !showPassword" />
+            <UButton color="neutral" variant="outline" icon="i-lucide-wand-sparkles" @click="generate">{{ t('userCreateModal.generate') }}</UButton>
           </UFieldGroup>
         </UFormField>
-        <USwitch v-model="state.admin" label="Platform admin" description="Akses penuh ke semua company, solution, dan user." />
+        <USwitch v-model="state.admin" label="Platform admin" :description="t('userCreateModal.adminHelp')" />
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">Buat user</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ t('userCreateModal.title') }}</UButton>
         </div>
       </UForm>
     </template>

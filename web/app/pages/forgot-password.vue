@@ -2,7 +2,8 @@
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Lupa password' })
+const { t } = useI18n()
+useHead({ title: () => t('page.forgotPassword.title') })
 
 const route = useRoute()
 const state = reactive({ identifier: '' })
@@ -11,7 +12,7 @@ const sent = ref(false)
 const error = ref('')
 
 function validate(s: typeof state): FormError[] {
-  return s.identifier.trim() ? [] : [{ name: 'identifier', message: 'Wajib diisi' }]
+  return s.identifier.trim() ? [] : [{ name: 'identifier', message: t('common.required') }]
 }
 
 async function onSubmit(e: FormSubmitEvent<typeof state>) {
@@ -27,7 +28,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
     })
     sent.value = true
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Permintaan gagal'
+    error.value = (err as { message?: string }).message || t('page.forgotPassword.failed')
   } finally {
     loading.value = false
   }
@@ -38,8 +39,8 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   <UCard :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
       <div class="space-y-1 text-center">
-        <h1 class="text-xl font-semibold text-highlighted">Lupa password</h1>
-        <p class="text-sm text-muted">Kami kirim tautan untuk membuat password baru.</p>
+        <h1 class="text-xl font-semibold text-highlighted">{{ t('page.forgotPassword.title') }}</h1>
+        <p class="text-sm text-muted">{{ t('page.forgotPassword.description') }}</p>
       </div>
 
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
@@ -49,17 +50,17 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
         color="success"
         variant="subtle"
         icon="i-lucide-mail-check"
-        title="Periksa email kamu"
-        description="Bila akun itu ada dan punya email, tautan reset sudah dikirim. Tidak menerima email? Hubungi admin company kamu."
+        :title="t('page.auth.checkEmail')"
+        :description="t('page.forgotPassword.sentDescription')"
       />
       <UForm v-else :state="state" :validate="validate" :validate-on="['blur']" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Email, nomor telepon, atau username" name="identifier" help="Tautan selalu dikirim ke email akun.">
-          <UInput v-model="state.identifier" autocomplete="username" autocapitalize="none" placeholder="nama@perusahaan.com" class="w-full" autofocus />
+        <UFormField :label="t('page.auth.identifierLabel')" name="identifier" :help="t('page.forgotPassword.identifierHelp')">
+          <UInput v-model="state.identifier" autocomplete="username" autocapitalize="none" :placeholder="t('page.auth.emailPlaceholder')" class="w-full" autofocus />
         </UFormField>
-        <UButton type="submit" block size="lg" :loading="loading">Kirim tautan</UButton>
+        <UButton type="submit" block size="lg" :loading="loading">{{ t('page.auth.sendLink') }}</UButton>
       </UForm>
 
-      <p class="text-center text-sm"><ULink to="/login" class="text-primary">Kembali ke halaman masuk</ULink></p>
+      <p class="text-center text-sm"><ULink to="/login" class="text-primary">{{ t('page.forgotPassword.backToLogin') }}</ULink></p>
     </div>
   </UCard>
 </template>

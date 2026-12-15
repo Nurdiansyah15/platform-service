@@ -9,7 +9,24 @@
     "back": "Kembali",
     "search": "Cari",
     "yes": "Ya",
-    "no": "Tidak"
+    "no": "Tidak",
+    "saveChanges": "Simpan perubahan",
+    "add": "Tambah",
+    "retry": "Coba lagi",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "name": "Nama",
+    "description": "Deskripsi",
+    "code": "Kode",
+    "status": "Status",
+    "actions": "Aksi",
+    "createdAt": "Dibuat",
+    "updatedAt": "Diperbarui",
+    "required": "Wajib diisi",
+    "optional": "Opsional",
+    "done": "Selesai",
+    "nameRequired": "Nama wajib diisi",
+    "codeImmutable": "Kode tidak bisa diubah."
   },
   "locale": {
     "label": "Bahasa"
@@ -209,5 +226,1020 @@
     "profile": "Profil",
     "invitations": "Undangan",
     "logout": "Keluar"
+  },
+  "nav": {
+    "home": "Beranda",
+    "dashboard": "Dashboard",
+    "mainMenu": "Menu utama",
+    "manageCompany": "Kelola company",
+    "platformAdmin": "Platform admin",
+    "companies": "Companies",
+    "solutions": "Solutions",
+    "subscriptions": "Langganan",
+    "planRequests": "Pengajuan plan",
+    "users": "Users",
+    "audit": "Audit",
+    "docs": "Dokumentasi",
+    "overview": "Ringkasan",
+    "members": "Anggota",
+    "branches": "Cabang",
+    "roles": "Role",
+    "settings": "Pengaturan"
+  },
+  "colorModeButton": {
+    "light": "Mode terang",
+    "dark": "Mode gelap"
+  },
+  "copyText": {
+    "failed": "Gagal menyalin",
+    "copyLabel": "Salin {label}"
+  },
+  "appsMenu": {
+    "title": "Aplikasi",
+    "notSubscribed": "Belum berlangganan"
+  },
+  "companySwitcher": {
+    "label": "Company",
+    "activeBranch": "Cabang aktif",
+    "allBranches": "Semua cabang",
+    "selectCompany": "Pilih company",
+    "activeCompany": "Company aktif",
+    "createCompany": "Buat company baru",
+    "allCompanies": "Semua company",
+    "toast": {
+      "companySwitched": "Company aktif diganti",
+      "companySwitchFailed": "Gagal mengganti company",
+      "branchSwitched": "Cabang aktif diganti",
+      "branchSwitchFailed": "Gagal mengganti cabang"
+    }
+  },
+  "identifierFields": {
+    "intro": "Isi minimal satu; semuanya bisa dipakai untuk masuk dan tidak boleh sama dengan akun lain.",
+    "email": {
+      "label": "Email",
+      "help": "Dipakai untuk reset password.",
+      "placeholder": "budi{'@'}perusahaan.com"
+    },
+    "phone": {
+      "label": "Nomor telepon"
+    },
+    "username": {
+      "label": "Username"
+    }
+  },
+  "listPagination": {
+    "range": "{from}–{to} dari {total}"
+  },
+  "solutionSelect": {
+    "searchPlaceholder": "Cari solution...",
+    "placeholder": "Pilih solution"
+  },
+  "userPicker": {
+    "placeholder": "Ketik nama, email, username, atau nomor lengkap",
+    "minChars": "Ketik minimal 3 huruf",
+    "noMatch": "Tidak ada user yang cocok"
+  },
+  "permissionPicker": {
+    "notAllowed": "{label} (tidak diizinkan)",
+    "searchPlaceholder": "Cari permission...",
+    "showCode": "Tampilkan kode",
+    "selectGroup": "Pilih semua di grup {group}",
+    "appliesAt": "Berlaku di",
+    "empty": {
+      "noneAssigned": "Belum ada permission",
+      "none": "Tidak ada permission",
+      "noMatch": "Tidak ada yang cocok dengan pencarian.",
+      "roleHasNone": "Role ini belum diberi permission.",
+      "catalogEmpty": "Katalog permission solution masih kosong."
+    }
+  },
+  "companyPage": {
+    "toast": {
+      "activated": "Company diaktifkan",
+      "activateFailed": "Gagal mengaktifkan company"
+    },
+    "readOnly": {
+      "tooltip": "Kamu tidak punya izin mengelola company ini. Minta Admin company memberimu role.",
+      "badge": "Hanya lihat"
+    },
+    "inactive": {
+      "title": "Company ini belum aktif",
+      "description": "Aktifkan company ini untuk mengelola anggota, cabang, dan role-nya.",
+      "action": "Aktifkan company ini"
+    },
+    "noAccess": {
+      "title": "Tidak ada akses",
+      "description": "Kamu bukan anggota aktif company ini."
+    }
+  },
+  "solutionPage": {
+    "tabs": {
+      "permissions": "Permission",
+      "globalRoles": "Role global",
+      "plans": "Plan",
+      "addons": "Add-on",
+      "benefits": "Benefit",
+      "clients": "Client",
+      "webhooks": "Webhook",
+      "imports": "Impor"
+    }
+  },
+  "layout": {
+    "docs": {
+      "openNav": "Buka navigasi",
+      "badge": "Docs",
+      "apiReference": "API Reference",
+      "openConsole": "Buka console",
+      "noAccess": {
+        "title": "Tidak ada akses dokumentasi",
+        "description": "Dokumentasi integrasi hanya untuk platform admin atau pemegang permission docs.read."
+      }
+    }
+  },
+  "useCompanyContext": {
+    "loadFailed": "Gagal memuat company"
+  },
+  "useSolutionContext": {
+    "loadFailed": "Gagal memuat solution"
+  },
+  "useListQuery": {
+    "loadFailed": "Gagal memuat data"
+  },
+  "usePasswordPolicy": {
+    "hint": "Minimal {min} karakter, gabungan huruf dan angka/simbol (atau frasa minimal {passphraseMin} karakter).",
+    "tooShort": "Minimal {min} karakter",
+    "tooLong": "Password terlalu panjang",
+    "mixRequired": "Gabungkan huruf dengan angka atau simbol"
+  },
+  "useScopeTypes": {
+    "company": "Company",
+    "branch": "Cabang"
+  },
+  "page": {
+    "auth": {
+      "confirmMismatch": "Konfirmasi tidak sama",
+      "checkEmail": "Periksa email kamu",
+      "sendLink": "Kirim tautan",
+      "linkIncomplete": "Tautan tidak lengkap",
+      "backToApp": "Kembali ke aplikasi",
+      "backToConsole": "Kembali ke console",
+      "signInToConsole": "Masuk ke console",
+      "lastUsed": "Terakhir dipakai",
+      "emailPlaceholder": "nama{'@'}perusahaan.com",
+      "identifierLabel": "Email, nomor telepon, atau username",
+      "repeatPassword": "Ulangi password",
+      "newPassword": "Password baru",
+      "repeatNewPassword": "Ulangi password baru",
+      "currentPassword": "Password saat ini",
+      "passwordChanged": "Password diganti"
+    },
+    "home": {
+      "loadFailed": "Gagal memuat ringkasan",
+      "greeting": "Halo, {name}",
+      "description": "Pantau user, company, dan solution di platform.",
+      "stats": {
+        "activeUsers": "User aktif",
+        "usersHint": "{suspended} ditangguhkan · {admins} admin",
+        "activeCompanies": "Company aktif",
+        "companiesHint": "{suspended} ditangguhkan · {closed} ditutup",
+        "activeSolutions": "Solution aktif",
+        "solutionsHint": "{inactive} nonaktif",
+        "activeClients": "Client aktif",
+        "clientsHint": "Kredensial service backend"
+      },
+      "shortcuts": {
+        "title": "Pintasan",
+        "createUser": "Buat user",
+        "createUserDescription": "Akun baru untuk karyawan pelanggan.",
+        "manageCompany": "Kelola company",
+        "manageCompanyDescription": "Lihat dan buka company mana pun.",
+        "manageSolution": "Kelola solution",
+        "manageSolutionDescription": "Role global, permission, dan client."
+      },
+      "activeCompany": "Company aktif",
+      "activeCompanyDescription": "Kelola anggota, cabang, dan role company aktifmu.",
+      "welcome": "Selamat datang di {brand}",
+      "hubIntro": "Halo, {name}. Pilih aplikasi di {company} untuk mulai bekerja.",
+      "activeCompanyFallback": "company aktif",
+      "empty": {
+        "title": "Belum ada aplikasi",
+        "manage": "Company ini belum berlangganan aplikasi apa pun. Pilih plan di halaman langganan.",
+        "member": "Company ini belum berlangganan aplikasi apa pun. Hubungi Admin company.",
+        "viewSubscriptions": "Lihat langganan"
+      }
+    },
+    "login": {
+      "title": "Masuk",
+      "heading": "Masuk ke akunmu",
+      "description": "Kelola company, anggota, dan hak akses.",
+      "passwordRequired": "Password wajib diisi",
+      "failed": "Login gagal",
+      "hidePassword": "Sembunyikan password",
+      "showPassword": "Tampilkan password",
+      "forgotPassword": "Lupa password?",
+      "submit": "Masuk",
+      "noAccount": "Belum punya akun?",
+      "register": "Daftar",
+      "contactAdmin": "Hubungi admin platform di perusahaanmu.",
+      "docs": "Dokumentasi integrasi solution"
+    },
+    "register": {
+      "title": "Daftar akun",
+      "description": "Kami kirim tautan ke email kamu untuk menyelesaikan pendaftaran.",
+      "emailInvalid": "Email tidak valid",
+      "failed": "Pendaftaran gagal",
+      "closedTitle": "Pendaftaran tidak dibuka",
+      "closedDescription": "Hubungi admin company atau admin platform untuk mendapatkan akun.",
+      "sentDescription": "Buka tautan di email untuk mengisi nama dan password. Tautan berlaku 24 jam.",
+      "haveAccount": "Sudah punya akun? Masuk"
+    },
+    "registerComplete": {
+      "title": "Selesaikan pendaftaran",
+      "nameRequired": "Nama wajib diisi",
+      "failed": "Pendaftaran gagal",
+      "doneTitle": "Akun dibuat",
+      "doneDescription": "Masuk dengan {email} dan password yang baru kamu buat.",
+      "linkIncompleteDescription": "Buka tautan langsung dari email, atau daftar ulang.",
+      "registerAgain": "Daftar ulang",
+      "submit": "Buat akun"
+    },
+    "forgotPassword": {
+      "title": "Lupa password",
+      "description": "Kami kirim tautan untuk membuat password baru.",
+      "failed": "Permintaan gagal",
+      "sentDescription": "Bila akun itu ada dan punya email, tautan reset sudah dikirim. Tidak menerima email? Hubungi admin company kamu.",
+      "identifierHelp": "Tautan selalu dikirim ke email akun.",
+      "backToLogin": "Kembali ke halaman masuk"
+    },
+    "resetPassword": {
+      "title": "Buat password baru",
+      "failed": "Gagal menyimpan password",
+      "doneDescription": "Semua perangkat sudah dikeluarkan. Masuk lagi dengan password baru.",
+      "linkIncompleteDescription": "Buka tautan langsung dari email, atau minta tautan baru.",
+      "requestNewLink": "Minta tautan baru",
+      "submit": "Simpan password"
+    },
+    "verifyEmail": {
+      "title": "Verifikasi email",
+      "failed": "Verifikasi gagal",
+      "verified": "Email terverifikasi",
+      "linkIncompleteDescription": "Buka tautan langsung dari email.",
+      "submit": "Verifikasi email saya",
+      "openConsole": "Buka console"
+    },
+    "onboarding": {
+      "title": "Selamat datang",
+      "selectFailed": "Gagal memilih company",
+      "greeting": "Halo, {name}",
+      "description": "Pilih company yang ingin kamu kelola.",
+      "pendingInvitations": "{n} undangan menunggu jawabanmu",
+      "viewInvitations": "Lihat undangan",
+      "emptyTitle": "Belum ada company",
+      "emptyDescription": "Buat company baru, atau minta admin company-mu menambahkanmu sebagai anggota.",
+      "createCompany": "Buat company baru",
+      "toAdminDashboard": "Ke dashboard admin"
+    },
+    "invitations": {
+      "title": "Undangan",
+      "description": "Company yang mengundangmu menjadi anggota.",
+      "loadFailed": "Gagal memuat undangan",
+      "joined": "Kamu bergabung dengan {name}",
+      "acceptFailed": "Gagal menerima undangan",
+      "declineTitle": "Tolak undangan {name}?",
+      "declineDescription": "Untuk bergabung nanti, kamu perlu diundang lagi.",
+      "decline": "Tolak",
+      "declined": "Undangan ditolak",
+      "empty": "Tidak ada undangan",
+      "invitedBy": "Diundang oleh {name}",
+      "expiredOn": "kedaluwarsa {date}",
+      "validUntil": "berlaku sampai {date}",
+      "expiredHint": "Minta admin company mengirim ulang undangan.",
+      "accept": "Terima"
+    },
+    "authorize": {
+      "title": "Masuk ke aplikasi",
+      "failed": "Gagal masuk ke aplikasi",
+      "openSubscriptionsFailed": "Gagal membuka langganan",
+      "signedInAs": "Sebagai {identifier}",
+      "missingTitle": "Permintaan masuk tidak lengkap",
+      "missingDescription": "Parameter solution, redirect_uri, atau code_challenge tidak ada. Buka aplikasi lagi dari launcher.",
+      "pickCompany": "Pilih company untuk aplikasi ini.",
+      "confirmTitle": "Buka aplikasi di perangkat ini?",
+      "confirmDescription": "Aplikasi “{solution}” meminta masuk sebagai kamu. Lanjutkan hanya bila kamu sendiri yang baru saja membukanya.",
+      "continue": "Lanjutkan",
+      "returningNative": "Kembali ke aplikasi. Bila aplikasi tidak terbuka, ulangi masuk dari aplikasi.",
+      "redirecting": "Mengalihkan ke aplikasi…",
+      "viewSubscriptions": "Lihat langganan"
+    },
+    "profile": {
+      "title": "Profil",
+      "emailChangeFailed": "Gagal meminta ganti email",
+      "updated": "Profil diperbarui",
+      "updateFailed": "Gagal memperbarui profil",
+      "verificationSent": "Tautan verifikasi dikirim",
+      "verificationSentDescription": "Periksa email kamu.",
+      "verificationFailed": "Gagal mengirim verifikasi",
+      "failed": "Gagal",
+      "personal": {
+        "title": "Data diri",
+        "description": "Email, nomor telepon, dan username bisa dipakai untuk masuk.",
+        "noEmail": "Belum ada email",
+        "verified": "Terverifikasi",
+        "verifyEmail": "Verifikasi email",
+        "phone": "Nomor telepon",
+        "usernamePlaceholder": "budi.s"
+      },
+      "email": {
+        "title": "Ganti email",
+        "description": "Email baru dipakai setelah kamu membuka tautan konfirmasi yang dikirim ke sana.",
+        "pendingTitle": "Periksa email baru kamu",
+        "pendingDescription": "Buka tautan konfirmasi yang dikirim ke {email}.",
+        "newEmail": "Email baru",
+        "submit": "Kirim tautan konfirmasi"
+      },
+      "password": {
+        "title": "Ganti password",
+        "description": "{hint} Perangkat lain otomatis keluar.",
+        "submit": "Ganti password"
+      },
+      "appearance": {
+        "title": "Tampilan",
+        "description": "Tema console di perangkat ini.",
+        "light": "Terang",
+        "dark": "Gelap",
+        "system": "Sistem"
+      }
+    }
+  },
+  "planFormModal": {
+    "createTitle": "Buat plan",
+    "editTitle": "Ubah plan",
+    "description": "Harga hanya informasi katalog. Perubahan tidak memengaruhi langganan yang sedang berjalan.",
+    "priceModels": {
+      "flat": "Harga tetap",
+      "perUnit": "Per unit",
+      "custom": "Lewat kesepakatan"
+    },
+    "fields": {
+      "code": {
+        "help": "Kode tidak bisa diubah."
+      },
+      "priceModel": "Model harga",
+      "unit": {
+        "label": "Unit",
+        "placeholder": "Pilih benefit angka"
+      },
+      "currency": "Mata uang",
+      "cycles": {
+        "label": "Siklus",
+        "help": "Siklus yang sudah dibuat tidak dapat dihapus, hanya dinonaktifkan.",
+        "code": "Kode siklus",
+        "months": "Masa siklus (bulan)",
+        "monthsUnit": "bulan",
+        "price": "Harga siklus",
+        "active": "Siklus aktif",
+        "remove": "Buang siklus",
+        "add": "Tambah siklus"
+      },
+      "trialDays": "Masa trial (hari)",
+      "sortOrder": "Urutan tampil",
+      "isActive": {
+        "label": "Aktif",
+        "description": "Dapat dipakai untuk langganan baru."
+      },
+      "isPublic": {
+        "label": "Publik",
+        "description": "Terlihat oleh semua company."
+      },
+      "selfService": {
+        "label": "Self-service",
+        "description": "Company dapat memilihnya sendiri."
+      },
+      "isDefault": {
+        "label": "Default",
+        "description": "Menggantikan plan default sebelumnya."
+      },
+      "isFeatured": {
+        "label": "Unggulan",
+        "description": "Ditonjolkan di daftar plan."
+      }
+    },
+    "validation": {
+      "nameRequired": "Nama wajib diisi",
+      "codeFormat": "Huruf kecil, angka, dan tanda hubung",
+      "currencyFormat": "Kode tiga huruf, mis. IDR",
+      "unitRequired": "Pilih benefit yang menjadi unit",
+      "cycleActiveRequired": "Minimal satu siklus aktif",
+      "cycleCodeFormat": "Huruf kecil, angka, - atau _; diawali huruf",
+      "cycleCodeTaken": "Kode siklus sudah dipakai",
+      "priceFormat": "Angka, maks 2 desimal"
+    },
+    "toast": {
+      "loadBenefitsFailed": "Gagal memuat benefit",
+      "created": "Plan dibuat",
+      "updated": "Plan diperbarui",
+      "saveFailed": "Gagal menyimpan plan"
+    }
+  },
+  "benefitFormModal": {
+    "createTitle": "Buat benefit",
+    "editTitle": "Ubah benefit",
+    "createDescription": "Fitur atau batas yang diberikan plan dan add-on.",
+    "editDescription": "Kode, jenis nilai, dan pengukuran tidak bisa diubah. Cara menggabungkan langsung berlaku untuk langganan berjalan.",
+    "valueTypes": {
+      "boolean": "Ya / tidak",
+      "integer": "Bilangan bulat",
+      "decimal": "Desimal",
+      "string": "Teks",
+      "json": "JSON"
+    },
+    "aggregations": {
+      "any_true": "Salah satu ya",
+      "sum": "Dijumlahkan",
+      "max": "Terbesar",
+      "min": "Terkecil",
+      "override": "Add-on menimpa plan"
+    },
+    "meterings": {
+      "none": "Tidak diukur",
+      "counter": "Penghitung (bertambah)",
+      "gauge": "Jumlah saat ini"
+    },
+    "resets": {
+      "never": "Tidak pernah",
+      "billingPeriod": "Tiap periode langganan",
+      "monthly": "Tiap bulan kalender"
+    },
+    "usageSources": {
+      "reported": "Laporan solution",
+      "platformMembers": "Jumlah pengguna di platform",
+      "platformBranches": "Jumlah cabang di platform"
+    },
+    "enforcements": {
+      "report": "Hanya dilaporkan",
+      "hard": "Batasi cabang aktif aplikasi"
+    },
+    "fields": {
+      "code": {
+        "help": "Dipakai di kode solution, mis. report.export."
+      },
+      "valueType": "Jenis nilai",
+      "aggregation": "Cara menggabungkan",
+      "metering": "Pengukuran",
+      "usageSource": "Sumber pemakaian",
+      "enforcement": {
+        "label": "Penegakan batas",
+        "help": "Dibatasi: perusahaan memilih cabang yang aktif di aplikasi, sebanyak batas plan."
+      },
+      "usageReset": "Diulang dari nol",
+      "unit": {
+        "label": "Satuan",
+        "placeholder": "mis. orang"
+      },
+      "group": "Grup",
+      "sortOrder": "Urutan tampil"
+    },
+    "validation": {
+      "nameRequired": "Nama wajib diisi",
+      "codeFormat": "Huruf kecil, angka, garis bawah; boleh berjenjang dengan titik"
+    },
+    "toast": {
+      "created": "Benefit dibuat",
+      "updated": "Benefit diperbarui",
+      "saveFailed": "Gagal menyimpan benefit"
+    }
+  },
+  "addonFormModal": {
+    "createTitle": "Buat add-on",
+    "editTitle": "Ubah add-on",
+    "description": "Tambahan di atas plan. Harga hanya informasi katalog.",
+    "fields": {
+      "code": {
+        "help": "Kode tidak bisa diubah."
+      },
+      "price": "Harga",
+      "currency": "Mata uang",
+      "billingCycle": {
+        "label": "Siklus",
+        "monthly": "Bulanan",
+        "yearly": "Tahunan"
+      },
+      "isActive": {
+        "label": "Aktif",
+        "description": "Dapat dipasang ke langganan."
+      }
+    },
+    "validation": {
+      "nameRequired": "Nama wajib diisi",
+      "codeFormat": "Huruf kecil, angka, dan tanda hubung",
+      "priceFormat": "Angka, maks 2 desimal",
+      "currencyFormat": "Kode tiga huruf, mis. IDR"
+    },
+    "toast": {
+      "created": "Add-on dibuat",
+      "updated": "Add-on diperbarui",
+      "saveFailed": "Gagal menyimpan add-on"
+    }
+  },
+  "benefitMatrix": {
+    "otherGroup": "Lainnya",
+    "benefitColumn": "Benefit",
+    "editCell": "Ubah {benefit} pada {item}: {value}",
+    "empty": {
+      "title": "Belum ada benefit",
+      "description": "Buat benefit di tab Benefit, atau kirim katalognya dari backend solution."
+    },
+    "fields": {
+      "granted": "Diberikan",
+      "value": "Nilai"
+    },
+    "validation": {
+      "integer": "Isi bilangan bulat 0 atau lebih",
+      "decimal": "Isi angka 0 atau lebih, maks 3 desimal",
+      "json": "Isi objek atau array JSON yang valid"
+    },
+    "toast": {
+      "loadFailed": "Gagal memuat benefit",
+      "saved": "Benefit disimpan",
+      "saveFailed": "Gagal menyimpan benefit"
+    }
+  },
+  "planApplyModal": {
+    "title": "Terapkan ke langganan berjalan",
+    "summary": "{changed} dari {total} langganan akan menerima benefit plan yang baru. Harga, periode, dan add-on tidak berubah.",
+    "reduced": "Hak {n} company berkurang",
+    "showing": "Menampilkan {shown} dari {total} company.",
+    "apply": "Terapkan",
+    "toast": {
+      "applied": "Diterapkan ke {n} langganan",
+      "checkFailed": "Gagal memeriksa dampak",
+      "applyFailed": "Gagal menerapkan plan"
+    }
+  },
+  "overrideCard": {
+    "title": "Penyesuaian benefit",
+    "description": "Menggantikan nilai dari plan dan add-on untuk company ini.",
+    "empty": "Tidak ada penyesuaian.",
+    "until": "sampai {date}",
+    "editAria": "Ubah penyesuaian {name}",
+    "removeAria": "Lepas penyesuaian {name}",
+    "addTitle": "Tambah penyesuaian",
+    "editTitle": "Ubah penyesuaian",
+    "fields": {
+      "benefit": {
+        "label": "Benefit",
+        "placeholder": "Pilih benefit"
+      },
+      "value": "Nilai",
+      "reason": "Alasan",
+      "expires": {
+        "label": "Berlaku sampai",
+        "help": "Kosong = tanpa batas waktu."
+      }
+    },
+    "validation": {
+      "benefitRequired": "Pilih benefit",
+      "integer": "Isi bilangan bulat 0 atau lebih",
+      "decimal": "Isi angka 0 atau lebih",
+      "json": "JSON tidak valid",
+      "reasonRequired": "Alasan wajib diisi",
+      "expiresFuture": "Harus di masa depan"
+    },
+    "confirm": {
+      "removeTitle": "Lepas penyesuaian {name}?",
+      "removeDescription": "Hak kembali mengikuti plan dan add-on.",
+      "removeLabel": "Lepas"
+    },
+    "toast": {
+      "loadFailed": "Gagal memuat penyesuaian",
+      "set": "Penyesuaian dipasang",
+      "setFailed": "Gagal memasang penyesuaian",
+      "removed": "Penyesuaian dilepas"
+    }
+  },
+  "subscriptionCreateModal": {
+    "title": "Pasang langganan",
+    "description": "Isi tanggal dan harga khusus hanya untuk memindahkan pelanggan dari sistem lama.",
+    "fields": {
+      "company": {
+        "label": "Company",
+        "placeholder": "Pilih company"
+      },
+      "solution": {
+        "label": "Solution",
+        "placeholder": "Pilih solution"
+      },
+      "plan": {
+        "label": "Plan",
+        "placeholder": "Pilih plan",
+        "nonPublic": "{name} (non-publik)"
+      },
+      "cycle": "Siklus",
+      "periodStart": {
+        "label": "Awal periode",
+        "help": "Kosong = sekarang."
+      },
+      "periodEnd": {
+        "label": "Akhir periode",
+        "help": "Kosong = sesuai siklus."
+      },
+      "trialEndsAt": {
+        "label": "Akhir uji coba",
+        "help": "Diisi bila company sudah pernah uji coba."
+      },
+      "customPrice": "Harga khusus",
+      "autoRenew": {
+        "label": "Perpanjang otomatis",
+        "description": "Matikan untuk kontrak dengan tanggal akhir."
+      },
+      "note": {
+        "label": "Catatan internal",
+        "placeholder": "Hanya terlihat platform admin"
+      }
+    },
+    "validation": {
+      "companyRequired": "Pilih company",
+      "solutionRequired": "Pilih solution",
+      "planRequired": "Pilih plan",
+      "trialEndRequired": "Plan ini tidak punya masa uji coba; isi tanggalnya",
+      "trialNoPeriodEnd": "Saat uji coba, isi akhir uji coba saja",
+      "priceFormat": "Angka, maks 2 desimal"
+    },
+    "toast": {
+      "loadSolutionsFailed": "Gagal memuat solution",
+      "loadPlansFailed": "Gagal memuat plan",
+      "createFailed": "Gagal memasang langganan"
+    }
+  },
+  "subscriptionAddonsCard": {
+    "title": "Add-on",
+    "attach": "Pasang",
+    "attachTitle": "Pasang add-on",
+    "empty": "Tidak ada add-on.",
+    "quantity": "Jumlah",
+    "editAria": "Ubah jumlah {name}",
+    "removeAria": "Lepas {name}",
+    "confirm": {
+      "removeTitle": "Lepas {name}?",
+      "removeDescription": "Benefit add-on langsung hilang.",
+      "removeLabel": "Lepas"
+    },
+    "toast": {
+      "loadFailed": "Gagal memuat add-on",
+      "quantityChanged": "Jumlah add-on diubah",
+      "added": "Add-on dipasang",
+      "removed": "Add-on dilepas"
+    }
+  },
+  "usageList": {
+    "usedOf": "{used} dari {limit} {unit}",
+    "usedUnlimited": "{used} {unit}(tak terbatas)",
+    "aria": "Pemakaian {name}"
+  },
+  "activationModal": {
+    "title": "Aktivasi akun",
+    "for": "Untuk {name}",
+    "copyTitle": "Salin dan sampaikan tautan ini",
+    "copyDescription": "Hanya tampil sekali dan berlaku sampai {expires}. User membuat password-nya sendiri lewat tautan ini.",
+    "emailed": "Tautan aktivasi dikirim ke email user"
+  },
+  "appLauncher": {
+    "title": "Aplikasi",
+    "notSubscribed": "Belum berlangganan"
+  },
+  "auditLogList": {
+    "empty": "Belum ada catatan",
+    "fields": {
+      "time": "Waktu",
+      "actionCode": "Kode aksi",
+      "actor": "Pelaku",
+      "actorId": "ID pelaku",
+      "target": "Target",
+      "targetId": "ID target",
+      "ip": "Alamat IP",
+      "device": "Perangkat",
+      "requestId": "ID request",
+      "companyId": "ID company",
+      "solutionId": "ID solution"
+    }
+  },
+  "companyCreateModal": {
+    "title": "Buat company",
+    "description": "Company adalah organisasi pelanggan yang memakai solution.",
+    "submit": "Buat company",
+    "fields": {
+      "name": {
+        "label": "Nama company",
+        "placeholder": "PT Contoh Jaya"
+      },
+      "slug": {
+        "help": "Pengenal unik di URL. Dibuat otomatis dari nama.",
+        "placeholder": "contoh-jaya"
+      }
+    },
+    "validation": {
+      "slug": "Hanya huruf kecil, angka, dan tanda hubung"
+    },
+    "toast": {
+      "createFailed": "Gagal membuat company"
+    }
+  },
+  "confirmModal": {
+    "typeToConfirm": "Ketik \"{value}\" untuk melanjutkan",
+    "continue": "Lanjutkan"
+  },
+  "importDetail": {
+    "title": "Detail impor",
+    "toast": {
+      "loadFailed": "Gagal memuat detail impor"
+    },
+    "entity": {
+      "company": "Company",
+      "branch": "Cabang",
+      "role": "Role",
+      "user": "User",
+      "assignment": "Penugasan"
+    },
+    "action": {
+      "created": "{n} dibuat",
+      "linked": "{n} ditautkan",
+      "matched": "{n} dicocokkan",
+      "updated": "{n} diubah",
+      "unchanged": "{n} tetap",
+      "missing_kept": "{n} hilang (dipertahankan)",
+      "removed": "{n} dicabut"
+    },
+    "allTypes": "Semua jenis",
+    "tabs": {
+      "run": "Run terakhir",
+      "refs": "Refs"
+    },
+    "fields": {
+      "exportedAt": "Diekspor",
+      "bundleHash": "Hash bundle"
+    },
+    "openCompany": "Buka company",
+    "counts": "Jumlah",
+    "warnings": {
+      "title": "Peringatan",
+      "empty": "Tidak ada peringatan.",
+      "help": "Arti tiap kode ada di panduan Impor company. Galat yang menolak bundle tidak disimpan; solution menerimanya di respons apply / dry run."
+    },
+    "refsEmpty": "Tidak ada pemetaan",
+    "origin": {
+      "created": "dibuat",
+      "linked": "ditautkan"
+    }
+  },
+  "permissionFormModal": {
+    "createTitle": "Tambah permission",
+    "editTitle": "Ubah permission",
+    "description": "Permission manual dikelola dari platform dan tidak disentuh sync katalog.",
+    "noGroup": "Tanpa grup",
+    "scope": {
+      "company": "Seluruh company",
+      "branch": "Cabang"
+    },
+    "validation": {
+      "code": "Huruf kecil, segmen dipisah titik, mis. report.export"
+    },
+    "toast": {
+      "saveFailed": "Gagal menyimpan permission"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Export laporan"
+      },
+      "code": {
+        "help": "Dipakai aplikasi saat authz check; tidak bisa diubah setelah dibuat."
+      },
+      "group": {
+        "label": "Grup"
+      },
+      "allowedScopes": {
+        "label": "Boleh dipasang di",
+        "help": "Kosong = semua level. Role yang sudah memakai level lain tetap berlaku sampai disimpan lagi.",
+        "placeholder": "Semua level"
+      }
+    }
+  },
+  "permissionGroupFormModal": {
+    "createTitle": "Tambah grup",
+    "editTitle": "Ubah grup",
+    "description": "Grup manual dikelola dari platform dan tidak disentuh sync katalog.",
+    "noParent": "Tanpa induk (grup utama)",
+    "validation": {
+      "code": "Huruf kecil, angka, - atau _; diawali huruf",
+      "sortOrder": "Tidak boleh negatif"
+    },
+    "toast": {
+      "saveFailed": "Gagal menyimpan grup"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Laporan"
+      },
+      "code": {
+        "help": "Tidak bisa diubah setelah dibuat."
+      },
+      "parent": {
+        "label": "Induk",
+        "help": "Grup bisa bertingkat maksimal {max} level, mis. modul › menu › submenu."
+      },
+      "sortOrder": {
+        "label": "Urutan",
+        "helpEdit": "Angka kecil tampil lebih dulu (di antara grup seinduk).",
+        "helpCreate": "Kosongkan agar tampil setelah grup terakhir."
+      }
+    }
+  },
+  "roleFormModal": {
+    "createTitle": "Buat role",
+    "editTitle": "Ubah role",
+    "permissionCount": "{n} permission",
+    "validation": {
+      "code": "Huruf kecil, angka, dan garis bawah; diawali huruf"
+    },
+    "toast": {
+      "saveFailed": "Gagal menyimpan role"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Kepala Cabang"
+      },
+      "code": {
+        "help": "Dipakai aplikasi untuk mengenali role.",
+        "placeholder": "kepala_cabang"
+      },
+      "template": {
+        "label": "Salin permission dari",
+        "help": "Opsional — mulai dari permission role yang sudah ada.",
+        "placeholder": "Mulai kosong"
+      }
+    }
+  },
+  "rolePermissionsEditor": {
+    "scope": {
+      "company": "Seluruh company",
+      "branch": "Cabang",
+      "deprecated": "{name} (usang)"
+    },
+    "toast": {
+      "loadFailed": "Gagal memuat permission",
+      "saved": "Permission disimpan",
+      "saveFailed": "Gagal menyimpan permission"
+    },
+    "confirmLeave": {
+      "title": "Tinggalkan halaman?",
+      "description": "Ada perubahan permission yang belum disimpan dan akan hilang.",
+      "confirm": "Tinggalkan"
+    },
+    "readonly": {
+      "title": "Hanya-baca",
+      "global": "Role global dikelola admin platform. Buat custom role bila butuh kombinasi lain."
+    },
+    "info": "\"Berlaku di\" menentukan level tiap permission. Seluruh company berlaku di mana saja; Cabang / scope lain hanya berlaku pada nilai yang dipilih saat role diberikan ke anggota.",
+    "unsaved": "{n} perubahan belum disimpan",
+    "selected": "{n} permission dipilih",
+    "discard": "Batalkan",
+    "save": "Simpan permission"
+  },
+  "scopeTypeFormModal": {
+    "createTitle": "Tambah scope type",
+    "editTitle": "Ubah scope type",
+    "description": "Scope custom tempat role bisa diberikan, mis. departemen atau proyek. Data ID-nya milik aplikasi solution.",
+    "parent": {
+      "company": "Hanya assignment level company yang ikut mencakupnya.",
+      "branchLabel": "Cabang",
+      "branch": "Assignment di cabang induknya juga ikut mencakupnya."
+    },
+    "validation": {
+      "code": "Huruf kecil, angka, dan garis bawah; diawali huruf (maks 30)",
+      "builtin": "company dan branch sudah bawaan"
+    },
+    "toast": {
+      "saveFailed": "Gagal menyimpan scope type"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Departemen"
+      },
+      "code": {
+        "help": "Dipakai sebagai scope_type saat assign & authz check."
+      },
+      "parent": {
+        "label": "Bagian dari"
+      },
+      "sortOrder": {
+        "label": "Urutan",
+        "helpEdit": "Angka kecil tampil lebih dulu.",
+        "helpCreate": "Kosongkan agar tampil setelah scope terakhir."
+      }
+    }
+  },
+  "secretModal": {
+    "warningTitle": "Simpan secret sekarang",
+    "warningDescription": "Secret hanya ditampilkan sekali. Setelah ditutup, secret tidak bisa dilihat lagi (rotate untuk membuat yang baru).",
+    "confirmSaved": "Saya sudah menyimpan secret ini di tempat aman"
+  },
+  "solutionBranchesCard": {
+    "title": "Cabang aktif",
+    "limitedOf": "Aplikasi hanya dapat dipakai di cabang yang aktif: {active} dari {limit} cabang.",
+    "limitedCount": "Aplikasi hanya dapat dipakai di cabang yang aktif: {active} cabang.",
+    "unlimited": "Aplikasi belum membatasi cabang; semua cabang perusahaan aktif.",
+    "over": {
+      "title": "Cabang aktif melebihi batas plan",
+      "description": "Cabang yang sudah aktif tetap berjalan, tetapi cabang lain tidak dapat diaktifkan sampai jumlahnya di bawah {limit}."
+    },
+    "empty": "Belum ada cabang",
+    "activeSince": "aktif sejak {date}",
+    "switchLabel": "Cabang {name} aktif di aplikasi",
+    "disabled": {
+      "noPermission": "Kamu tidak punya izin mengelola cabang ini.",
+      "inactive": "Cabang tidak aktif di perusahaan.",
+      "limitReached": "Batas cabang plan sudah tercapai."
+    },
+    "confirmDeactivate": {
+      "title": "Nonaktifkan {name} di aplikasi?",
+      "description": "Pengguna yang sedang memakai cabang ini di aplikasi harus memilih cabang lain.",
+      "confirm": "Nonaktifkan"
+    },
+    "toast": {
+      "loadFailed": "Gagal memuat cabang aplikasi",
+      "activated": "Cabang diaktifkan",
+      "deactivated": "Cabang dinonaktifkan",
+      "toggleFailed": "Gagal mengubah cabang aplikasi"
+    }
+  },
+  "solutionGateCard": {
+    "require": "Wajibkan langganan",
+    "requireHelp": "Hanya company yang berlangganan dapat memakai solution ini. Console tidak terpengaruh.",
+    "noDefaultPlan": {
+      "title": "Belum ada plan default",
+      "description": "Tandai satu plan sebagai default sebelum mewajibkan langganan."
+    },
+    "confirmBlock": {
+      "title": "{n} company akan kehilangan akses",
+      "description": "User company itu dikeluarkan dari solution sampai company berlangganan. Role mereka tetap tersimpan."
+    },
+    "blocked": {
+      "noAccess": "{blocked} dari {total} company pemakai tidak punya akses",
+      "willLose": "{blocked} dari {total} company pemakai akan kehilangan akses"
+    },
+    "company": {
+      "roleUsers": "{n} user punya role",
+      "sessions": "{n} sesi aktif",
+      "everSubscribed": "pernah berlangganan"
+    },
+    "showing": "Menampilkan {shown} dari {total} company.",
+    "none": {
+      "blocked": "{n} company memakai solution ini; tidak ada yang tertahan.",
+      "willLose": "{n} company memakai solution ini; tidak ada yang akan kehilangan akses."
+    },
+    "enroll": {
+      "title": "Daftarkan company",
+      "description": "Company pemakai yang belum pernah berlangganan dipasangi plan ini, tanpa trial.",
+      "preview": "{n} company akan didaftarkan.",
+      "submit": "Daftarkan"
+    },
+    "toast": {
+      "checkFailed": "Gagal memeriksa company",
+      "required": "Langganan diwajibkan",
+      "notRequired": "Langganan tidak diwajibkan",
+      "modeFailed": "Gagal mengubah mode akses",
+      "plansFailed": "Gagal memuat plan",
+      "enrolled": "{n} company didaftarkan",
+      "enrollFailedSome": "{n} gagal: {names}",
+      "enrollFailed": "Gagal mendaftarkan company"
+    }
+  },
+  "userCreateModal": {
+    "title": "Buat user",
+    "description": "Registrasi publik tidak tersedia; akun dibuat admin.",
+    "fields": {
+      "name": {
+        "placeholder": "Budi Santoso"
+      },
+      "password": {
+        "label": "Password awal",
+        "help": "Kosongkan bila belum ingin user login; bisa di-set nanti.",
+        "placeholder": "Min. {n} karakter"
+      }
+    },
+    "showPassword": "Tampilkan password",
+    "generate": "Buat",
+    "adminHelp": "Akses penuh ke semua company, solution, dan user.",
+    "toast": {
+      "createFailed": "Gagal membuat user"
+    }
+  },
+  "webhookDeliveries": {
+    "title": "Riwayat pengiriman",
+    "empty": "Belum ada pengiriman",
+    "attempts": "{n} percobaan",
+    "retry": "Kirim ulang",
+    "toast": {
+      "retried": "Pengiriman dijadwalkan ulang"
+    }
   }
 }

@@ -12,13 +12,13 @@ export function useCompanyNav(companyId: MaybeRefOrGetter<string | null | undefi
     if (!cid) return []
     const base = `/companies/${cid}`
     return [
-      { label: 'Ringkasan', icon: 'i-lucide-gauge', to: base, exact: true },
-      { label: 'Anggota', icon: 'i-lucide-users', to: `${base}/members` },
-      { label: 'Cabang', icon: 'i-lucide-git-branch', to: `${base}/branches` },
-      { label: 'Role', icon: 'i-lucide-shield', to: `${base}/roles` },
-      { label: 'Langganan', icon: 'i-lucide-package', to: `${base}/subscriptions` },
-      ...(perms.can('audit.read') ? [{ label: 'Audit', icon: 'i-lucide-scroll-text', to: `${base}/audit` }] : []),
-      { label: 'Pengaturan', icon: 'i-lucide-settings', to: `${base}/settings` },
+      { label: tr('nav.overview'), icon: 'i-lucide-gauge', to: base, exact: true },
+      { label: tr('nav.members'), icon: 'i-lucide-users', to: `${base}/members` },
+      { label: tr('nav.branches'), icon: 'i-lucide-git-branch', to: `${base}/branches` },
+      { label: tr('nav.roles'), icon: 'i-lucide-shield', to: `${base}/roles` },
+      { label: tr('nav.subscriptions'), icon: 'i-lucide-package', to: `${base}/subscriptions` },
+      ...(perms.can('audit.read') ? [{ label: tr('nav.audit'), icon: 'i-lucide-scroll-text', to: `${base}/audit` }] : []),
+      { label: tr('nav.settings'), icon: 'i-lucide-settings', to: `${base}/settings` },
     ]
   })
 }

@@ -2,7 +2,8 @@
 import type { CompanyResponse, InvitationResponse } from '~/types/api'
 
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Selamat datang' })
+const { t } = useI18n()
+useHead({ title: () => t('page.onboarding.title') })
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -18,7 +19,7 @@ async function selectCompany(id: string) {
     await auth.switchCompany(id)
     await navigateTo('/')
   } catch (err) {
-    toastError(err, 'Gagal memilih company')
+    toastError(err, t('page.onboarding.selectFailed'))
   } finally {
     busyId.value = null
   }
@@ -52,8 +53,8 @@ onMounted(() => {
   <UCard :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
       <div class="space-y-1 text-center">
-        <h1 class="text-xl font-semibold text-highlighted">Halo, {{ auth.user?.name }}</h1>
-        <p class="text-sm text-muted">Pilih company yang ingin kamu kelola.</p>
+        <h1 class="text-xl font-semibold text-highlighted">{{ t('page.onboarding.greeting', { name: auth.user?.name ?? '' }) }}</h1>
+        <p class="text-sm text-muted">{{ t('page.onboarding.description') }}</p>
       </div>
 
       <UAlert
@@ -61,8 +62,8 @@ onMounted(() => {
         color="info"
         variant="subtle"
         icon="i-lucide-mail-open"
-        :title="`${invitationCount} undangan menunggu jawabanmu`"
-        :actions="[{ label: 'Lihat undangan', to: '/invitations', variant: 'outline' }]"
+        :title="t('page.onboarding.pendingInvitations', { n: invitationCount }, invitationCount)"
+        :actions="[{ label: t('page.onboarding.viewInvitations'), to: '/invitations', variant: 'outline' }]"
       />
 
       <div v-if="auth.companies.length" class="space-y-2">
@@ -79,7 +80,7 @@ onMounted(() => {
             <span class="block truncate font-medium text-highlighted">{{ c.name }}</span>
             <span class="block truncate text-xs text-muted">{{ c.slug }}</span>
           </span>
-          <UBadge v-if="c.is_last" label="Terakhir dipakai" color="neutral" variant="soft" size="sm" />
+          <UBadge v-if="c.is_last" :label="t('page.auth.lastUsed')" color="neutral" variant="soft" size="sm" />
           <UIcon v-if="busyId === c.id" name="i-lucide-loader-circle" class="size-5 animate-spin text-muted" />
           <UIcon v-else name="i-lucide-chevron-right" class="size-5 text-dimmed" />
         </button>
@@ -87,17 +88,17 @@ onMounted(() => {
       <UEmpty
         v-else
         icon="i-lucide-building-2"
-        title="Belum ada company"
-        description="Buat company baru, atau minta admin company-mu menambahkanmu sebagai anggota."
+        :title="t('page.onboarding.emptyTitle')"
+        :description="t('page.onboarding.emptyDescription')"
         variant="naked"
       />
 
       <div class="space-y-2">
         <UButton block icon="i-lucide-plus" :variant="auth.companies.length ? 'outline' : 'solid'" @click="showCreate = true">
-          Buat company baru
+          {{ t('page.onboarding.createCompany') }}
         </UButton>
-        <UButton v-if="auth.isPlatformAdmin" block color="neutral" variant="ghost" to="/">Ke dashboard admin</UButton>
-        <UButton block color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout">Keluar</UButton>
+        <UButton v-if="auth.isPlatformAdmin" block color="neutral" variant="ghost" to="/">{{ t('page.onboarding.toAdminDashboard') }}</UButton>
+        <UButton block color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout">{{ t('userMenu.logout') }}</UButton>
       </div>
     </div>
 

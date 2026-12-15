@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 
 defineProps<{ collapsed?: boolean }>()
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const brand = useBrand()
 const route = useRoute()
@@ -16,7 +17,7 @@ async function select(id: string) {
   const previous = auth.activeCompanyId
   try {
     await auth.switchCompany(id)
-    toast.add({ title: 'Company aktif diganti', color: 'success' })
+    toast.add({ title: t('companySwitcher.toast.companySwitched'), color: 'success' })
     // Tetap di halaman yang sama untuk company baru bila sedang di dalam company lama.
     if (previous && route.path.startsWith(`/companies/${previous}`)) {
       await navigateTo(route.path.replace(`/companies/${previous}`, `/companies/${id}`).replace(/\/(members|roles)\/[^/]+$/, '/$1'))
@@ -24,7 +25,7 @@ async function select(id: string) {
       await navigateTo('/')
     }
   } catch (err) {
-    toastError(err, 'Gagal mengganti company')
+    toastError(err, t('companySwitcher.toast.companySwitchFailed'))
   }
 }
 
@@ -32,9 +33,9 @@ async function selectBranch(id: string | null) {
   if (id === auth.activeBranchId) return
   try {
     await auth.switchBranch(id)
-    toast.add({ title: id ? 'Cabang aktif diganti' : 'Semua cabang', color: 'success' })
+    toast.add({ title: id ? t('companySwitcher.toast.branchSwitched') : t('companySwitcher.allBranches'), color: 'success' })
   } catch (err) {
-    toastError(err, 'Gagal mengganti cabang')
+    toastError(err, t('companySwitcher.toast.branchSwitchFailed'))
   }
 }
 
@@ -42,9 +43,9 @@ async function selectBranch(id: string | null) {
 const branchItems = computed<DropdownMenuItem[]>(() => auth.branches.length === 0
   ? []
   : [
-      { type: 'label', label: 'Cabang aktif' },
+      { type: 'label', label: t('companySwitcher.activeBranch') },
       {
-        label: 'Semua cabang',
+        label: t('companySwitcher.allBranches'),
         icon: auth.activeBranchId ? 'i-lucide-layers' : 'i-lucide-check',
         onSelect: () => selectBranch(null),
       },
@@ -56,8 +57,8 @@ const branchItems = computed<DropdownMenuItem[]>(() => auth.branches.length === 
     ])
 
 const subtitle = computed(() => {
-  if (!active.value) return auth.isPlatformAdmin ? 'Platform admin' : 'Pilih company'
-  return auth.activeBranch ? auth.activeBranch.name : (auth.branches.length ? 'Semua cabang' : 'Company aktif')
+  if (!active.value) return auth.isPlatformAdmin ? t('nav.platformAdmin') : t('companySwitcher.selectCompany')
+  return auth.activeBranch ? auth.activeBranch.name : (auth.branches.length ? t('companySwitcher.allBranches') : t('companySwitcher.activeCompany'))
 })
 
 const items = computed<DropdownMenuItem[][]>(() => [
@@ -68,8 +69,8 @@ const items = computed<DropdownMenuItem[][]>(() => [
   })),
   ...(branchItems.value.length ? [branchItems.value] : []),
   [
-    { label: 'Buat company baru', icon: 'i-lucide-plus', to: '/onboarding?create=1' },
-    ...(auth.isPlatformAdmin ? [{ label: 'Semua company', icon: 'i-lucide-list', to: '/admin/companies' }] : []),
+    { label: t('companySwitcher.createCompany'), icon: 'i-lucide-plus', to: '/onboarding?create=1' },
+    ...(auth.isPlatformAdmin ? [{ label: t('companySwitcher.allCompanies'), icon: 'i-lucide-list', to: '/admin/companies' }] : []),
   ],
 ])
 </script>
@@ -90,7 +91,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       type="button"
       class="group w-full cursor-pointer rounded-lg border border-default bg-elevated/40 px-3 py-2 text-left transition hover:border-primary/40 data-[state=open]:border-primary/40"
     >
-      <span class="block text-[11px] font-medium tracking-wide text-dimmed uppercase">Company</span>
+      <span class="block text-[11px] font-medium tracking-wide text-dimmed uppercase">{{ t('companySwitcher.label') }}</span>
       <span class="mt-0.5 flex items-center gap-2">
         <IconTile :text="initials(active?.name ?? 'P')" size="sm" class="size-6!" />
         <span class="min-w-0 flex-1">

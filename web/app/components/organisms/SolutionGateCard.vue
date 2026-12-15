@@ -5,6 +5,7 @@ import type { AppError, EnrollResponse, GatePreviewResponse, PlanResponse, Solut
 const props = defineProps<{ solution: SolutionResponse }>()
 const emit = defineEmits<{ changed: [mode: SolutionResponse['access_mode']] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const toast = useToast()
 const { toastError } = useApiError()
@@ -19,7 +20,7 @@ async function loadPreview() {
   try {
     preview.value = (await api.get<GatePreviewResponse>(`${base.value}/gate-preview`)).data
   } catch (err) {
-    toastError(err, 'Gagal memeriksa company')
+    toastError(err, t('solutionGateCard.toast.checkFailed'))
   }
 }
 
@@ -27,9 +28,9 @@ const setMode = async (mode: string, confirmed: boolean) =>
   (await api.put<GatePreviewResponse>(`${base.value}/access-mode`, { access_mode: mode, confirm: confirmed })).data
 
 const askBlocked = (n: number) => confirm({
-  title: `${n} company akan kehilangan akses`,
-  description: 'User company itu dikeluarkan dari solution sampai company berlangganan. Role mereka tetap tersimpan.',
-  confirmLabel: 'Wajibkan langganan',
+  title: t('solutionGateCard.confirmBlock.title', { n }, n),
+  description: t('solutionGateCard.confirmBlock.description'),
+  confirmLabel: t('solutionGateCard.require'),
   danger: true,
   typeToConfirm: props.solution.code,
 })
@@ -49,9 +50,9 @@ async function toggle(on: boolean) {
     }
     preview.value = res
     emit('changed', res.access_mode)
-    toast.add({ title: on ? 'Langganan diwajibkan' : 'Langganan tidak diwajibkan', color: 'success' })
+    toast.add({ title: on ? t('solutionGateCard.toast.required') : t('solutionGateCard.toast.notRequired'), color: 'success' })
   } catch (err) {
-    toastError(err, 'Gagal mengubah mode akses')
+    toastError(err, t('solutionGateCard.toast.modeFailed'))
   } finally {
     saving.value = false
   }
@@ -73,7 +74,7 @@ async function openEnroll() {
     planId.value = preview.value?.default_plan_id ?? plans.value[0]?.id
   } catch (err) {
     enrollOpen.value = false
-    toastError(err, 'Gagal memuat plan')
+    toastError(err, t('solutionGateCard.toast.plansFailed'))
   }
 }
 
@@ -87,7 +88,7 @@ watch(planId, async (id) => {
     const res = await enroll(true)
     if (planId.value === id) report.value = res
   } catch (err) {
-    toastError(err, 'Gagal memeriksa company')
+    toastError(err, t('solutionGateCard.toast.checkFailed'))
   }
 })
 
@@ -96,15 +97,17 @@ async function runEnroll() {
   try {
     const res = await enroll(false)
     toast.add({
-      title: `${res.enrolled} company didaftarkan`,
-      description: res.failed.length ? `${res.failed.length} gagal: ${res.failed.map(f => f.company_name).join(', ')}` : undefined,
+      title: t('solutionGateCard.toast.enrolled', { n: res.enrolled }, res.enrolled),
+      description: res.failed.length
+        ? t('solutionGateCard.toast.enrollFailedSome', { n: res.failed.length, names: res.failed.map(f => f.company_name).join(', ') })
+        : undefined,
       color: res.failed.length ? 'warning' : 'success',
     })
     enrollOpen.value = false
     planId.value = undefined
     await loadPreview()
   } catch (err) {
-    toastError(err, 'Gagal mendaftarkan company')
+    toastError(err, t('solutionGateCard.toast.enrollFailed'))
   } finally {
     enrolling.value = false
   }
@@ -120,8 +123,8 @@ watch(() => props.solution.id, loadPreview, { immediate: true })
       :model-value="gated"
       :loading="saving"
       :disabled="saving"
-      label="Wajibkan langganan"
-      description="Hanya company yang berlangganan dapat memakai solution ini. Console tidak terpengaruh."
+      :label="t('solutionGateCard.require')"
+      :description="t('solutionGateCard.requireHelp')"
       @update:model-value="toggle"
     />
     <UAlert
@@ -129,37 +132,37 @@ watch(() => props.solution.id, loadPreview, { immediate: true })
       color="neutral"
       variant="subtle"
       icon="i-lucide-info"
-      title="Belum ada plan default"
-      description="Tandai satu plan sebagai default sebelum mewajibkan langganan."
+      :title="t('solutionGateCard.noDefaultPlan.title')"
+      :description="t('solutionGateCard.noDefaultPlan.description')"
     />
     <div v-if="preview?.blocked_total" class="space-y-2">
       <UAlert
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        :title="`${preview.blocked_total} dari ${preview.companies_total} company pemakai ${gated ? 'tidak punya akses' : 'akan kehilangan akses'}`"
+        :title="t(gated ? 'solutionGateCard.blocked.noAccess' : 'solutionGateCard.blocked.willLose', { blocked: preview.blocked_total, total: preview.companies_total }, preview.companies_total)"
       />
       <ul class="max-h-56 space-y-1 overflow-y-auto text-sm">
         <li v-for="c in preview.blocked" :key="c.id" class="flex flex-wrap items-center justify-between gap-2">
           <NuxtLink :to="`/companies/${c.id}/subscriptions/${solution.id}`" class="font-medium text-highlighted hover:underline">{{ c.name }}</NuxtLink>
           <span class="text-xs text-muted">
-            {{ c.role_users }} user punya role · {{ c.sessions }} sesi aktif<template v-if="c.ever_subscribed"> · pernah berlangganan</template>
+            {{ t('solutionGateCard.company.roleUsers', { n: c.role_users }, c.role_users) }} · {{ t('solutionGateCard.company.sessions', { n: c.sessions }, c.sessions) }}<template v-if="c.ever_subscribed"> · {{ t('solutionGateCard.company.everSubscribed') }}</template>
           </span>
         </li>
       </ul>
       <p v-if="preview.blocked_total > preview.blocked.length" class="text-xs text-muted">
-        Menampilkan {{ preview.blocked.length }} dari {{ preview.blocked_total }} company.
+        {{ t('solutionGateCard.showing', { shown: preview.blocked.length, total: preview.blocked_total }, preview.blocked_total) }}
       </p>
-      <UButton color="neutral" variant="outline" icon="i-lucide-user-plus" @click="openEnroll">Daftarkan company</UButton>
+      <UButton color="neutral" variant="outline" icon="i-lucide-user-plus" @click="openEnroll">{{ t('solutionGateCard.enroll.title') }}</UButton>
     </div>
     <p v-else-if="preview" class="text-sm text-muted">
-      {{ preview.companies_total }} company memakai solution ini; tidak ada yang {{ gated ? 'tertahan' : 'akan kehilangan akses' }}.
+      {{ t(gated ? 'solutionGateCard.none.blocked' : 'solutionGateCard.none.willLose', { n: preview.companies_total }, preview.companies_total) }}
     </p>
 
     <UModal
       v-model:open="enrollOpen"
-      title="Daftarkan company"
-      description="Company pemakai yang belum pernah berlangganan dipasangi plan ini, tanpa trial."
+      :title="t('solutionGateCard.enroll.title')"
+      :description="t('solutionGateCard.enroll.description')"
     >
       <template #body>
         <div class="space-y-4">
@@ -168,14 +171,14 @@ watch(() => props.solution.id, loadPreview, { immediate: true })
           </UFormField>
           <USkeleton v-if="!report" class="h-16 w-full" />
           <template v-else>
-            <p class="text-sm">{{ report.enrolled }} company akan didaftarkan.</p>
+            <p class="text-sm">{{ t('solutionGateCard.enroll.preview', { n: report.enrolled }, report.enrolled) }}</p>
             <ul class="max-h-56 space-y-1 overflow-y-auto text-sm text-muted">
               <li v-for="c in report.companies" :key="c.id">{{ c.name }}</li>
             </ul>
           </template>
           <div class="flex justify-end gap-2">
-            <UButton color="neutral" variant="ghost" @click="enrollOpen = false">Batal</UButton>
-            <UButton :disabled="!report?.enrolled" :loading="enrolling" @click="runEnroll">Daftarkan</UButton>
+            <UButton color="neutral" variant="ghost" @click="enrollOpen = false">{{ t('common.cancel') }}</UButton>
+            <UButton :disabled="!report?.enrolled" :loading="enrolling" @click="runEnroll">{{ t('solutionGateCard.enroll.submit') }}</UButton>
           </div>
         </div>
       </template>

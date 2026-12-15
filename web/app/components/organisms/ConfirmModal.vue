@@ -8,6 +8,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: [value: boolean] }>()
 
+const { t } = useI18n()
 const typed = ref('')
 const canConfirm = computed(() => !props.typeToConfirm || typed.value.trim() === props.typeToConfirm)
 </script>
@@ -15,15 +16,15 @@ const canConfirm = computed(() => !props.typeToConfirm || typed.value.trim() ===
 <template>
   <UModal :title="title" :description="description" :close="false" @update:open="(v: boolean) => !v && emit('close', false)">
     <template v-if="typeToConfirm" #body>
-      <UFormField :label="`Ketik &quot;${typeToConfirm}&quot; untuk melanjutkan`">
+      <UFormField :label="t('confirmModal.typeToConfirm', { value: typeToConfirm })">
         <UInput v-model="typed" class="w-full" autofocus @keydown.enter="canConfirm && emit('close', true)" />
       </UFormField>
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="emit('close', false)">Batal</UButton>
+        <UButton color="neutral" variant="ghost" @click="emit('close', false)">{{ t('common.cancel') }}</UButton>
         <UButton :color="danger ? 'error' : 'primary'" :disabled="!canConfirm" @click="emit('close', true)">
-          {{ confirmLabel ?? 'Lanjutkan' }}
+          {{ confirmLabel ?? t('confirmModal.continue') }}
         </UButton>
       </div>
     </template>

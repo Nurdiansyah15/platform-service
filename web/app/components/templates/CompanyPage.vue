@@ -12,6 +12,7 @@ const props = defineProps<{
   narrow?: boolean
 }>()
 
+const { t } = useI18n()
 const ctx = useCompanyContext()
 const auth = useAuthStore()
 const perms = useCompanyPermissions()
@@ -24,7 +25,7 @@ const navItems = useCompanyNav(() => auth.isPlatformAdmin ? ctx.companyId.value 
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
   const items: BreadcrumbItem[] = [
-    ...(auth.isPlatformAdmin ? [{ label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies' }] : []),
+    ...(auth.isPlatformAdmin ? [{ label: t('nav.companies'), icon: 'i-lucide-building-2', to: '/admin/companies' }] : []),
     { label: ctx.company.value?.name ?? 'Company', icon: auth.isPlatformAdmin ? undefined : 'i-lucide-building-2', to: base.value },
   ]
   if (props.section) items.push({ label: props.section.label, to: props.section.to })
@@ -35,10 +36,10 @@ async function activate() {
   switching.value = true
   try {
     await auth.switchCompany(ctx.companyId.value)
-    toast.add({ title: 'Company diaktifkan', color: 'success' })
+    toast.add({ title: t('companyPage.toast.activated'), color: 'success' })
     await ctx.load()
   } catch (err) {
-    toastError(err, 'Gagal mengaktifkan company')
+    toastError(err, t('companyPage.toast.activateFailed'))
   } finally {
     switching.value = false
   }
@@ -54,9 +55,9 @@ watch(ctx.canAccess, v => v && ctx.load())
       <template v-if="ctx.canAccess.value">
         <UTooltip
           v-if="perms.readOnly.value"
-          text="Kamu tidak punya izin mengelola company ini. Minta Admin company memberimu role."
+          :text="t('companyPage.readOnly.tooltip')"
         >
-          <UBadge color="neutral" variant="subtle" icon="i-lucide-eye" class="shrink-0">Hanya lihat</UBadge>
+          <UBadge color="neutral" variant="subtle" icon="i-lucide-eye" class="shrink-0">{{ t('companyPage.readOnly.badge') }}</UBadge>
         </UTooltip>
         <slot name="actions" />
       </template>
@@ -75,13 +76,13 @@ watch(ctx.canAccess, v => v && ctx.load())
     <UEmpty
       v-if="!ctx.canAccess.value"
       icon="i-lucide-building-2"
-      :title="ctx.isMemberOf.value ? 'Company ini belum aktif' : 'Tidak ada akses'"
+      :title="ctx.isMemberOf.value ? t('companyPage.inactive.title') : t('companyPage.noAccess.title')"
       :description="ctx.isMemberOf.value
-        ? 'Aktifkan company ini untuk mengelola anggota, cabang, dan role-nya.'
-        : 'Kamu bukan anggota aktif company ini.'"
+        ? t('companyPage.inactive.description')
+        : t('companyPage.noAccess.description')"
       :actions="ctx.isMemberOf.value
-        ? [{ label: 'Aktifkan company ini', icon: 'i-lucide-check', loading: switching, onClick: activate }]
-        : [{ label: 'Kembali ke beranda', color: 'neutral', variant: 'outline', to: '/' }]"
+        ? [{ label: t('companyPage.inactive.action'), icon: 'i-lucide-check', loading: switching, onClick: activate }]
+        : [{ label: t('userMenu.backHome'), color: 'neutral', variant: 'outline', to: '/' }]"
     />
     <UAlert v-else-if="ctx.error.value" color="error" variant="subtle" :title="ctx.error.value" />
     <slot v-else />

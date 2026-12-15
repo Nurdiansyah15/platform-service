@@ -12,6 +12,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [permission: PermissionResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const formRef = useTemplateRef('formRef')
@@ -32,22 +33,22 @@ watch(open, (v) => {
 })
 
 const groupItems = computed(() => [
-  { label: 'Tanpa grup', value: undefined as string | undefined },
+  { label: t('permissionFormModal.noGroup'), value: undefined as string | undefined },
   ...orderGroupTree(props.groups)
     .filter(({ group: g }) => g.status === 'active' || g.code === props.permission?.group?.code)
     .map(({ group: g, path }) => ({ label: path, value: g.code as string | undefined, description: g.description ?? undefined })),
 ])
 
-const SCOPE_LABEL: Record<string, string> = { company: 'Seluruh company', branch: 'Cabang' }
+const SCOPE_LABEL: Record<string, string> = { company: 'permissionFormModal.scope.company', branch: 'permissionFormModal.scope.branch' }
 const scopeItems = computed(() => props.scopeTypes
   .filter(s => s.status === 'active' || props.permission?.allowed_scopes.includes(s.code))
-  .map(s => ({ label: SCOPE_LABEL[s.code] ?? s.name, value: s.code })))
+  .map(s => ({ label: SCOPE_LABEL[s.code] ? t(SCOPE_LABEL[s.code]!) : s.name, value: s.code })))
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('common.nameRequired') })
   if (!isEdit.value && !/^[a-z][a-z0-9_-]*([.:][a-z0-9_-]+)*$/.test(s.code)) {
-    errors.push({ name: 'code', message: 'Huruf kecil, segmen dipisah titik, mis. report.export' })
+    errors.push({ name: 'code', message: t('permissionFormModal.validation.code') })
   }
   return errors
 }
@@ -71,7 +72,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan permission')
+    else toastError(err, t('permissionFormModal.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -79,32 +80,32 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="isEdit ? 'Ubah permission' : 'Tambah permission'" description="Permission manual dikelola dari platform dan tidak disentuh sync katalog.">
+  <UModal v-model:open="open" :title="isEdit ? t('permissionFormModal.editTitle') : t('permissionFormModal.createTitle')" :description="t('permissionFormModal.description')">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama" name="name" required>
-          <UInput v-model="state.name" placeholder="Export laporan" class="w-full" autofocus />
+        <UFormField :label="t('common.name')" name="name" required>
+          <UInput v-model="state.name" :placeholder="t('permissionFormModal.fields.name.placeholder')" class="w-full" autofocus />
         </UFormField>
         <UFormField
-          label="Kode"
+          :label="t('common.code')"
           name="code"
           :required="!isEdit"
-          :help="isEdit ? 'Kode tidak bisa diubah.' : 'Dipakai aplikasi saat authz check; tidak bisa diubah setelah dibuat.'"
+          :help="isEdit ? t('common.codeImmutable') : t('permissionFormModal.fields.code.help')"
         >
           <UInput v-model="state.code" :disabled="isEdit" placeholder="report.export" class="w-full font-mono" />
         </UFormField>
-        <UFormField label="Deskripsi" name="description">
-          <UTextarea v-model="state.description" :rows="2" placeholder="Opsional" class="w-full" />
+        <UFormField :label="t('common.description')" name="description">
+          <UTextarea v-model="state.description" :rows="2" :placeholder="t('common.optional')" class="w-full" />
         </UFormField>
-        <UFormField label="Grup" name="group">
-          <USelectMenu v-model="state.group" :items="groupItems" value-key="value" placeholder="Tanpa grup" class="w-full" />
+        <UFormField :label="t('permissionFormModal.fields.group.label')" name="group">
+          <USelectMenu v-model="state.group" :items="groupItems" value-key="value" :placeholder="t('permissionFormModal.noGroup')" class="w-full" />
         </UFormField>
-        <UFormField label="Boleh dipasang di" name="allowed_scopes" help="Kosong = semua level. Role yang sudah memakai level lain tetap berlaku sampai disimpan lagi.">
-          <USelectMenu v-model="state.allowedScopes" :items="scopeItems" value-key="value" multiple placeholder="Semua level" class="w-full" />
+        <UFormField :label="t('permissionFormModal.fields.allowedScopes.label')" name="allowed_scopes" :help="t('permissionFormModal.fields.allowedScopes.help')">
+          <USelectMenu v-model="state.allowedScopes" :items="scopeItems" value-key="value" multiple :placeholder="t('permissionFormModal.fields.allowedScopes.placeholder')" class="w-full" />
         </UFormField>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">{{ isEdit ? 'Simpan' : 'Tambah permission' }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ isEdit ? t('common.save') : t('permissionFormModal.createTitle') }}</UButton>
         </div>
       </UForm>
     </template>

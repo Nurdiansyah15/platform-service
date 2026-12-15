@@ -4,6 +4,8 @@ import type { UsageItemResponse } from '~/types/api'
 // Pemakaian terhadap batas langganan.
 defineProps<{ items: UsageItemResponse[] }>()
 
+const { t } = useI18n()
+
 const percent = (u: UsageItemResponse) => {
   const limit = Number(u.limit)
   if (!limit) return Number(u.used) > 0 ? 100 : 0
@@ -17,7 +19,8 @@ const percent = (u: UsageItemResponse) => {
       <div class="flex flex-wrap justify-between gap-x-3 text-sm">
         <span class="text-highlighted">{{ u.name }}</span>
         <span class="text-muted">
-          {{ u.used }}{{ u.unlimited ? '' : ` dari ${u.limit ?? '0'}` }} {{ u.unit ?? '' }}{{ u.unlimited ? '(tak terbatas)' : '' }}
+          <template v-if="u.unlimited">{{ t('usageList.usedUnlimited', { used: u.used, unit: u.unit ?? '' }) }}</template>
+          <template v-else>{{ t('usageList.usedOf', { used: u.used, limit: u.limit ?? '0', unit: u.unit ?? '' }) }}</template>
         </span>
       </div>
       <UProgress
@@ -26,7 +29,7 @@ const percent = (u: UsageItemResponse) => {
         :color="u.limit_reached ? 'error' : 'primary'"
         size="sm"
         class="mt-1.5"
-        :aria-label="`Pemakaian ${u.name}`"
+        :aria-label="t('usageList.aria', { name: u.name })"
       />
     </li>
   </ul>

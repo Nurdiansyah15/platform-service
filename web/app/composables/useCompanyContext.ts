@@ -25,7 +25,7 @@ export function useCompanyContext() {
       const res = await api.get<CompanyResponse>(`/api/v1/companies/${id}`)
       cache.value = { ...cache.value, [id]: res.data }
     } catch (err) {
-      error.value = (err as { message?: string }).message || 'Gagal memuat company'
+      error.value = (err as { message?: string }).message || tr('useCompanyContext.loadFailed')
     }
   }
 

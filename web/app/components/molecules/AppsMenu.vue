@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // Menu apps (grid) di navbar: pintasan ke solution lain untuk company aktif.
+const { t } = useI18n()
 const auth = useAuthStore()
 const { apps, launchHref } = useApps()
 </script>
 
 <template>
   <UPopover v-if="apps.length" :content="{ align: 'end' }">
-    <UButton icon="i-lucide-layout-grid" color="neutral" variant="soft" aria-label="Aplikasi" />
+    <UButton icon="i-lucide-layout-grid" color="neutral" variant="soft" :aria-label="t('appsMenu.title')" />
 
     <template #content>
       <div class="w-80 p-3">
-        <p class="mb-2 px-1 text-xs font-medium text-muted">Aplikasi</p>
+        <p class="mb-2 px-1 text-xs font-medium text-muted">{{ t('appsMenu.title') }}</p>
         <div class="grid grid-cols-3 gap-1">
           <component
             :is="app.is_current ? 'div' : 'a'"
@@ -23,7 +24,7 @@ const { apps, launchHref } = useApps()
           >
             <AppIcon :app="app" size="md" />
             <span class="line-clamp-2 text-xs text-highlighted">{{ app.name }}</span>
-            <span v-if="app.subscription_required" class="text-xs text-warning">Belum berlangganan</span>
+            <span v-if="app.subscription_required" class="text-xs text-warning">{{ t('appsMenu.notSubscribed') }}</span>
           </component>
         </div>
       </div>

@@ -7,6 +7,7 @@ const props = defineProps<{ solutionId: string; addon?: AddonResponse | null }>(
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const toast = useToast()
 const { toastError, fieldErrors } = useApiError()
@@ -34,10 +35,10 @@ watch(() => state.name, (name) => {
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!isEdit.value && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.code)) errors.push({ name: 'code', message: 'Huruf kecil, angka, dan tanda hubung' })
-  if (!/^\d{1,16}(\.\d{1,2})?$/.test(s.price)) errors.push({ name: 'price', message: 'Angka, maks 2 desimal' })
-  if (!/^[A-Za-z]{3}$/.test(s.currency)) errors.push({ name: 'currency', message: 'Kode tiga huruf, mis. IDR' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('addonFormModal.validation.nameRequired') })
+  if (!isEdit.value && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.code)) errors.push({ name: 'code', message: t('addonFormModal.validation.codeFormat') })
+  if (!/^\d{1,16}(\.\d{1,2})?$/.test(s.price)) errors.push({ name: 'price', message: t('addonFormModal.validation.priceFormat') })
+  if (!/^[A-Za-z]{3}$/.test(s.currency)) errors.push({ name: 'currency', message: t('addonFormModal.validation.currencyFormat') })
   return errors
 }
 
@@ -48,13 +49,13 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   try {
     if (props.addon) await api.patch(`/api/v1/addons/${props.addon.id}`, body)
     else await api.post(`/api/v1/solutions/${props.solutionId}/addons`, { ...body, code })
-    toast.add({ title: props.addon ? 'Add-on diperbarui' : 'Add-on dibuat', color: 'success' })
+    toast.add({ title: props.addon ? t('addonFormModal.toast.updated') : t('addonFormModal.toast.created'), color: 'success' })
     open.value = false
     emit('saved')
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan add-on')
+    else toastError(err, t('addonFormModal.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -62,33 +63,33 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="isEdit ? 'Ubah add-on' : 'Buat add-on'" description="Tambahan di atas plan. Harga hanya informasi katalog.">
+  <UModal v-model:open="open" :title="isEdit ? t('addonFormModal.editTitle') : t('addonFormModal.createTitle')" :description="t('addonFormModal.description')">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama" name="name" required>
+        <UFormField :label="t('common.name')" name="name" required>
           <UInput v-model="state.name" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Kode" name="code" :required="!isEdit" :help="isEdit ? 'Kode tidak bisa diubah.' : undefined">
+        <UFormField :label="t('common.code')" name="code" :required="!isEdit" :help="isEdit ? t('addonFormModal.fields.code.help') : undefined">
           <UInput v-model="state.code" :disabled="isEdit" class="w-full font-mono" @update:model-value="codeTouched = true" />
         </UFormField>
-        <UFormField label="Deskripsi" name="description">
-          <UTextarea v-model="state.description" :rows="2" placeholder="Opsional" class="w-full" />
+        <UFormField :label="t('common.description')" name="description">
+          <UTextarea v-model="state.description" :rows="2" :placeholder="t('common.optional')" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-3">
-          <UFormField label="Harga" name="price">
+          <UFormField :label="t('addonFormModal.fields.price')" name="price">
             <UInput v-model="state.price" inputmode="decimal" class="w-full" />
           </UFormField>
-          <UFormField label="Mata uang" name="currency">
+          <UFormField :label="t('addonFormModal.fields.currency')" name="currency">
             <UInput v-model="state.currency" maxlength="3" class="w-full uppercase" />
           </UFormField>
-          <UFormField label="Siklus" name="billing_cycle">
-            <USelect v-model="state.billing_cycle" :items="[{ label: 'Bulanan', value: 'monthly' }, { label: 'Tahunan', value: 'yearly' }]" class="w-full" />
+          <UFormField :label="t('addonFormModal.fields.billingCycle.label')" name="billing_cycle">
+            <USelect v-model="state.billing_cycle" :items="[{ label: t('addonFormModal.fields.billingCycle.monthly'), value: 'monthly' }, { label: t('addonFormModal.fields.billingCycle.yearly'), value: 'yearly' }]" class="w-full" />
           </UFormField>
         </div>
-        <USwitch v-model="state.is_active" label="Aktif" description="Dapat dipasang ke langganan." />
+        <USwitch v-model="state.is_active" :label="t('addonFormModal.fields.isActive.label')" :description="t('addonFormModal.fields.isActive.description')" />
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">{{ isEdit ? 'Simpan' : 'Buat add-on' }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ isEdit ? t('common.save') : t('addonFormModal.createTitle') }}</UButton>
         </div>
       </UForm>
     </template>

@@ -5,6 +5,7 @@ import type { ApplyPlanResponse, PlanResponse } from '~/types/api'
 const plan = defineModel<PlanResponse | null>('plan', { default: null })
 const open = computed({ get: () => !!plan.value, set: (v) => { if (!v) plan.value = null } })
 
+const { t } = useI18n()
 const api = useApi()
 const toast = useToast()
 const { toastError } = useApiError()
@@ -22,7 +23,7 @@ watch(plan, async (p) => {
     if (plan.value?.id === p.id) report.value = res
   } catch (err) {
     plan.value = null
-    toastError(err, 'Gagal memeriksa dampak')
+    toastError(err, t('planApplyModal.toast.checkFailed'))
   }
 })
 
@@ -31,10 +32,10 @@ async function apply() {
   saving.value = true
   try {
     const res = await run(plan.value.id, false)
-    toast.add({ title: `Diterapkan ke ${res.changed} langganan`, color: 'success' })
+    toast.add({ title: t('planApplyModal.toast.applied', { n: res.changed }, res.changed), color: 'success' })
     plan.value = null
   } catch (err) {
-    toastError(err, 'Gagal menerapkan plan')
+    toastError(err, t('planApplyModal.toast.applyFailed'))
   } finally {
     saving.value = false
   }
@@ -42,19 +43,19 @@ async function apply() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Terapkan ke langganan berjalan" :description="plan?.name">
+  <UModal v-model:open="open" :title="t('planApplyModal.title')" :description="plan?.name">
     <template #body>
       <USkeleton v-if="!report" class="h-24 w-full" />
       <div v-else class="space-y-4">
         <p class="text-sm">
-          {{ report.changed }} dari {{ report.subscriptions }} langganan akan menerima benefit plan yang baru. Harga, periode, dan add-on tidak berubah.
+          {{ t('planApplyModal.summary', { changed: report.changed, total: report.subscriptions }, report.subscriptions) }}
         </p>
         <UAlert
           v-if="report.reduced_count"
           color="warning"
           variant="subtle"
           icon="i-lucide-triangle-alert"
-          :title="`Hak ${report.reduced_count} company berkurang`"
+          :title="t('planApplyModal.reduced', { n: report.reduced_count }, report.reduced_count)"
         />
         <ul v-if="report.reduced.length" class="max-h-64 space-y-2 overflow-y-auto text-sm">
           <li v-for="r in report.reduced" :key="r.subscription_id">
@@ -65,12 +66,12 @@ async function apply() {
           </li>
         </ul>
         <p v-if="report.reduced_count > report.reduced.length" class="text-xs text-muted">
-          Menampilkan {{ report.reduced.length }} dari {{ report.reduced_count }} company.
+          {{ t('planApplyModal.showing', { shown: report.reduced.length, total: report.reduced_count }, report.reduced_count) }}
         </p>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
           <UButton :color="report.reduced_count ? 'error' : 'primary'" :disabled="!report.changed" :loading="saving" @click="apply">
-            Terapkan
+            {{ t('planApplyModal.apply') }}
           </UButton>
         </div>
       </div>

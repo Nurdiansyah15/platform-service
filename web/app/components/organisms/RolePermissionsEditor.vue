@@ -6,6 +6,7 @@ import type { PermissionResponse, RolePermissionResponse, RoleResponse } from '~
 const props = defineProps<{ role: RoleResponse; savePath?: string }>()
 const emit = defineEmits<{ saved: [count: number] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const toast = useToast()
 const { toastError } = useApiError()
@@ -30,11 +31,11 @@ const selectedCount = computed(() => Object.keys(selected.value).length)
 const scopeOptions = computed(() => {
   const used = new Set(Object.values(selected.value))
   return [
-    { label: 'Seluruh company', value: 'company' },
-    { label: 'Cabang', value: 'branch' },
+    { label: t('rolePermissionsEditor.scope.company'), value: 'company' },
+    { label: t('rolePermissionsEditor.scope.branch'), value: 'branch' },
     ...scopeTypes.items.value
       .filter(s => !s.builtin && (s.status === 'active' || used.has(s.code)))
-      .map(s => ({ label: s.status === 'active' ? s.name : `${s.name} (usang)`, value: s.code })),
+      .map(s => ({ label: s.status === 'active' ? s.name : t('rolePermissionsEditor.scope.deprecated', { name: s.name }), value: s.code })),
   ]
 })
 
@@ -65,7 +66,7 @@ async function load() {
     original.value = Object.fromEntries(assigned.data.map(p => [p.code, p.scope_type]))
     selected.value = { ...original.value }
   } catch (err) {
-    toastError(err, 'Gagal memuat permission')
+    toastError(err, t('rolePermissionsEditor.toast.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -79,10 +80,10 @@ async function save() {
     const res = await api.put<RolePermissionResponse[]>(props.savePath, { permissions })
     original.value = Object.fromEntries(res.data.map(p => [p.code, p.scope_type]))
     selected.value = { ...original.value }
-    toast.add({ title: 'Permission disimpan', color: 'success' })
+    toast.add({ title: t('rolePermissionsEditor.toast.saved'), color: 'success' })
     emit('saved', res.data.length)
   } catch (err) {
-    toastError(err, 'Gagal menyimpan permission')
+    toastError(err, t('rolePermissionsEditor.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -92,9 +93,9 @@ const { confirm } = useConfirm()
 onBeforeRouteLeave(async () => {
   if (changes.value === 0) return true
   return confirm({
-    title: 'Tinggalkan halaman?',
-    description: 'Ada perubahan permission yang belum disimpan dan akan hilang.',
-    confirmLabel: 'Tinggalkan',
+    title: t('rolePermissionsEditor.confirmLeave.title'),
+    description: t('rolePermissionsEditor.confirmLeave.description'),
+    confirmLabel: t('rolePermissionsEditor.confirmLeave.confirm'),
     danger: true,
   })
 })
@@ -113,15 +114,15 @@ watch(() => props.role.id, load, { immediate: true })
         color="neutral"
         variant="subtle"
         icon="i-lucide-lock"
-        title="Hanya-baca"
-        :description="role.scope === 'company' ? undefined : 'Role global dikelola admin platform. Buat custom role bila butuh kombinasi lain.'"
+        :title="t('rolePermissionsEditor.readonly.title')"
+        :description="role.scope === 'company' ? undefined : t('rolePermissionsEditor.readonly.global')"
       />
       <UAlert
         v-if="!readonly"
         color="neutral"
         variant="subtle"
         icon="i-lucide-info"
-        description="&quot;Berlaku di&quot; menentukan level tiap permission. Seluruh company berlaku di mana saja; Cabang / scope lain hanya berlaku pada nilai yang dipilih saat role diberikan ke anggota."
+        :description="t('rolePermissionsEditor.info')"
       />
       <PermissionPicker v-model="selected" :catalog="catalog" :readonly="readonly" :scope-options="scopeOptions" />
 
@@ -129,10 +130,10 @@ watch(() => props.role.id, load, { immediate: true })
         v-if="!readonly && changes > 0"
         class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default/95 p-3 shadow-lg backdrop-blur"
       >
-        <span class="text-sm text-highlighted">{{ changes }} perubahan belum disimpan · {{ selectedCount }} permission dipilih</span>
+        <span class="text-sm text-highlighted">{{ t('rolePermissionsEditor.unsaved', { n: changes }, changes) }} · {{ t('rolePermissionsEditor.selected', { n: selectedCount }, selectedCount) }}</span>
         <div class="flex gap-2">
-          <UButton color="neutral" variant="ghost" @click="selected = { ...original }">Batalkan</UButton>
-          <UButton :loading="saving" @click="save">Simpan permission</UButton>
+          <UButton color="neutral" variant="ghost" @click="selected = { ...original }">{{ t('rolePermissionsEditor.discard') }}</UButton>
+          <UButton :loading="saving" @click="save">{{ t('rolePermissionsEditor.save') }}</UButton>
         </div>
       </div>
     </template>

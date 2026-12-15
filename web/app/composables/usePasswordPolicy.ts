@@ -29,16 +29,16 @@ export function usePasswordPolicy() {
   onMounted(load)
 
   const hint = computed(() =>
-    `Minimal ${policy.value.min_length} karakter, gabungan huruf dan angka/simbol (atau frasa minimal ${policy.value.passphrase_min_length} karakter).`)
+    tr('usePasswordPolicy.hint', { min: policy.value.min_length, passphraseMin: policy.value.passphrase_min_length }))
 
   /** Pesan error, atau '' bila memenuhi aturan. */
   function check(password: string): string {
     const p = policy.value
     const length = [...password].length
-    if (length < p.min_length) return `Minimal ${p.min_length} karakter`
-    if (new TextEncoder().encode(password).length > p.max_bytes) return 'Password terlalu panjang'
+    if (length < p.min_length) return tr('usePasswordPolicy.tooShort', { min: p.min_length })
+    if (new TextEncoder().encode(password).length > p.max_bytes) return tr('usePasswordPolicy.tooLong')
     if (length >= p.passphrase_min_length) return ''
-    if (!/\p{L}/u.test(password) || !/[\p{Nd}\p{P}\p{S}]/u.test(password)) return 'Gabungkan huruf dengan angka atau simbol'
+    if (!/\p{L}/u.test(password) || !/[\p{Nd}\p{P}\p{S}]/u.test(password)) return tr('usePasswordPolicy.mixRequired')
     return ''
   }
 

@@ -6,6 +6,7 @@ import type { AddonResponse, AssignedBenefitResponse, BenefitResponse, PlanRespo
 const props = defineProps<{ kind: 'plans' | 'addons'; solutionId: string; items: (PlanResponse | AddonResponse)[] }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const fetchAll = useFetchAll()
 const toast = useToast()
@@ -30,7 +31,7 @@ async function load() {
     benefits.value = list
     values.value = Object.fromEntries(props.items.map((item, idx) => [item.id, toMap(assigned[idx]!.data)]))
   } catch (err) {
-    if (mySeq === seq) error.value = (err as { message?: string }).message || 'Gagal memuat benefit'
+    if (mySeq === seq) error.value = (err as { message?: string }).message || t('benefitMatrix.toast.loadFailed')
   } finally {
     if (mySeq === seq) loading.value = false
   }
@@ -47,7 +48,7 @@ const groups = computed(() => {
   const out = new Map<string, BenefitResponse[]>()
   for (const b of benefits.value) {
     if (b.status === 'deprecated' && !props.items.some(i => isSet(i.id, b.id))) continue
-    const key = b.group_name ?? 'Lainnya'
+    const key = b.group_name ?? t('benefitMatrix.otherGroup')
     out.set(key, [...(out.get(key) ?? []), b])
   }
   return [...out.entries()]
@@ -83,14 +84,14 @@ function parsed(): unknown {
 function validate(s: typeof state): FormError[] {
   const type = cell.value?.benefit.value_type
   if (!s.granted || !type) return []
-  if (type === 'integer' && !s.unlimited && !/^\d{1,15}$/.test(s.text.trim())) return [{ name: 'text', message: 'Isi bilangan bulat 0 atau lebih' }]
-  if (type === 'decimal' && !s.unlimited && !/^\d{1,12}(\.\d{1,3})?$/.test(s.text.trim())) return [{ name: 'text', message: 'Isi angka 0 atau lebih, maks 3 desimal' }]
+  if (type === 'integer' && !s.unlimited && !/^\d{1,15}$/.test(s.text.trim())) return [{ name: 'text', message: t('benefitMatrix.validation.integer') }]
+  if (type === 'decimal' && !s.unlimited && !/^\d{1,12}(\.\d{1,3})?$/.test(s.text.trim())) return [{ name: 'text', message: t('benefitMatrix.validation.decimal') }]
   if (type === 'json') {
     try {
       const v = JSON.parse(s.text)
       if (typeof v !== 'object' || v === null) throw new Error()
     } catch {
-      return [{ name: 'text', message: 'Isi objek atau array JSON yang valid' }]
+      return [{ name: 'text', message: t('benefitMatrix.validation.json') }]
     }
   }
   return []
@@ -110,10 +111,10 @@ async function onSubmit(_: FormSubmitEvent<typeof state>) {
       : await api.del<AssignedBenefitResponse[]>(path)
     values.value = { ...values.value, [item.id]: toMap(res.data) }
     cell.value = null
-    toast.add({ title: 'Benefit disimpan', color: 'success' })
+    toast.add({ title: t('benefitMatrix.toast.saved'), color: 'success' })
     emit('changed')
   } catch (err) {
-    toastError(err, 'Gagal menyimpan benefit')
+    toastError(err, t('benefitMatrix.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -127,15 +128,15 @@ async function onSubmit(_: FormSubmitEvent<typeof state>) {
     <UEmpty
       v-else-if="!groups.length"
       icon="i-lucide-list-checks"
-      title="Belum ada benefit"
-      description="Buat benefit di tab Benefit, atau kirim katalognya dari backend solution."
+      :title="t('benefitMatrix.empty.title')"
+      :description="t('benefitMatrix.empty.description')"
       variant="naked"
     />
     <div v-else class="overflow-x-auto rounded-lg border border-default">
       <table class="w-full text-sm">
         <thead>
           <tr class="border-b border-default text-left">
-            <th scope="col" class="px-4 py-3 font-semibold">Benefit</th>
+            <th scope="col" class="px-4 py-3 font-semibold">{{ t('benefitMatrix.benefitColumn') }}</th>
             <th v-for="i in items" :key="i.id" scope="col" class="min-w-32 px-4 py-3 font-semibold">{{ i.name }}</th>
           </tr>
         </thead>
@@ -154,7 +155,7 @@ async function onSubmit(_: FormSubmitEvent<typeof state>) {
                 variant="ghost"
                 size="sm"
                 :class="isSet(i.id, b.id) ? '' : 'text-dimmed'"
-                :aria-label="`Ubah ${b.name} pada ${i.name}: ${benefitValueLabel(values[i.id]?.[b.id], b)}`"
+                :aria-label="t('benefitMatrix.editCell', { benefit: b.name, item: i.name, value: benefitValueLabel(values[i.id]?.[b.id], b) })"
                 @click="edit(i, b)"
               >
                 <span class="max-w-40 truncate">{{ benefitValueLabel(values[i.id]?.[b.id], b) }}</span>
@@ -168,16 +169,16 @@ async function onSubmit(_: FormSubmitEvent<typeof state>) {
     <UModal v-model:open="open" :title="cell?.benefit.name" :description="cell?.item.name">
       <template #body>
         <UForm v-if="cell" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-          <USwitch v-model="state.granted" label="Diberikan" />
+          <USwitch v-model="state.granted" :label="t('benefitMatrix.fields.granted')" />
           <template v-if="state.granted">
             <URadioGroup
               v-if="cell.benefit.value_type === 'boolean'"
               v-model="state.bool"
-              :items="[{ label: 'Ya', value: true }, { label: 'Tidak', value: false }]"
+              :items="[{ label: t('common.yes'), value: true }, { label: t('common.no'), value: false }]"
             />
             <template v-else>
-              <UCheckbox v-if="isNumber" v-model="state.unlimited" label="Tak terbatas" />
-              <UFormField v-if="!state.unlimited" label="Nilai" name="text" :required="cell.benefit.value_type !== 'string'">
+              <UCheckbox v-if="isNumber" v-model="state.unlimited" :label="t('catalog.unlimited')" />
+              <UFormField v-if="!state.unlimited" :label="t('benefitMatrix.fields.value')" name="text" :required="cell.benefit.value_type !== 'string'">
                 <UTextarea v-if="cell.benefit.value_type === 'json'" v-model="state.text" :rows="6" class="w-full font-mono" />
                 <UInput v-else v-model="state.text" :inputmode="isNumber ? 'decimal' : 'text'" class="w-full" autofocus>
                   <template v-if="cell.benefit.unit" #trailing><span class="text-xs text-muted">{{ cell.benefit.unit }}</span></template>
@@ -186,8 +187,8 @@ async function onSubmit(_: FormSubmitEvent<typeof state>) {
             </template>
           </template>
           <div class="flex justify-end gap-2 pt-2">
-            <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-            <UButton type="submit" :loading="saving">Simpan</UButton>
+            <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+            <UButton type="submit" :loading="saving">{{ t('common.save') }}</UButton>
           </div>
         </UForm>
       </template>

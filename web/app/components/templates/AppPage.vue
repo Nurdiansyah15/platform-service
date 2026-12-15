@@ -29,13 +29,14 @@ function hasContent(slot?: Slot): boolean {
   return !!slot && visible(slot())
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const auth = useAuthStore()
 
 useHead({ title: () => props.headTitle || props.title })
 
 const crumbs = computed<BreadcrumbItem[]>(() => {
-  const home: BreadcrumbItem = { label: auth.isPlatformAdmin ? 'Dashboard' : 'Beranda', to: '/' }
+  const home: BreadcrumbItem = { label: auth.isPlatformAdmin ? t('nav.dashboard') : t('nav.home'), to: '/' }
   if (route.path === '/') return [{ ...home, to: undefined }]
   const trail = props.breadcrumbs?.length ? props.breadcrumbs : [{ label: props.title }]
   const items = [home, ...trail]

@@ -3,6 +3,7 @@
 // menyatakan sudah menyimpannya.
 defineProps<{ title: string; clientId: string; secret: string; idLabel?: string; secretLabel?: string }>()
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 const saved = ref(false)
 </script>
 
@@ -14,8 +15,8 @@ const saved = ref(false)
           color="warning"
           variant="subtle"
           icon="i-lucide-key-round"
-          title="Simpan secret sekarang"
-          description="Secret hanya ditampilkan sekali. Setelah ditutup, secret tidak bisa dilihat lagi (rotate untuk membuat yang baru)."
+          :title="t('secretModal.warningTitle')"
+          :description="t('secretModal.warningDescription')"
         />
         <UFormField :label="idLabel ?? 'client_id'">
           <div class="flex items-center rounded-md border border-default px-3 py-2">
@@ -27,12 +28,12 @@ const saved = ref(false)
             <CopyText :value="secret" mono />
           </div>
         </UFormField>
-        <UCheckbox v-model="saved" label="Saya sudah menyimpan secret ini di tempat aman" />
+        <UCheckbox v-model="saved" :label="t('secretModal.confirmSaved')" />
       </div>
     </template>
     <template #footer>
       <div class="flex w-full justify-end">
-        <UButton :disabled="!saved" @click="emit('close')">Selesai</UButton>
+        <UButton :disabled="!saved" @click="emit('close')">{{ t('common.done') }}</UButton>
       </div>
     </template>
   </UModal>

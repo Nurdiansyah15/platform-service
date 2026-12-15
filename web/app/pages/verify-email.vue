@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Verifikasi email' })
+const { t } = useI18n()
+useHead({ title: () => t('page.verifyEmail.title') })
 
 const auth = useAuthStore()
 const token = useLinkToken()
@@ -19,7 +20,7 @@ async function verify() {
     done.value = true
     if (auth.isAuthenticated) await auth.loadMe().catch(() => {})
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Verifikasi gagal'
+    error.value = (err as { message?: string }).message || t('page.verifyEmail.failed')
   } finally {
     loading.value = false
   }
@@ -29,15 +30,15 @@ async function verify() {
 <template>
   <UCard :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
-      <h1 class="text-center text-xl font-semibold text-highlighted">Verifikasi email</h1>
+      <h1 class="text-center text-xl font-semibold text-highlighted">{{ t('page.verifyEmail.title') }}</h1>
 
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
-      <UAlert v-if="done" color="success" variant="subtle" icon="i-lucide-circle-check" title="Email terverifikasi" />
-      <UAlert v-else-if="!token" color="warning" variant="subtle" icon="i-lucide-link-2-off" title="Tautan tidak lengkap" description="Buka tautan langsung dari email." />
-      <UButton v-else block size="lg" :loading="loading" @click="verify">Verifikasi email saya</UButton>
+      <UAlert v-if="done" color="success" variant="subtle" icon="i-lucide-circle-check" :title="t('page.verifyEmail.verified')" />
+      <UAlert v-else-if="!token" color="warning" variant="subtle" icon="i-lucide-link-2-off" :title="t('page.auth.linkIncomplete')" :description="t('page.verifyEmail.linkIncompleteDescription')" />
+      <UButton v-else block size="lg" :loading="loading" @click="verify">{{ t('page.verifyEmail.submit') }}</UButton>
 
-      <UButton v-if="done && returnUrl" :to="returnUrl" external block size="lg">Kembali ke aplikasi</UButton>
-      <p class="text-center text-sm"><ULink to="/" class="text-primary">Buka console</ULink></p>
+      <UButton v-if="done && returnUrl" :to="returnUrl" external block size="lg">{{ t('page.auth.backToApp') }}</UButton>
+      <p class="text-center text-sm"><ULink to="/" class="text-primary">{{ t('page.verifyEmail.openConsole') }}</ULink></p>
     </div>
   </UCard>
 </template>

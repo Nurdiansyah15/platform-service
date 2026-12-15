@@ -18,7 +18,7 @@ export function useSolutionContext() {
       const res = await api.get<SolutionResponse>(`/api/v1/solutions/${id}`)
       cache.value = { ...cache.value, [id]: res.data }
     } catch (err) {
-      error.value = (err as { message?: string }).message || 'Gagal memuat solution'
+      error.value = (err as { message?: string }).message || tr('useSolutionContext.loadFailed')
     }
   }
 

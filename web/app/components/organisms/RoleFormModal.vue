@@ -16,6 +16,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [role: RoleResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const formRef = useTemplateRef('formRef')
@@ -40,14 +41,14 @@ watch(() => state.name, (name) => {
 })
 
 const templateItems = computed(() => (props.templates ?? []).map(r => ({
-  label: r.name, value: r.id, description: `${r.permission_count} permission`,
+  label: r.name, value: r.id, description: t('roleFormModal.permissionCount', { n: r.permission_count }, r.permission_count),
 })))
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('common.nameRequired') })
   if (!isEdit.value && !/^[a-z][a-z0-9_]*$/.test(s.code)) {
-    errors.push({ name: 'code', message: 'Huruf kecil, angka, dan garis bawah; diawali huruf' })
+    errors.push({ name: 'code', message: t('roleFormModal.validation.code') })
   }
   return errors
 }
@@ -76,7 +77,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan role')
+    else toastError(err, t('roleFormModal.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -84,24 +85,24 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="isEdit ? 'Ubah role' : 'Buat role'">
+  <UModal v-model:open="open" :title="isEdit ? t('roleFormModal.editTitle') : t('roleFormModal.createTitle')">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama" name="name" required>
-          <UInput v-model="state.name" placeholder="Kepala Cabang" class="w-full" autofocus />
+        <UFormField :label="t('common.name')" name="name" required>
+          <UInput v-model="state.name" :placeholder="t('roleFormModal.fields.name.placeholder')" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Kode" name="code" :required="!isEdit" :help="isEdit ? 'Kode tidak bisa diubah.' : 'Dipakai aplikasi untuk mengenali role.'">
-          <UInput v-model="state.code" :disabled="isEdit" placeholder="kepala_cabang" class="w-full font-mono" @update:model-value="codeTouched = true" />
+        <UFormField :label="t('common.code')" name="code" :required="!isEdit" :help="isEdit ? t('common.codeImmutable') : t('roleFormModal.fields.code.help')">
+          <UInput v-model="state.code" :disabled="isEdit" :placeholder="t('roleFormModal.fields.code.placeholder')" class="w-full font-mono" @update:model-value="codeTouched = true" />
         </UFormField>
-        <UFormField label="Deskripsi" name="description">
-          <UTextarea v-model="state.description" :rows="2" placeholder="Opsional" class="w-full" />
+        <UFormField :label="t('common.description')" name="description">
+          <UTextarea v-model="state.description" :rows="2" :placeholder="t('common.optional')" class="w-full" />
         </UFormField>
-        <UFormField v-if="!isEdit && templateItems.length" label="Salin permission dari" help="Opsional — mulai dari permission role yang sudah ada.">
-          <USelectMenu v-model="state.template" :items="templateItems" value-key="value" placeholder="Mulai kosong" class="w-full" />
+        <UFormField v-if="!isEdit && templateItems.length" :label="t('roleFormModal.fields.template.label')" :help="t('roleFormModal.fields.template.help')">
+          <USelectMenu v-model="state.template" :items="templateItems" value-key="value" :placeholder="t('roleFormModal.fields.template.placeholder')" class="w-full" />
         </UFormField>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">{{ isEdit ? 'Simpan' : 'Buat role' }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ isEdit ? t('common.save') : t('roleFormModal.createTitle') }}</UButton>
         </div>
       </UForm>
     </template>

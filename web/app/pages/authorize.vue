@@ -5,7 +5,8 @@ import type { AppError, AuthorizeRequest, AuthorizeResponse } from '~/types/api'
 // console (sudah login) menerbitkan kode sekali pakai lalu mengembalikan user ke
 // redirect_uri solution. Saat gagal, user TIDAK diarahkan ke redirect_uri.
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Masuk ke aplikasi' })
+const { t } = useI18n()
+useHead({ title: () => t('page.authorize.title') })
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -60,7 +61,7 @@ async function authorize(companyId?: string) {
     if ((err as Partial<AppError>).code === 'SUBSCRIPTION_REQUIRED') {
       unsubscribedId.value = body.company_id ?? auth.activeCompanyId ?? (auth.companies.length === 1 ? auth.companies[0]!.id : null)
     }
-    error.value = (err as { message?: string }).message || 'Gagal masuk ke aplikasi'
+    error.value = (err as { message?: string }).message || t('page.authorize.failed')
   } finally {
     busyId.value = null
   }
@@ -74,7 +75,7 @@ async function openSubscriptions() {
     if (id !== auth.activeCompanyId && !auth.isPlatformAdmin) await auth.switchCompany(id)
     await navigateTo(`/companies/${id}/subscriptions`)
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Gagal membuka langganan'
+    error.value = (err as { message?: string }).message || t('page.authorize.openSubscriptionsFailed')
   } finally {
     busyId.value = null
   }
@@ -93,10 +94,10 @@ onMounted(async () => {
   <UCard :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
       <div class="space-y-1 text-center">
-        <h1 class="text-xl font-semibold text-highlighted">Masuk ke aplikasi</h1>
-        <p class="text-sm text-muted">
-          Sebagai <span class="font-medium text-highlighted">{{ identifierOf(auth.user) }}</span>
-        </p>
+        <h1 class="text-xl font-semibold text-highlighted">{{ t('page.authorize.title') }}</h1>
+        <i18n-t keypath="page.authorize.signedInAs" tag="p" class="text-sm text-muted" scope="global">
+          <template #identifier><span class="font-medium text-highlighted">{{ identifierOf(auth.user) }}</span></template>
+        </i18n-t>
       </div>
 
       <UAlert
@@ -104,13 +105,13 @@ onMounted(async () => {
         color="error"
         variant="subtle"
         icon="i-lucide-circle-alert"
-        title="Permintaan masuk tidak lengkap"
-        description="Parameter solution, redirect_uri, atau code_challenge tidak ada. Buka aplikasi lagi dari launcher."
+        :title="t('page.authorize.missingTitle')"
+        :description="t('page.authorize.missingDescription')"
       />
       <UAlert v-else-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
 
       <div v-if="!missing && needsPicker && !redirecting" class="space-y-2">
-        <p class="text-sm text-muted">Pilih company untuk aplikasi ini.</p>
+        <p class="text-sm text-muted">{{ t('page.authorize.pickCompany') }}</p>
         <button
           v-for="c in auth.companies"
           :key="c.id"
@@ -124,7 +125,7 @@ onMounted(async () => {
             <span class="block truncate font-medium text-highlighted">{{ c.name }}</span>
             <span class="block truncate text-xs text-muted">{{ c.slug }}</span>
           </span>
-          <UBadge v-if="c.is_last" label="Terakhir dipakai" color="neutral" variant="soft" size="sm" />
+          <UBadge v-if="c.is_last" :label="t('page.auth.lastUsed')" color="neutral" variant="soft" size="sm" />
           <UIcon v-if="busyId === c.id" name="i-lucide-loader-circle" class="size-5 animate-spin text-muted" />
           <UIcon v-else name="i-lucide-chevron-right" class="size-5 text-dimmed" />
         </button>
@@ -134,26 +135,26 @@ onMounted(async () => {
           color="neutral"
           variant="subtle"
           icon="i-lucide-smartphone"
-          title="Buka aplikasi di perangkat ini?"
-          :description="`Aplikasi “${params.solution}” meminta masuk sebagai kamu. Lanjutkan hanya bila kamu sendiri yang baru saja membukanya.`"
+          :title="t('page.authorize.confirmTitle')"
+          :description="t('page.authorize.confirmDescription', { solution: params.solution })"
         />
-        <UButton block size="lg" :loading="!!busyId" @click="authorize()">Lanjutkan</UButton>
-        <UButton block color="neutral" variant="ghost" to="/">Batal</UButton>
+        <UButton block size="lg" :loading="!!busyId" @click="authorize()">{{ t('page.authorize.continue') }}</UButton>
+        <UButton block color="neutral" variant="ghost" to="/">{{ t('common.cancel') }}</UButton>
       </div>
       <div v-else-if="!missing && !error && redirecting && isNative" class="space-y-2 py-4 text-center text-sm text-muted">
-        <p>Kembali ke aplikasi. Bila aplikasi tidak terbuka, ulangi masuk dari aplikasi.</p>
+        <p>{{ t('page.authorize.returningNative') }}</p>
       </div>
       <div v-else-if="!missing && !error" class="flex items-center justify-center gap-2 py-4 text-sm text-muted">
         <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
-        Mengalihkan ke aplikasi…
+        {{ t('page.authorize.redirecting') }}
       </div>
 
       <div v-if="missing || error" class="space-y-2">
         <UButton v-if="unsubscribedId" block icon="i-lucide-credit-card" :loading="busyId === 'subscriptions'" @click="openSubscriptions">
-          Lihat langganan
+          {{ t('page.authorize.viewSubscriptions') }}
         </UButton>
-        <UButton v-if="error && !missing" block :variant="unsubscribedId ? 'outline' : 'solid'" icon="i-lucide-rotate-cw" @click="authorize()">Coba lagi</UButton>
-        <UButton block color="neutral" variant="ghost" to="/">Kembali ke console</UButton>
+        <UButton v-if="error && !missing" block :variant="unsubscribedId ? 'outline' : 'solid'" icon="i-lucide-rotate-cw" @click="authorize()">{{ t('common.retry') }}</UButton>
+        <UButton block color="neutral" variant="ghost" to="/">{{ t('page.auth.backToConsole') }}</UButton>
       </div>
     </div>
   </UCard>

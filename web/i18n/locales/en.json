@@ -9,7 +9,24 @@
     "back": "Back",
     "search": "Search",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "saveChanges": "Save changes",
+    "add": "Add",
+    "retry": "Try again",
+    "copy": "Copy",
+    "copied": "Copied",
+    "name": "Name",
+    "description": "Description",
+    "code": "Code",
+    "status": "Status",
+    "actions": "Actions",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "required": "Required",
+    "optional": "Optional",
+    "done": "Done",
+    "nameRequired": "Name is required",
+    "codeImmutable": "Code cannot be changed."
   },
   "locale": {
     "label": "Language"
@@ -209,5 +226,1020 @@
     "profile": "Profile",
     "invitations": "Invitations",
     "logout": "Sign out"
+  },
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "mainMenu": "Main menu",
+    "manageCompany": "Manage company",
+    "platformAdmin": "Platform admin",
+    "companies": "Companies",
+    "solutions": "Solutions",
+    "subscriptions": "Subscriptions",
+    "planRequests": "Plan requests",
+    "users": "Users",
+    "audit": "Audit",
+    "docs": "Documentation",
+    "overview": "Overview",
+    "members": "Members",
+    "branches": "Branches",
+    "roles": "Roles",
+    "settings": "Settings"
+  },
+  "colorModeButton": {
+    "light": "Light mode",
+    "dark": "Dark mode"
+  },
+  "copyText": {
+    "failed": "Failed to copy",
+    "copyLabel": "Copy {label}"
+  },
+  "appsMenu": {
+    "title": "Apps",
+    "notSubscribed": "Not subscribed"
+  },
+  "companySwitcher": {
+    "label": "Company",
+    "activeBranch": "Active branch",
+    "allBranches": "All branches",
+    "selectCompany": "Select company",
+    "activeCompany": "Active company",
+    "createCompany": "Create new company",
+    "allCompanies": "All companies",
+    "toast": {
+      "companySwitched": "Active company changed",
+      "companySwitchFailed": "Failed to switch company",
+      "branchSwitched": "Active branch changed",
+      "branchSwitchFailed": "Failed to switch branch"
+    }
+  },
+  "identifierFields": {
+    "intro": "Fill in at least one; all of them can be used to sign in and must not match another account.",
+    "email": {
+      "label": "Email",
+      "help": "Used for password reset.",
+      "placeholder": "john{'@'}company.com"
+    },
+    "phone": {
+      "label": "Phone number"
+    },
+    "username": {
+      "label": "Username"
+    }
+  },
+  "listPagination": {
+    "range": "{from}–{to} of {total}"
+  },
+  "solutionSelect": {
+    "searchPlaceholder": "Search solution...",
+    "placeholder": "Select solution"
+  },
+  "userPicker": {
+    "placeholder": "Type a name, email, username, or full phone number",
+    "minChars": "Type at least 3 characters",
+    "noMatch": "No matching users"
+  },
+  "permissionPicker": {
+    "notAllowed": "{label} (not allowed)",
+    "searchPlaceholder": "Search permission...",
+    "showCode": "Show code",
+    "selectGroup": "Select all in group {group}",
+    "appliesAt": "Applies at",
+    "empty": {
+      "noneAssigned": "No permissions yet",
+      "none": "No permissions",
+      "noMatch": "Nothing matches your search.",
+      "roleHasNone": "This role has no permissions yet.",
+      "catalogEmpty": "The solution's permission catalog is empty."
+    }
+  },
+  "companyPage": {
+    "toast": {
+      "activated": "Company activated",
+      "activateFailed": "Failed to activate company"
+    },
+    "readOnly": {
+      "tooltip": "You don't have permission to manage this company. Ask a company admin to give you a role.",
+      "badge": "View only"
+    },
+    "inactive": {
+      "title": "This company is not active yet",
+      "description": "Activate this company to manage its members, branches, and roles.",
+      "action": "Activate this company"
+    },
+    "noAccess": {
+      "title": "No access",
+      "description": "You are not an active member of this company."
+    }
+  },
+  "solutionPage": {
+    "tabs": {
+      "permissions": "Permissions",
+      "globalRoles": "Global roles",
+      "plans": "Plans",
+      "addons": "Add-ons",
+      "benefits": "Benefits",
+      "clients": "Clients",
+      "webhooks": "Webhooks",
+      "imports": "Imports"
+    }
+  },
+  "layout": {
+    "docs": {
+      "openNav": "Open navigation",
+      "badge": "Docs",
+      "apiReference": "API Reference",
+      "openConsole": "Open console",
+      "noAccess": {
+        "title": "No access to documentation",
+        "description": "Integration documentation is only for platform admins or holders of the docs.read permission."
+      }
+    }
+  },
+  "useCompanyContext": {
+    "loadFailed": "Failed to load company"
+  },
+  "useSolutionContext": {
+    "loadFailed": "Failed to load solution"
+  },
+  "useListQuery": {
+    "loadFailed": "Failed to load data"
+  },
+  "usePasswordPolicy": {
+    "hint": "At least {min} characters, mixing letters with numbers/symbols (or a passphrase of at least {passphraseMin} characters).",
+    "tooShort": "At least {min} characters",
+    "tooLong": "Password is too long",
+    "mixRequired": "Combine letters with numbers or symbols"
+  },
+  "useScopeTypes": {
+    "company": "Company",
+    "branch": "Branch"
+  },
+  "page": {
+    "auth": {
+      "confirmMismatch": "Passwords do not match",
+      "checkEmail": "Check your email",
+      "sendLink": "Send link",
+      "linkIncomplete": "Incomplete link",
+      "backToApp": "Back to the app",
+      "backToConsole": "Back to console",
+      "signInToConsole": "Sign in to console",
+      "lastUsed": "Last used",
+      "emailPlaceholder": "name{'@'}company.com",
+      "identifierLabel": "Email, phone number, or username",
+      "repeatPassword": "Repeat password",
+      "newPassword": "New password",
+      "repeatNewPassword": "Repeat new password",
+      "currentPassword": "Current password",
+      "passwordChanged": "Password changed"
+    },
+    "home": {
+      "loadFailed": "Failed to load summary",
+      "greeting": "Hello, {name}",
+      "description": "Monitor users, companies, and solutions on the platform.",
+      "stats": {
+        "activeUsers": "Active users",
+        "usersHint": "{suspended} suspended · {admins} admin",
+        "activeCompanies": "Active companies",
+        "companiesHint": "{suspended} suspended · {closed} closed",
+        "activeSolutions": "Active solutions",
+        "solutionsHint": "{inactive} inactive",
+        "activeClients": "Active clients",
+        "clientsHint": "Backend service credentials"
+      },
+      "shortcuts": {
+        "title": "Shortcuts",
+        "createUser": "Create user",
+        "createUserDescription": "A new account for a customer's employee.",
+        "manageCompany": "Manage companies",
+        "manageCompanyDescription": "View and open any company.",
+        "manageSolution": "Manage solutions",
+        "manageSolutionDescription": "Global roles, permissions, and clients."
+      },
+      "activeCompany": "Active company",
+      "activeCompanyDescription": "Manage members, branches, and roles of your active company.",
+      "welcome": "Welcome to {brand}",
+      "hubIntro": "Hello, {name}. Choose an app in {company} to get started.",
+      "activeCompanyFallback": "your active company",
+      "empty": {
+        "title": "No apps yet",
+        "manage": "This company has not subscribed to any app. Choose a plan on the subscriptions page.",
+        "member": "This company has not subscribed to any app. Contact your company admin.",
+        "viewSubscriptions": "View subscriptions"
+      }
+    },
+    "login": {
+      "title": "Sign in",
+      "heading": "Sign in to your account",
+      "description": "Manage companies, members, and access rights.",
+      "passwordRequired": "Password is required",
+      "failed": "Sign-in failed",
+      "hidePassword": "Hide password",
+      "showPassword": "Show password",
+      "forgotPassword": "Forgot password?",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account?",
+      "register": "Sign up",
+      "contactAdmin": "Contact the platform admin at your company.",
+      "docs": "Solution integration docs"
+    },
+    "register": {
+      "title": "Create account",
+      "description": "We'll send a link to your email to complete sign-up.",
+      "emailInvalid": "Invalid email",
+      "failed": "Sign-up failed",
+      "closedTitle": "Sign-up is closed",
+      "closedDescription": "Contact your company admin or the platform admin to get an account.",
+      "sentDescription": "Open the link in the email to set your name and password. The link is valid for 24 hours.",
+      "haveAccount": "Already have an account? Sign in"
+    },
+    "registerComplete": {
+      "title": "Complete sign-up",
+      "nameRequired": "Name is required",
+      "failed": "Sign-up failed",
+      "doneTitle": "Account created",
+      "doneDescription": "Sign in with {email} and the password you just created.",
+      "linkIncompleteDescription": "Open the link directly from the email, or sign up again.",
+      "registerAgain": "Sign up again",
+      "submit": "Create account"
+    },
+    "forgotPassword": {
+      "title": "Forgot password",
+      "description": "We'll send a link to create a new password.",
+      "failed": "Request failed",
+      "sentDescription": "If the account exists and has an email, a reset link has been sent. Didn't get the email? Contact your company admin.",
+      "identifierHelp": "The link is always sent to the account's email.",
+      "backToLogin": "Back to sign in"
+    },
+    "resetPassword": {
+      "title": "Create a new password",
+      "failed": "Failed to save password",
+      "doneDescription": "All devices have been signed out. Sign in again with your new password.",
+      "linkIncompleteDescription": "Open the link directly from the email, or request a new link.",
+      "requestNewLink": "Request a new link",
+      "submit": "Save password"
+    },
+    "verifyEmail": {
+      "title": "Verify email",
+      "failed": "Verification failed",
+      "verified": "Email verified",
+      "linkIncompleteDescription": "Open the link directly from the email.",
+      "submit": "Verify my email",
+      "openConsole": "Open console"
+    },
+    "onboarding": {
+      "title": "Welcome",
+      "selectFailed": "Failed to select company",
+      "greeting": "Hello, {name}",
+      "description": "Choose the company you want to manage.",
+      "pendingInvitations": "One invitation awaiting your response | {n} invitations awaiting your response",
+      "viewInvitations": "View invitations",
+      "emptyTitle": "No companies yet",
+      "emptyDescription": "Create a new company, or ask your company admin to add you as a member.",
+      "createCompany": "Create new company",
+      "toAdminDashboard": "Go to admin dashboard"
+    },
+    "invitations": {
+      "title": "Invitations",
+      "description": "Companies that invited you to become a member.",
+      "loadFailed": "Failed to load invitations",
+      "joined": "You joined {name}",
+      "acceptFailed": "Failed to accept invitation",
+      "declineTitle": "Decline invitation from {name}?",
+      "declineDescription": "To join later, you'll need to be invited again.",
+      "decline": "Decline",
+      "declined": "Invitation declined",
+      "empty": "No invitations",
+      "invitedBy": "Invited by {name}",
+      "expiredOn": "expired {date}",
+      "validUntil": "valid until {date}",
+      "expiredHint": "Ask the company admin to resend the invitation.",
+      "accept": "Accept"
+    },
+    "authorize": {
+      "title": "Sign in to app",
+      "failed": "Failed to sign in to the app",
+      "openSubscriptionsFailed": "Failed to open subscriptions",
+      "signedInAs": "As {identifier}",
+      "missingTitle": "Incomplete sign-in request",
+      "missingDescription": "The solution, redirect_uri, or code_challenge parameter is missing. Open the app again from the launcher.",
+      "pickCompany": "Choose a company for this app.",
+      "confirmTitle": "Open the app on this device?",
+      "confirmDescription": "The app “{solution}” is asking to sign in as you. Continue only if you just opened it yourself.",
+      "continue": "Continue",
+      "returningNative": "Returning to the app. If the app doesn't open, sign in again from the app.",
+      "redirecting": "Redirecting to the app…",
+      "viewSubscriptions": "View subscriptions"
+    },
+    "profile": {
+      "title": "Profile",
+      "emailChangeFailed": "Failed to request email change",
+      "updated": "Profile updated",
+      "updateFailed": "Failed to update profile",
+      "verificationSent": "Verification link sent",
+      "verificationSentDescription": "Check your email.",
+      "verificationFailed": "Failed to send verification",
+      "failed": "Failed",
+      "personal": {
+        "title": "Personal details",
+        "description": "Email, phone number, and username can be used to sign in.",
+        "noEmail": "No email yet",
+        "verified": "Verified",
+        "verifyEmail": "Verify email",
+        "phone": "Phone number",
+        "usernamePlaceholder": "john.d"
+      },
+      "email": {
+        "title": "Change email",
+        "description": "The new email takes effect after you open the confirmation link sent to it.",
+        "pendingTitle": "Check your new email",
+        "pendingDescription": "Open the confirmation link sent to {email}.",
+        "newEmail": "New email",
+        "submit": "Send confirmation link"
+      },
+      "password": {
+        "title": "Change password",
+        "description": "{hint} Other devices are signed out automatically.",
+        "submit": "Change password"
+      },
+      "appearance": {
+        "title": "Appearance",
+        "description": "Console theme on this device.",
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      }
+    }
+  },
+  "planFormModal": {
+    "createTitle": "Create plan",
+    "editTitle": "Edit plan",
+    "description": "Prices are catalog information only. Changes do not affect running subscriptions.",
+    "priceModels": {
+      "flat": "Flat price",
+      "perUnit": "Per unit",
+      "custom": "By agreement"
+    },
+    "fields": {
+      "code": {
+        "help": "The code cannot be changed."
+      },
+      "priceModel": "Price model",
+      "unit": {
+        "label": "Unit",
+        "placeholder": "Select a numeric benefit"
+      },
+      "currency": "Currency",
+      "cycles": {
+        "label": "Cycles",
+        "help": "Existing cycles cannot be deleted, only deactivated.",
+        "code": "Cycle code",
+        "months": "Cycle length (months)",
+        "monthsUnit": "months",
+        "price": "Cycle price",
+        "active": "Cycle active",
+        "remove": "Remove cycle",
+        "add": "Add cycle"
+      },
+      "trialDays": "Trial period (days)",
+      "sortOrder": "Display order",
+      "isActive": {
+        "label": "Active",
+        "description": "Can be used for new subscriptions."
+      },
+      "isPublic": {
+        "label": "Public",
+        "description": "Visible to all companies."
+      },
+      "selfService": {
+        "label": "Self-service",
+        "description": "Companies can choose it themselves."
+      },
+      "isDefault": {
+        "label": "Default",
+        "description": "Replaces the previous default plan."
+      },
+      "isFeatured": {
+        "label": "Featured",
+        "description": "Highlighted in the plan list."
+      }
+    },
+    "validation": {
+      "nameRequired": "Name is required",
+      "codeFormat": "Lowercase letters, numbers, and hyphens",
+      "currencyFormat": "Three-letter code, e.g. USD",
+      "unitRequired": "Select the benefit used as the unit",
+      "cycleActiveRequired": "At least one active cycle",
+      "cycleCodeFormat": "Lowercase letters, numbers, - or _; starts with a letter",
+      "cycleCodeTaken": "Cycle code already in use",
+      "priceFormat": "Number, max 2 decimals"
+    },
+    "toast": {
+      "loadBenefitsFailed": "Failed to load benefits",
+      "created": "Plan created",
+      "updated": "Plan updated",
+      "saveFailed": "Failed to save plan"
+    }
+  },
+  "benefitFormModal": {
+    "createTitle": "Create benefit",
+    "editTitle": "Edit benefit",
+    "createDescription": "A feature or limit granted by plans and add-ons.",
+    "editDescription": "Code, value type, and metering cannot be changed. The aggregation method applies immediately to running subscriptions.",
+    "valueTypes": {
+      "boolean": "Yes / no",
+      "integer": "Integer",
+      "decimal": "Decimal",
+      "string": "Text",
+      "json": "JSON"
+    },
+    "aggregations": {
+      "any_true": "Any yes",
+      "sum": "Summed",
+      "max": "Largest",
+      "min": "Smallest",
+      "override": "Add-on overrides plan"
+    },
+    "meterings": {
+      "none": "Not metered",
+      "counter": "Counter (increasing)",
+      "gauge": "Current amount"
+    },
+    "resets": {
+      "never": "Never",
+      "billingPeriod": "Every subscription period",
+      "monthly": "Every calendar month"
+    },
+    "usageSources": {
+      "reported": "Solution report",
+      "platformMembers": "Number of users on the platform",
+      "platformBranches": "Number of branches on the platform"
+    },
+    "enforcements": {
+      "report": "Report only",
+      "hard": "Limit the app's active branches"
+    },
+    "fields": {
+      "code": {
+        "help": "Used in solution code, e.g. report.export."
+      },
+      "valueType": "Value type",
+      "aggregation": "Aggregation",
+      "metering": "Metering",
+      "usageSource": "Usage source",
+      "enforcement": {
+        "label": "Limit enforcement",
+        "help": "Limited: the company chooses which branches are active in the app, up to the plan limit."
+      },
+      "usageReset": "Reset to zero",
+      "unit": {
+        "label": "Unit",
+        "placeholder": "e.g. people"
+      },
+      "group": "Group",
+      "sortOrder": "Display order"
+    },
+    "validation": {
+      "nameRequired": "Name is required",
+      "codeFormat": "Lowercase letters, numbers, underscores; may be nested with dots"
+    },
+    "toast": {
+      "created": "Benefit created",
+      "updated": "Benefit updated",
+      "saveFailed": "Failed to save benefit"
+    }
+  },
+  "addonFormModal": {
+    "createTitle": "Create add-on",
+    "editTitle": "Edit add-on",
+    "description": "An extra on top of a plan. Prices are catalog information only.",
+    "fields": {
+      "code": {
+        "help": "The code cannot be changed."
+      },
+      "price": "Price",
+      "currency": "Currency",
+      "billingCycle": {
+        "label": "Cycle",
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      },
+      "isActive": {
+        "label": "Active",
+        "description": "Can be attached to subscriptions."
+      }
+    },
+    "validation": {
+      "nameRequired": "Name is required",
+      "codeFormat": "Lowercase letters, numbers, and hyphens",
+      "priceFormat": "Number, max 2 decimals",
+      "currencyFormat": "Three-letter code, e.g. USD"
+    },
+    "toast": {
+      "created": "Add-on created",
+      "updated": "Add-on updated",
+      "saveFailed": "Failed to save add-on"
+    }
+  },
+  "benefitMatrix": {
+    "otherGroup": "Other",
+    "benefitColumn": "Benefit",
+    "editCell": "Edit {benefit} on {item}: {value}",
+    "empty": {
+      "title": "No benefits yet",
+      "description": "Create benefits in the Benefit tab, or send the catalog from the solution backend."
+    },
+    "fields": {
+      "granted": "Granted",
+      "value": "Value"
+    },
+    "validation": {
+      "integer": "Enter a whole number of 0 or more",
+      "decimal": "Enter a number of 0 or more, max 3 decimals",
+      "json": "Enter a valid JSON object or array"
+    },
+    "toast": {
+      "loadFailed": "Failed to load benefits",
+      "saved": "Benefit saved",
+      "saveFailed": "Failed to save benefit"
+    }
+  },
+  "planApplyModal": {
+    "title": "Apply to running subscriptions",
+    "summary": "{changed} of {total} subscription will receive the new plan benefits. Prices, periods, and add-ons do not change. | {changed} of {total} subscriptions will receive the new plan benefits. Prices, periods, and add-ons do not change.",
+    "reduced": "Entitlements of {n} company are reduced | Entitlements of {n} companies are reduced",
+    "showing": "Showing {shown} of {total} company. | Showing {shown} of {total} companies.",
+    "apply": "Apply",
+    "toast": {
+      "applied": "Applied to {n} subscription | Applied to {n} subscriptions",
+      "checkFailed": "Failed to check the impact",
+      "applyFailed": "Failed to apply plan"
+    }
+  },
+  "overrideCard": {
+    "title": "Benefit adjustments",
+    "description": "Replaces values from plans and add-ons for this company.",
+    "empty": "No adjustments.",
+    "until": "until {date}",
+    "editAria": "Edit adjustment {name}",
+    "removeAria": "Remove adjustment {name}",
+    "addTitle": "Add adjustment",
+    "editTitle": "Edit adjustment",
+    "fields": {
+      "benefit": {
+        "label": "Benefit",
+        "placeholder": "Select benefit"
+      },
+      "value": "Value",
+      "reason": "Reason",
+      "expires": {
+        "label": "Valid until",
+        "help": "Empty = no expiry."
+      }
+    },
+    "validation": {
+      "benefitRequired": "Select a benefit",
+      "integer": "Enter a whole number of 0 or more",
+      "decimal": "Enter a number of 0 or more",
+      "json": "Invalid JSON",
+      "reasonRequired": "Reason is required",
+      "expiresFuture": "Must be in the future"
+    },
+    "confirm": {
+      "removeTitle": "Remove adjustment {name}?",
+      "removeDescription": "Entitlements will follow the plan and add-ons again.",
+      "removeLabel": "Remove"
+    },
+    "toast": {
+      "loadFailed": "Failed to load adjustments",
+      "set": "Adjustment applied",
+      "setFailed": "Failed to apply adjustment",
+      "removed": "Adjustment removed"
+    }
+  },
+  "subscriptionCreateModal": {
+    "title": "Add subscription",
+    "description": "Fill in dates and a custom price only when migrating customers from a legacy system.",
+    "fields": {
+      "company": {
+        "label": "Company",
+        "placeholder": "Select company"
+      },
+      "solution": {
+        "label": "Solution",
+        "placeholder": "Select solution"
+      },
+      "plan": {
+        "label": "Plan",
+        "placeholder": "Select plan",
+        "nonPublic": "{name} (non-public)"
+      },
+      "cycle": "Cycle",
+      "periodStart": {
+        "label": "Period start",
+        "help": "Empty = now."
+      },
+      "periodEnd": {
+        "label": "Period end",
+        "help": "Empty = based on the cycle."
+      },
+      "trialEndsAt": {
+        "label": "Trial end",
+        "help": "Fill in if the company has had a trial before."
+      },
+      "customPrice": "Custom price",
+      "autoRenew": {
+        "label": "Auto-renew",
+        "description": "Turn off for contracts with an end date."
+      },
+      "note": {
+        "label": "Internal note",
+        "placeholder": "Visible to platform admins only"
+      }
+    },
+    "validation": {
+      "companyRequired": "Select a company",
+      "solutionRequired": "Select a solution",
+      "planRequired": "Select a plan",
+      "trialEndRequired": "This plan has no trial period; enter the date",
+      "trialNoPeriodEnd": "During a trial, fill in the trial end only",
+      "priceFormat": "Number, max 2 decimals"
+    },
+    "toast": {
+      "loadSolutionsFailed": "Failed to load solutions",
+      "loadPlansFailed": "Failed to load plans",
+      "createFailed": "Failed to add subscription"
+    }
+  },
+  "subscriptionAddonsCard": {
+    "title": "Add-on",
+    "attach": "Attach",
+    "attachTitle": "Attach add-on",
+    "empty": "No add-ons.",
+    "quantity": "Quantity",
+    "editAria": "Change quantity of {name}",
+    "removeAria": "Remove {name}",
+    "confirm": {
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "The add-on's benefits are removed immediately.",
+      "removeLabel": "Remove"
+    },
+    "toast": {
+      "loadFailed": "Failed to load add-ons",
+      "quantityChanged": "Add-on quantity changed",
+      "added": "Add-on attached",
+      "removed": "Add-on removed"
+    }
+  },
+  "usageList": {
+    "usedOf": "{used} of {limit} {unit}",
+    "usedUnlimited": "{used} {unit}(unlimited)",
+    "aria": "Usage of {name}"
+  },
+  "activationModal": {
+    "title": "Account activation",
+    "for": "For {name}",
+    "copyTitle": "Copy and share this link",
+    "copyDescription": "Shown only once and valid until {expires}. The user sets their own password through this link.",
+    "emailed": "Activation link sent to the user's email"
+  },
+  "appLauncher": {
+    "title": "Apps",
+    "notSubscribed": "Not subscribed"
+  },
+  "auditLogList": {
+    "empty": "No records yet",
+    "fields": {
+      "time": "Time",
+      "actionCode": "Action code",
+      "actor": "Actor",
+      "actorId": "Actor ID",
+      "target": "Target",
+      "targetId": "Target ID",
+      "ip": "IP address",
+      "device": "Device",
+      "requestId": "Request ID",
+      "companyId": "Company ID",
+      "solutionId": "Solution ID"
+    }
+  },
+  "companyCreateModal": {
+    "title": "Create company",
+    "description": "A company is a customer organization that uses solutions.",
+    "submit": "Create company",
+    "fields": {
+      "name": {
+        "label": "Company name",
+        "placeholder": "Acme Inc."
+      },
+      "slug": {
+        "help": "Unique identifier in URLs. Generated from the name.",
+        "placeholder": "acme"
+      }
+    },
+    "validation": {
+      "slug": "Lowercase letters, numbers, and hyphens only"
+    },
+    "toast": {
+      "createFailed": "Failed to create company"
+    }
+  },
+  "confirmModal": {
+    "typeToConfirm": "Type \"{value}\" to continue",
+    "continue": "Continue"
+  },
+  "importDetail": {
+    "title": "Import details",
+    "toast": {
+      "loadFailed": "Failed to load import details"
+    },
+    "entity": {
+      "company": "Company",
+      "branch": "Branch",
+      "role": "Role",
+      "user": "User",
+      "assignment": "Assignment"
+    },
+    "action": {
+      "created": "{n} created",
+      "linked": "{n} linked",
+      "matched": "{n} matched",
+      "updated": "{n} updated",
+      "unchanged": "{n} unchanged",
+      "missing_kept": "{n} missing (kept)",
+      "removed": "{n} removed"
+    },
+    "allTypes": "All types",
+    "tabs": {
+      "run": "Latest run",
+      "refs": "Refs"
+    },
+    "fields": {
+      "exportedAt": "Exported",
+      "bundleHash": "Bundle hash"
+    },
+    "openCompany": "Open company",
+    "counts": "Counts",
+    "warnings": {
+      "title": "Warnings",
+      "empty": "No warnings.",
+      "help": "Each code is explained in the Company import guide. Errors that reject a bundle are not stored; the solution receives them in the apply / dry run response."
+    },
+    "refsEmpty": "No mappings",
+    "origin": {
+      "created": "created",
+      "linked": "linked"
+    }
+  },
+  "permissionFormModal": {
+    "createTitle": "Add permission",
+    "editTitle": "Edit permission",
+    "description": "Manual permissions are managed from the platform and are not touched by catalog sync.",
+    "noGroup": "No group",
+    "scope": {
+      "company": "Entire company",
+      "branch": "Branch"
+    },
+    "validation": {
+      "code": "Lowercase, segments separated by dots, e.g. report.export"
+    },
+    "toast": {
+      "saveFailed": "Failed to save permission"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Export reports"
+      },
+      "code": {
+        "help": "Used by apps in authz checks; cannot be changed after creation."
+      },
+      "group": {
+        "label": "Group"
+      },
+      "allowedScopes": {
+        "label": "Allowed at",
+        "help": "Empty = all levels. Roles already using another level keep working until saved again.",
+        "placeholder": "All levels"
+      }
+    }
+  },
+  "permissionGroupFormModal": {
+    "createTitle": "Add group",
+    "editTitle": "Edit group",
+    "description": "Manual groups are managed from the platform and are not touched by catalog sync.",
+    "noParent": "No parent (top-level group)",
+    "validation": {
+      "code": "Lowercase letters, numbers, - or _; must start with a letter",
+      "sortOrder": "Cannot be negative"
+    },
+    "toast": {
+      "saveFailed": "Failed to save group"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Reports"
+      },
+      "code": {
+        "help": "Cannot be changed after creation."
+      },
+      "parent": {
+        "label": "Parent",
+        "help": "Groups can be nested up to {max} levels, e.g. module › menu › submenu."
+      },
+      "sortOrder": {
+        "label": "Order",
+        "helpEdit": "Lower numbers appear first (among groups with the same parent).",
+        "helpCreate": "Leave empty to place it after the last group."
+      }
+    }
+  },
+  "roleFormModal": {
+    "createTitle": "Create role",
+    "editTitle": "Edit role",
+    "permissionCount": "{n} permission | {n} permissions",
+    "validation": {
+      "code": "Lowercase letters, numbers, and underscores; must start with a letter"
+    },
+    "toast": {
+      "saveFailed": "Failed to save role"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Branch Manager"
+      },
+      "code": {
+        "help": "Used by apps to identify the role.",
+        "placeholder": "branch_manager"
+      },
+      "template": {
+        "label": "Copy permissions from",
+        "help": "Optional — start from an existing role's permissions.",
+        "placeholder": "Start empty"
+      }
+    }
+  },
+  "rolePermissionsEditor": {
+    "scope": {
+      "company": "Entire company",
+      "branch": "Branch",
+      "deprecated": "{name} (deprecated)"
+    },
+    "toast": {
+      "loadFailed": "Failed to load permissions",
+      "saved": "Permissions saved",
+      "saveFailed": "Failed to save permissions"
+    },
+    "confirmLeave": {
+      "title": "Leave this page?",
+      "description": "You have unsaved permission changes that will be lost.",
+      "confirm": "Leave"
+    },
+    "readonly": {
+      "title": "Read-only",
+      "global": "Global roles are managed by platform admins. Create a custom role if you need a different combination."
+    },
+    "info": "\"Applies to\" sets the level of each permission. Entire company applies everywhere; Branch / other scopes apply only to the value chosen when the role is assigned to a member.",
+    "unsaved": "{n} unsaved change | {n} unsaved changes",
+    "selected": "{n} permission selected | {n} permissions selected",
+    "discard": "Discard",
+    "save": "Save permissions"
+  },
+  "scopeTypeFormModal": {
+    "createTitle": "Add scope type",
+    "editTitle": "Edit scope type",
+    "description": "A custom scope where roles can be assigned, e.g. department or project. Its ID data belongs to the solution's app.",
+    "parent": {
+      "company": "Only company-level assignments also cover it.",
+      "branchLabel": "Branch",
+      "branch": "Assignments at its parent branch also cover it."
+    },
+    "validation": {
+      "code": "Lowercase letters, numbers, and underscores; must start with a letter (max 30)",
+      "builtin": "company and branch are built in"
+    },
+    "toast": {
+      "saveFailed": "Failed to save scope type"
+    },
+    "fields": {
+      "name": {
+        "placeholder": "Department"
+      },
+      "code": {
+        "help": "Used as scope_type in assignments & authz checks."
+      },
+      "parent": {
+        "label": "Part of"
+      },
+      "sortOrder": {
+        "label": "Order",
+        "helpEdit": "Lower numbers appear first.",
+        "helpCreate": "Leave empty to place it after the last scope."
+      }
+    }
+  },
+  "secretModal": {
+    "warningTitle": "Save the secret now",
+    "warningDescription": "The secret is shown only once. After closing, it cannot be viewed again (rotate to create a new one).",
+    "confirmSaved": "I have stored this secret in a safe place"
+  },
+  "solutionBranchesCard": {
+    "title": "Active branches",
+    "limitedOf": "The app can only be used in active branches: {active} of {limit}.",
+    "limitedCount": "The app can only be used in active branches: {active}.",
+    "unlimited": "The app doesn't limit branches yet; all company branches are active.",
+    "over": {
+      "title": "Active branches exceed the plan limit",
+      "description": "Branches that are already active keep running, but no other branch can be activated until the count is below {limit}."
+    },
+    "empty": "No branches yet",
+    "activeSince": "active since {date}",
+    "switchLabel": "Branch {name} active in the app",
+    "disabled": {
+      "noPermission": "You don't have permission to manage this branch.",
+      "inactive": "The branch is inactive in the company.",
+      "limitReached": "The plan's branch limit has been reached."
+    },
+    "confirmDeactivate": {
+      "title": "Deactivate {name} in the app?",
+      "description": "Users currently using this branch in the app will have to choose another branch.",
+      "confirm": "Deactivate"
+    },
+    "toast": {
+      "loadFailed": "Failed to load app branches",
+      "activated": "Branch activated",
+      "deactivated": "Branch deactivated",
+      "toggleFailed": "Failed to update app branch"
+    }
+  },
+  "solutionGateCard": {
+    "require": "Require subscription",
+    "requireHelp": "Only subscribed companies can use this solution. The console is not affected.",
+    "noDefaultPlan": {
+      "title": "No default plan yet",
+      "description": "Mark a plan as default before requiring a subscription."
+    },
+    "confirmBlock": {
+      "title": "{n} company will lose access | {n} companies will lose access",
+      "description": "Those companies' users are signed out of the solution until the company subscribes. Their roles are kept."
+    },
+    "blocked": {
+      "noAccess": "{blocked} of {total} company using it has no access | {blocked} of {total} companies using it have no access",
+      "willLose": "{blocked} of {total} company using it will lose access | {blocked} of {total} companies using it will lose access"
+    },
+    "company": {
+      "roleUsers": "{n} user with roles | {n} users with roles",
+      "sessions": "{n} active session | {n} active sessions",
+      "everSubscribed": "previously subscribed"
+    },
+    "showing": "Showing {shown} of {total} company. | Showing {shown} of {total} companies.",
+    "none": {
+      "blocked": "{n} company uses this solution; none are blocked. | {n} companies use this solution; none are blocked.",
+      "willLose": "{n} company uses this solution; none will lose access. | {n} companies use this solution; none will lose access."
+    },
+    "enroll": {
+      "title": "Enroll companies",
+      "description": "Companies using the solution that have never subscribed get this plan, without a trial.",
+      "preview": "{n} company will be enrolled. | {n} companies will be enrolled.",
+      "submit": "Enroll"
+    },
+    "toast": {
+      "checkFailed": "Failed to check companies",
+      "required": "Subscription required",
+      "notRequired": "Subscription no longer required",
+      "modeFailed": "Failed to change access mode",
+      "plansFailed": "Failed to load plans",
+      "enrolled": "{n} company enrolled | {n} companies enrolled",
+      "enrollFailedSome": "{n} failed: {names}",
+      "enrollFailed": "Failed to enroll companies"
+    }
+  },
+  "userCreateModal": {
+    "title": "Create user",
+    "description": "Public registration is not available; accounts are created by admins.",
+    "fields": {
+      "name": {
+        "placeholder": "John Doe"
+      },
+      "password": {
+        "label": "Initial password",
+        "help": "Leave empty if the user shouldn't sign in yet; it can be set later.",
+        "placeholder": "Min. {n} characters"
+      }
+    },
+    "showPassword": "Show password",
+    "generate": "Generate",
+    "adminHelp": "Full access to all companies, solutions, and users.",
+    "toast": {
+      "createFailed": "Failed to create user"
+    }
+  },
+  "webhookDeliveries": {
+    "title": "Delivery history",
+    "empty": "No deliveries yet",
+    "attempts": "{n} attempt | {n} attempts",
+    "retry": "Resend",
+    "toast": {
+      "retried": "Delivery rescheduled"
+    }
   }
 }

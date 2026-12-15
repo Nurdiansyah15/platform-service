@@ -6,6 +6,7 @@ import type { SolutionResponse } from '~/types/api'
 const model = defineModel<string | undefined>()
 const emit = defineEmits<{ loaded: [solutions: SolutionResponse[]] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const auth = useAuthStore()
 const route = useRoute()
@@ -41,9 +42,9 @@ watch(model, (id) => {
     :items="items"
     value-key="value"
     :loading="loading"
-    :search-input="{ placeholder: 'Cari solution...' }"
+    :search-input="{ placeholder: t('solutionSelect.searchPlaceholder') }"
     icon="i-lucide-boxes"
-    placeholder="Pilih solution"
+    :placeholder="t('solutionSelect.placeholder')"
     class="w-full sm:w-72"
   />
 </template>

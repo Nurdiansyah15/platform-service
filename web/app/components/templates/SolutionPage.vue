@@ -4,21 +4,22 @@ import type { BreadcrumbItem } from '@nuxt/ui'
 // Kerangka halaman di dalam solution (admin): tab navigasi + breadcrumb.
 const props = defineProps<{ title: string; trail?: BreadcrumbItem[]; narrow?: boolean }>()
 
+const { t } = useI18n()
 const ctx = useSolutionContext()
 const base = computed(() => `/admin/solutions/${ctx.solutionId.value}`)
 const navItems = computed(() => [
-  { label: 'Ringkasan', icon: 'i-lucide-info', to: base.value, exact: true },
-  { label: 'Permission', icon: 'i-lucide-key-round', to: `${base.value}/permissions` },
-  { label: 'Role global', icon: 'i-lucide-shield', to: `${base.value}/roles` },
-  { label: 'Plan', icon: 'i-lucide-package', to: `${base.value}/plans` },
-  { label: 'Add-on', icon: 'i-lucide-package-plus', to: `${base.value}/addons` },
-  { label: 'Benefit', icon: 'i-lucide-list-checks', to: `${base.value}/benefits` },
-  { label: 'Client', icon: 'i-lucide-plug', to: `${base.value}/clients` },
-  { label: 'Webhook', icon: 'i-lucide-webhook', to: `${base.value}/webhooks` },
-  { label: 'Impor', icon: 'i-lucide-import', to: `${base.value}/imports` },
+  { label: t('nav.overview'), icon: 'i-lucide-info', to: base.value, exact: true },
+  { label: t('solutionPage.tabs.permissions'), icon: 'i-lucide-key-round', to: `${base.value}/permissions` },
+  { label: t('solutionPage.tabs.globalRoles'), icon: 'i-lucide-shield', to: `${base.value}/roles` },
+  { label: t('solutionPage.tabs.plans'), icon: 'i-lucide-package', to: `${base.value}/plans` },
+  { label: t('solutionPage.tabs.addons'), icon: 'i-lucide-package-plus', to: `${base.value}/addons` },
+  { label: t('solutionPage.tabs.benefits'), icon: 'i-lucide-list-checks', to: `${base.value}/benefits` },
+  { label: t('solutionPage.tabs.clients'), icon: 'i-lucide-plug', to: `${base.value}/clients` },
+  { label: t('solutionPage.tabs.webhooks'), icon: 'i-lucide-webhook', to: `${base.value}/webhooks` },
+  { label: t('solutionPage.tabs.imports'), icon: 'i-lucide-import', to: `${base.value}/imports` },
 ])
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
-  { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions' },
+  { label: t('nav.solutions'), icon: 'i-lucide-boxes', to: '/admin/solutions' },
   { label: ctx.solution.value?.name ?? '…', to: base.value },
   ...(props.trail ?? []),
 ])

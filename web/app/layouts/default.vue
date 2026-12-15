@@ -4,6 +4,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 // Shell: sidebar (logo, switcher company, menu bergrup berlabel, dokumentasi) + panel
 // halaman (AppPage; menu akun di navbar kanan atas). Sidebar yang diciutkan di desktop disembunyikan penuh;
 // tombol di navbar memunculkannya lagi.
+const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
 const open = ref(false)
@@ -21,25 +22,25 @@ const companyNav = useCompanyNav(() => auth.isPlatformAdmin ? null : companyId.v
 
 const topLinks = computed<NavigationMenuItem[][]>(() => {
   const groups: NavigationMenuItem[][] = [[
-    { label: 'Menu utama', type: 'label' },
-    { label: auth.isPlatformAdmin ? 'Dashboard' : 'Beranda', icon: 'i-lucide-layout-dashboard', to: '/', exact: true, onSelect: close },
+    { label: t('nav.mainMenu'), type: 'label' },
+    { label: auth.isPlatformAdmin ? t('nav.dashboard') : t('nav.home'), icon: 'i-lucide-layout-dashboard', to: '/', exact: true, onSelect: close },
   ]]
   if (companyNav.value.length) {
     groups.push([
-      { label: 'Kelola company', type: 'label' },
+      { label: t('nav.manageCompany'), type: 'label' },
       ...companyNav.value.map(item => ({ ...item, onSelect: close })),
     ])
   }
   if (auth.isPlatformAdmin) {
     groups.push([
-      { label: 'Platform admin', type: 'label' },
+      { label: t('nav.platformAdmin'), type: 'label' },
       // Detail company (/companies/**) bagian dari menu Companies bagi admin.
-      { label: 'Companies', icon: 'i-lucide-building-2', to: '/admin/companies', active: route.path.startsWith('/admin/companies') || !!companyId.value, onSelect: close },
-      { label: 'Solutions', icon: 'i-lucide-boxes', to: '/admin/solutions', onSelect: close },
-      { label: 'Langganan', icon: 'i-lucide-package', to: '/admin/subscriptions', onSelect: close },
-      { label: 'Pengajuan plan', icon: 'i-lucide-inbox', to: '/admin/plan-requests', onSelect: close },
-      { label: 'Users', icon: 'i-lucide-user-cog', to: '/admin/users', onSelect: close },
-      { label: 'Audit', icon: 'i-lucide-scroll-text', to: '/admin/audit', onSelect: close },
+      { label: t('nav.companies'), icon: 'i-lucide-building-2', to: '/admin/companies', active: route.path.startsWith('/admin/companies') || !!companyId.value, onSelect: close },
+      { label: t('nav.solutions'), icon: 'i-lucide-boxes', to: '/admin/solutions', onSelect: close },
+      { label: t('nav.subscriptions'), icon: 'i-lucide-package', to: '/admin/subscriptions', onSelect: close },
+      { label: t('nav.planRequests'), icon: 'i-lucide-inbox', to: '/admin/plan-requests', onSelect: close },
+      { label: t('nav.users'), icon: 'i-lucide-user-cog', to: '/admin/users', onSelect: close },
+      { label: t('nav.audit'), icon: 'i-lucide-scroll-text', to: '/admin/audit', onSelect: close },
     ])
   }
   return groups
@@ -47,7 +48,7 @@ const topLinks = computed<NavigationMenuItem[][]>(() => {
 
 const docs = useDocsAccess()
 const bottomLinks = computed<NavigationMenuItem[]>(() => docs.allowed.value
-  ? [{ label: 'Dokumentasi', icon: 'i-lucide-book-open', to: '/docs', onSelect: close }]
+  ? [{ label: t('nav.docs'), icon: 'i-lucide-book-open', to: '/docs', onSelect: close }]
   : [])
 </script>
 

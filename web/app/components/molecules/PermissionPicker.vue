@@ -19,6 +19,7 @@ const props = defineProps<{
 /** code → scope_type. */
 const selected = defineModel<Record<string, string>>({ required: true })
 
+const { t } = useI18n()
 const search = ref('')
 const showCode = useShowPermissionCode()
 const defaultScope = computed(() => props.scopeOptions[0]?.value ?? 'company')
@@ -52,7 +53,7 @@ function optionsFor(p: PermissionResponse) {
   const current = selected.value[p.code]
   return props.scopeOptions
     .filter(o => allowed.includes(o.value) || o.value === current)
-    .map(o => allowed.includes(o.value) ? o : { ...o, label: `${o.label} (tidak diizinkan)` })
+    .map(o => allowed.includes(o.value) ? o : { ...o, label: t('permissionPicker.notAllowed', { label: o.label }) })
 }
 
 function defaultFor(p: PermissionResponse) {
@@ -106,15 +107,15 @@ function scopeLabel(value: string) {
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <UInput v-model="search" icon="i-lucide-search" placeholder="Cari permission..." class="w-full sm:w-80" />
-      <USwitch v-model="showCode" label="Tampilkan kode" size="sm" />
+      <UInput v-model="search" icon="i-lucide-search" :placeholder="t('permissionPicker.searchPlaceholder')" class="w-full sm:w-80" />
+      <USwitch v-model="showCode" :label="t('permissionPicker.showCode')" size="sm" />
     </div>
 
     <UEmpty
       v-if="!groups.length"
       icon="i-lucide-key-round"
-      :title="readonly ? 'Belum ada permission' : 'Tidak ada permission'"
-      :description="search ? 'Tidak ada yang cocok dengan pencarian.' : readonly ? 'Role ini belum diberi permission.' : 'Katalog permission solution masih kosong.'"
+      :title="readonly ? t('permissionPicker.empty.noneAssigned') : t('permissionPicker.empty.none')"
+      :description="search ? t('permissionPicker.empty.noMatch') : readonly ? t('permissionPicker.empty.roleHasNone') : t('permissionPicker.empty.catalogEmpty')"
       variant="naked"
     />
 
@@ -126,7 +127,7 @@ function scopeLabel(value: string) {
           <UCheckbox
             v-if="!readonly"
             :model-value="groupState(g)"
-            :aria-label="`Pilih semua di grup ${g.label}`"
+            :aria-label="t('permissionPicker.selectGroup', { group: g.label })"
             @update:model-value="toggleGroup(g)"
           />
         </div>
@@ -147,7 +148,7 @@ function scopeLabel(value: string) {
               <UCheckbox
                 v-if="!readonly"
                 :model-value="groupState(row.group)"
-                :aria-label="`Pilih semua di grup ${row.group.label}`"
+                :aria-label="t('permissionPicker.selectGroup', { group: row.group.label })"
                 @update:model-value="toggleGroup(row.group)"
               />
             </div>
@@ -172,7 +173,7 @@ function scopeLabel(value: string) {
               </span>
             </label>
             <div v-if="isOn(row.item.code)" class="flex items-center gap-2">
-              <span class="text-xs text-muted">Berlaku di</span>
+              <span class="text-xs text-muted">{{ t('permissionPicker.appliesAt') }}</span>
               <USelect
                 v-if="!readonly"
                 :model-value="selected[row.item.code]"

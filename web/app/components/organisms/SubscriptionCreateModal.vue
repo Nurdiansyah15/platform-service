@@ -8,6 +8,7 @@ const props = defineProps<{ company?: { id: string, name: string } | null, solut
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [s: SubscriptionResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const auth = useAuthStore()
 const fetchAll = useFetchAll()
@@ -35,7 +36,7 @@ watch(open, async (v) => {
   try {
     solutions.value = (await fetchAll<SolutionResponse>('/api/v1/solutions', { status: 'active' })).filter(s => s.id !== auth.solution?.id)
   } catch (err) {
-    toastError(err, 'Gagal memuat solution')
+    toastError(err, t('subscriptionCreateModal.toast.loadSolutionsFailed'))
   }
   if (props.solutionId) {
     state.solution_id = props.solutionId
@@ -67,7 +68,7 @@ async function loadPlans(id: string) {
     const list = await fetchAll<PlanResponse>(`/api/v1/solutions/${id}/plans`, { is_active: true })
     if (state.solution_id === id) plans.value = list
   } catch (err) {
-    toastError(err, 'Gagal memuat plan')
+    toastError(err, t('subscriptionCreateModal.toast.loadPlansFailed'))
   }
 }
 // Solution preset dimuat sendiri saat modal dibuka.
@@ -80,12 +81,12 @@ const companyItems = computed(() => companies.value.map(c => ({ label: c.name, v
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.company_id) errors.push({ name: 'company_id', message: 'Pilih company' })
-  if (!s.solution_id) errors.push({ name: 'solution_id', message: 'Pilih solution' })
-  if (!s.plan_id) errors.push({ name: 'plan_id', message: 'Pilih plan' })
-  if (s.status === 'trialing' && !s.trial_ends_at && !plan.value?.trial_days) errors.push({ name: 'trial_ends_at', message: 'Plan ini tidak punya masa uji coba; isi tanggalnya' })
-  if (s.status === 'trialing' && s.current_period_end) errors.push({ name: 'current_period_end', message: 'Saat uji coba, isi akhir uji coba saja' })
-  if (s.custom_price && !/^\d{1,16}(\.\d{1,2})?$/.test(s.custom_price)) errors.push({ name: 'custom_price', message: 'Angka, maks 2 desimal' })
+  if (!s.company_id) errors.push({ name: 'company_id', message: t('subscriptionCreateModal.validation.companyRequired') })
+  if (!s.solution_id) errors.push({ name: 'solution_id', message: t('subscriptionCreateModal.validation.solutionRequired') })
+  if (!s.plan_id) errors.push({ name: 'plan_id', message: t('subscriptionCreateModal.validation.planRequired') })
+  if (s.status === 'trialing' && !s.trial_ends_at && !plan.value?.trial_days) errors.push({ name: 'trial_ends_at', message: t('subscriptionCreateModal.validation.trialEndRequired') })
+  if (s.status === 'trialing' && s.current_period_end) errors.push({ name: 'current_period_end', message: t('subscriptionCreateModal.validation.trialNoPeriodEnd') })
+  if (s.custom_price && !/^\d{1,16}(\.\d{1,2})?$/.test(s.custom_price)) errors.push({ name: 'custom_price', message: t('subscriptionCreateModal.validation.priceFormat') })
   return errors
 }
 
@@ -105,7 +106,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal memasang langganan')
+    else toastError(err, t('subscriptionCreateModal.toast.createFailed'))
   } finally {
     saving.value = false
   }
@@ -113,46 +114,46 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Pasang langganan" description="Isi tanggal dan harga khusus hanya untuk memindahkan pelanggan dari sistem lama." :ui="{ content: 'sm:max-w-2xl' }">
+  <UModal v-model:open="open" :title="t('subscriptionCreateModal.title')" :description="t('subscriptionCreateModal.description')" :ui="{ content: 'sm:max-w-2xl' }">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Company" name="company_id" required>
+        <UFormField :label="t('subscriptionCreateModal.fields.company.label')" name="company_id" required>
           <UInput v-if="company" :model-value="company.name" disabled class="w-full" />
-          <USelectMenu v-else v-model="state.company_id" v-model:search-term="term" :items="companyItems" value-key="value" ignore-filter placeholder="Pilih company" class="w-full" />
+          <USelectMenu v-else v-model="state.company_id" v-model:search-term="term" :items="companyItems" value-key="value" ignore-filter :placeholder="t('subscriptionCreateModal.fields.company.placeholder')" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Solution" name="solution_id" required>
-            <USelect v-model="state.solution_id" :items="solutions.map(s => ({ label: s.name, value: s.id }))" :disabled="!!solutionId" placeholder="Pilih solution" class="w-full" />
+          <UFormField :label="t('subscriptionCreateModal.fields.solution.label')" name="solution_id" required>
+            <USelect v-model="state.solution_id" :items="solutions.map(s => ({ label: s.name, value: s.id }))" :disabled="!!solutionId" :placeholder="t('subscriptionCreateModal.fields.solution.placeholder')" class="w-full" />
           </UFormField>
-          <UFormField label="Plan" name="plan_id" required>
-            <USelect v-model="state.plan_id" :items="plans.map(p => ({ label: p.is_public ? p.name : `${p.name} (non-publik)`, value: p.id }))" :disabled="!plans.length" placeholder="Pilih plan" class="w-full" />
+          <UFormField :label="t('subscriptionCreateModal.fields.plan.label')" name="plan_id" required>
+            <USelect v-model="state.plan_id" :items="plans.map(p => ({ label: p.is_public ? p.name : t('subscriptionCreateModal.fields.plan.nonPublic', { name: p.name }), value: p.id }))" :disabled="!plans.length" :placeholder="t('subscriptionCreateModal.fields.plan.placeholder')" class="w-full" />
           </UFormField>
-          <UFormField label="Siklus" name="cycle">
+          <UFormField :label="t('subscriptionCreateModal.fields.cycle')" name="cycle">
             <USelect v-model="state.cycle" :items="cycles.map(c => ({ label: cycleLabel(c.months), value: c.code }))" :disabled="!cycles.length" class="w-full" />
           </UFormField>
-          <UFormField label="Status" name="status">
-            <USelect v-model="state.status" :items="[{ label: 'Aktif', value: 'active' }, { label: 'Uji coba', value: 'trialing' }]" class="w-full" />
+          <UFormField :label="t('common.status')" name="status">
+            <USelect v-model="state.status" :items="[{ label: t('status.active'), value: 'active' }, { label: t('status.trialing'), value: 'trialing' }]" class="w-full" />
           </UFormField>
-          <UFormField label="Awal periode" name="current_period_start" help="Kosong = sekarang.">
+          <UFormField :label="t('subscriptionCreateModal.fields.periodStart.label')" name="current_period_start" :help="t('subscriptionCreateModal.fields.periodStart.help')">
             <UInput v-model="state.current_period_start" type="date" class="w-full" />
           </UFormField>
-          <UFormField label="Akhir periode" name="current_period_end" help="Kosong = sesuai siklus.">
+          <UFormField :label="t('subscriptionCreateModal.fields.periodEnd.label')" name="current_period_end" :help="t('subscriptionCreateModal.fields.periodEnd.help')">
             <UInput v-model="state.current_period_end" type="date" class="w-full" />
           </UFormField>
-          <UFormField label="Akhir uji coba" name="trial_ends_at" :help="state.status === 'active' ? 'Diisi bila company sudah pernah uji coba.' : undefined">
+          <UFormField :label="t('subscriptionCreateModal.fields.trialEndsAt.label')" name="trial_ends_at" :help="state.status === 'active' ? t('subscriptionCreateModal.fields.trialEndsAt.help') : undefined">
             <UInput v-model="state.trial_ends_at" type="date" class="w-full" />
           </UFormField>
-          <UFormField label="Harga khusus" name="custom_price">
-            <UInput v-model="state.custom_price" inputmode="decimal" placeholder="Opsional" class="w-full" />
+          <UFormField :label="t('subscriptionCreateModal.fields.customPrice')" name="custom_price">
+            <UInput v-model="state.custom_price" inputmode="decimal" :placeholder="t('common.optional')" class="w-full" />
           </UFormField>
         </div>
-        <USwitch v-model="state.auto_renew" label="Perpanjang otomatis" description="Matikan untuk kontrak dengan tanggal akhir." />
-        <UFormField label="Catatan internal" name="note">
-          <UTextarea v-model="state.note" :rows="2" maxlength="2000" placeholder="Hanya terlihat platform admin" class="w-full" />
+        <USwitch v-model="state.auto_renew" :label="t('subscriptionCreateModal.fields.autoRenew.label')" :description="t('subscriptionCreateModal.fields.autoRenew.description')" />
+        <UFormField :label="t('subscriptionCreateModal.fields.note.label')" name="note">
+          <UTextarea v-model="state.note" :rows="2" maxlength="2000" :placeholder="t('subscriptionCreateModal.fields.note.placeholder')" class="w-full" />
         </UFormField>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">Pasang langganan</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ t('subscriptionCreateModal.title') }}</UButton>
         </div>
       </UForm>
     </template>

@@ -9,6 +9,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 interface CycleState { code: string; months: number; price: string; is_active: boolean; existing: boolean }
 
+const { t } = useI18n()
 const api = useApi()
 const fetchAll = useFetchAll()
 const toast = useToast()
@@ -29,11 +30,11 @@ const unitItems = computed(() => units.value
   .filter(b => b.status === 'active' || b.id === state.unit_benefit_id)
   .map(b => ({ label: b.name, value: b.id })))
 
-const priceModels = [
-  { label: 'Harga tetap', value: 'flat' },
-  { label: 'Per unit', value: 'per_unit' },
-  { label: 'Lewat kesepakatan', value: 'custom' },
-]
+const priceModels = computed(() => [
+  { label: t('planFormModal.priceModels.flat'), value: 'flat' },
+  { label: t('planFormModal.priceModels.perUnit'), value: 'per_unit' },
+  { label: t('planFormModal.priceModels.custom'), value: 'custom' },
+])
 
 watch(open, async (v) => {
   if (!v) return
@@ -53,7 +54,7 @@ watch(open, async (v) => {
     const all = await fetchAll<BenefitResponse>(`/api/v1/solutions/${props.solutionId}/benefits`)
     units.value = all.filter(b => b.value_type === 'integer' || b.value_type === 'decimal')
   } catch (err) {
-    toastError(err, 'Gagal memuat benefit')
+    toastError(err, t('planFormModal.toast.loadBenefitsFailed'))
   }
 })
 watch(() => state.name, (name) => {
@@ -67,17 +68,17 @@ function addCycle() {
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
-  if (!isEdit.value && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.code)) errors.push({ name: 'code', message: 'Huruf kecil, angka, dan tanda hubung' })
-  if (!/^[A-Za-z]{3}$/.test(s.currency)) errors.push({ name: 'currency', message: 'Kode tiga huruf, mis. IDR' })
-  if (s.price_model === 'per_unit' && !s.unit_benefit_id) errors.push({ name: 'unit_benefit_id', message: 'Pilih benefit yang menjadi unit' })
-  if (!s.cycles.some(c => c.is_active)) errors.push({ name: 'cycles', message: 'Minimal satu siklus aktif' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('planFormModal.validation.nameRequired') })
+  if (!isEdit.value && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.code)) errors.push({ name: 'code', message: t('planFormModal.validation.codeFormat') })
+  if (!/^[A-Za-z]{3}$/.test(s.currency)) errors.push({ name: 'currency', message: t('planFormModal.validation.currencyFormat') })
+  if (s.price_model === 'per_unit' && !s.unit_benefit_id) errors.push({ name: 'unit_benefit_id', message: t('planFormModal.validation.unitRequired') })
+  if (!s.cycles.some(c => c.is_active)) errors.push({ name: 'cycles', message: t('planFormModal.validation.cycleActiveRequired') })
   const seen = new Set<string>()
   s.cycles.forEach((c, i) => {
-    if (!/^[a-z][a-z0-9_-]{0,29}$/.test(c.code)) errors.push({ name: `cycles.${i}.code`, message: 'Huruf kecil, angka, - atau _; diawali huruf' })
-    else if (seen.has(c.code)) errors.push({ name: `cycles.${i}.code`, message: 'Kode siklus sudah dipakai' })
+    if (!/^[a-z][a-z0-9_-]{0,29}$/.test(c.code)) errors.push({ name: `cycles.${i}.code`, message: t('planFormModal.validation.cycleCodeFormat') })
+    else if (seen.has(c.code)) errors.push({ name: `cycles.${i}.code`, message: t('planFormModal.validation.cycleCodeTaken') })
     seen.add(c.code)
-    if (!/^\d{1,16}(\.\d{1,2})?$/.test(c.price)) errors.push({ name: `cycles.${i}.price`, message: 'Angka, maks 2 desimal' })
+    if (!/^\d{1,16}(\.\d{1,2})?$/.test(c.price)) errors.push({ name: `cycles.${i}.price`, message: t('planFormModal.validation.priceFormat') })
   })
   return errors
 }
@@ -94,13 +95,13 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   try {
     if (props.plan) await api.patch(`/api/v1/plans/${props.plan.id}`, body)
     else await api.post(`/api/v1/solutions/${props.solutionId}/plans`, { ...body, code: d.code })
-    toast.add({ title: props.plan ? 'Plan diperbarui' : 'Plan dibuat', color: 'success' })
+    toast.add({ title: props.plan ? t('planFormModal.toast.updated') : t('planFormModal.toast.created'), color: 'success' })
     open.value = false
     emit('saved')
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan plan')
+    else toastError(err, t('planFormModal.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -110,71 +111,71 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 <template>
   <UModal
     v-model:open="open"
-    :title="isEdit ? 'Ubah plan' : 'Buat plan'"
-    description="Harga hanya informasi katalog. Perubahan tidak memengaruhi langganan yang sedang berjalan."
+    :title="isEdit ? t('planFormModal.editTitle') : t('planFormModal.createTitle')"
+    :description="t('planFormModal.description')"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Nama" name="name" required>
+          <UFormField :label="t('common.name')" name="name" required>
             <UInput v-model="state.name" class="w-full" autofocus />
           </UFormField>
-          <UFormField label="Kode" name="code" :required="!isEdit" :help="isEdit ? 'Kode tidak bisa diubah.' : undefined">
+          <UFormField :label="t('common.code')" name="code" :required="!isEdit" :help="isEdit ? t('planFormModal.fields.code.help') : undefined">
             <UInput v-model="state.code" :disabled="isEdit" class="w-full font-mono" @update:model-value="codeTouched = true" />
           </UFormField>
         </div>
-        <UFormField label="Deskripsi" name="description">
-          <UTextarea v-model="state.description" :rows="2" placeholder="Opsional" class="w-full" />
+        <UFormField :label="t('common.description')" name="description">
+          <UTextarea v-model="state.description" :rows="2" :placeholder="t('common.optional')" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Model harga" name="price_model">
+          <UFormField :label="t('planFormModal.fields.priceModel')" name="price_model">
             <USelect v-model="state.price_model" :items="priceModels" class="w-full" />
           </UFormField>
-          <UFormField v-if="state.price_model === 'per_unit'" label="Unit" name="unit_benefit_id" required>
-            <USelect v-model="state.unit_benefit_id" :items="unitItems" placeholder="Pilih benefit angka" class="w-full" />
+          <UFormField v-if="state.price_model === 'per_unit'" :label="t('planFormModal.fields.unit.label')" name="unit_benefit_id" required>
+            <USelect v-model="state.unit_benefit_id" :items="unitItems" :placeholder="t('planFormModal.fields.unit.placeholder')" class="w-full" />
           </UFormField>
-          <UFormField label="Mata uang" name="currency">
+          <UFormField :label="t('planFormModal.fields.currency')" name="currency">
             <UInput v-model="state.currency" maxlength="3" class="w-24 uppercase" />
           </UFormField>
         </div>
 
-        <UFormField label="Siklus" name="cycles" help="Siklus yang sudah dibuat tidak dapat dihapus, hanya dinonaktifkan.">
+        <UFormField :label="t('planFormModal.fields.cycles.label')" name="cycles" :help="t('planFormModal.fields.cycles.help')">
           <div class="space-y-2">
             <div v-for="(c, i) in state.cycles" :key="i" class="flex flex-wrap items-start gap-2">
               <UFormField :name="`cycles.${i}.code`">
-                <UInput v-model="c.code" :disabled="c.existing" placeholder="yearly" aria-label="Kode siklus" class="w-32 font-mono" />
+                <UInput v-model="c.code" :disabled="c.existing" placeholder="yearly" :aria-label="t('planFormModal.fields.cycles.code')" class="w-32 font-mono" />
               </UFormField>
-              <UInputNumber v-model="c.months" :disabled="c.existing" :min="1" :max="120" aria-label="Masa siklus (bulan)" class="w-28" />
-              <span class="self-center text-sm text-muted">bulan</span>
+              <UInputNumber v-model="c.months" :disabled="c.existing" :min="1" :max="120" :aria-label="t('planFormModal.fields.cycles.months')" class="w-28" />
+              <span class="self-center text-sm text-muted">{{ t('planFormModal.fields.cycles.monthsUnit') }}</span>
               <UFormField :name="`cycles.${i}.price`">
-                <UInput v-model="c.price" inputmode="decimal" aria-label="Harga siklus" class="w-36" />
+                <UInput v-model="c.price" inputmode="decimal" :aria-label="t('planFormModal.fields.cycles.price')" class="w-36" />
               </UFormField>
-              <USwitch v-model="c.is_active" aria-label="Siklus aktif" class="self-center" />
-              <UButton v-if="!c.existing" icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Buang siklus" @click="state.cycles.splice(i, 1)" />
+              <USwitch v-model="c.is_active" :aria-label="t('planFormModal.fields.cycles.active')" class="self-center" />
+              <UButton v-if="!c.existing" icon="i-lucide-x" color="neutral" variant="ghost" :aria-label="t('planFormModal.fields.cycles.remove')" @click="state.cycles.splice(i, 1)" />
             </div>
-            <UButton icon="i-lucide-plus" size="sm" color="neutral" variant="subtle" @click="addCycle">Tambah siklus</UButton>
+            <UButton icon="i-lucide-plus" size="sm" color="neutral" variant="subtle" @click="addCycle">{{ t('planFormModal.fields.cycles.add') }}</UButton>
           </div>
         </UFormField>
 
         <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField label="Masa trial (hari)" name="trial_days">
+          <UFormField :label="t('planFormModal.fields.trialDays')" name="trial_days">
             <UInputNumber v-model="state.trial_days" :min="0" :max="365" class="w-32" />
           </UFormField>
-          <UFormField label="Urutan tampil" name="sort_order">
+          <UFormField :label="t('planFormModal.fields.sortOrder')" name="sort_order">
             <UInputNumber v-model="state.sort_order" class="w-32" />
           </UFormField>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
-          <USwitch v-model="state.is_active" label="Aktif" description="Dapat dipakai untuk langganan baru." />
-          <USwitch v-model="state.is_public" label="Publik" description="Terlihat oleh semua company." />
-          <USwitch v-model="state.self_service" :disabled="!state.is_public" label="Self-service" description="Company dapat memilihnya sendiri." />
-          <USwitch v-model="state.is_default" label="Default" description="Menggantikan plan default sebelumnya." />
-          <USwitch v-model="state.is_featured" label="Unggulan" description="Ditonjolkan di daftar plan." />
+          <USwitch v-model="state.is_active" :label="t('planFormModal.fields.isActive.label')" :description="t('planFormModal.fields.isActive.description')" />
+          <USwitch v-model="state.is_public" :label="t('planFormModal.fields.isPublic.label')" :description="t('planFormModal.fields.isPublic.description')" />
+          <USwitch v-model="state.self_service" :disabled="!state.is_public" :label="t('planFormModal.fields.selfService.label')" :description="t('planFormModal.fields.selfService.description')" />
+          <USwitch v-model="state.is_default" :label="t('planFormModal.fields.isDefault.label')" :description="t('planFormModal.fields.isDefault.description')" />
+          <USwitch v-model="state.is_featured" :label="t('planFormModal.fields.isFeatured.label')" :description="t('planFormModal.fields.isFeatured.description')" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">{{ isEdit ? 'Simpan' : 'Buat plan' }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ isEdit ? t('common.save') : t('planFormModal.createTitle') }}</UButton>
         </div>
       </UForm>
     </template>

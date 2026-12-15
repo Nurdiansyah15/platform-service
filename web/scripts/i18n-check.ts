@@ -40,7 +40,8 @@ for (const a of LOCALES) {
 }
 
 // Placeholder dan karakter khusus.
-const placeholders = (msg: string) => [...msg.matchAll(/\{\s*([A-Za-z_][\w]*)\s*\}/g)].map(m => m[1]).sort().join(',')
+// Set nama unik: bentuk jamak ("{n} item | {n} items") boleh mengulang placeholder.
+const placeholders = (msg: string) => [...new Set([...msg.matchAll(/\{\s*([A-Za-z_][\w]*)\s*\}/g)].map(m => m[1]))].sort().join(',')
 const stripLiterals = (msg: string) => msg.replace(/\{\s*'[^']*'\s*\}/g, '')
 for (const [key, idMsg] of messages.id) {
   const enMsg = messages.en.get(key)

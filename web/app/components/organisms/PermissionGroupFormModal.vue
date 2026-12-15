@@ -8,6 +8,7 @@ const props = defineProps<{ solutionId: string; group?: PermissionGroupResponse 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [group: PermissionGroupResponse] }>()
 
+const { t } = useI18n()
 const api = useApi()
 const { toastError, fieldErrors } = useApiError()
 const formRef = useTemplateRef('formRef')
@@ -34,7 +35,7 @@ watch(open, (v) => {
 const parentItems = computed(() => {
   const blocked = props.group ? groupDescendantIds(props.groups, props.group.id) : new Set<string>()
   return [
-    { label: 'Tanpa induk (grup utama)', value: undefined as string | undefined },
+    { label: t('permissionGroupFormModal.noParent'), value: undefined as string | undefined },
     ...orderGroupTree(props.groups)
       .filter(({ group: g, depth }) => !blocked.has(g.id) && depth < GROUP_MAX_DEPTH - 1
         && (g.status === 'active' || g.code === props.group?.parent))
@@ -47,12 +48,12 @@ watch(() => state.name, (name) => {
 
 function validate(s: typeof state): FormError[] {
   const errors: FormError[] = []
-  if (!s.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
+  if (!s.name.trim()) errors.push({ name: 'name', message: t('common.nameRequired') })
   if (!isEdit.value && !/^[a-z][a-z0-9_-]*$/.test(s.code)) {
-    errors.push({ name: 'code', message: 'Huruf kecil, angka, - atau _; diawali huruf' })
+    errors.push({ name: 'code', message: t('permissionGroupFormModal.validation.code') })
   }
   if (s.sort_order !== undefined && s.sort_order !== null && s.sort_order < 0) {
-    errors.push({ name: 'sort_order', message: 'Tidak boleh negatif' })
+    errors.push({ name: 'sort_order', message: t('permissionGroupFormModal.validation.sortOrder') })
   }
   return errors
 }
@@ -74,7 +75,7 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan grup')
+    else toastError(err, t('permissionGroupFormModal.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -82,27 +83,27 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="isEdit ? 'Ubah grup' : 'Tambah grup'" description="Grup manual dikelola dari platform dan tidak disentuh sync katalog.">
+  <UModal v-model:open="open" :title="isEdit ? t('permissionGroupFormModal.editTitle') : t('permissionGroupFormModal.createTitle')" :description="t('permissionGroupFormModal.description')">
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-        <UFormField label="Nama" name="name" required>
-          <UInput v-model="state.name" placeholder="Laporan" class="w-full" autofocus />
+        <UFormField :label="t('common.name')" name="name" required>
+          <UInput v-model="state.name" :placeholder="t('permissionGroupFormModal.fields.name.placeholder')" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Kode" name="code" :required="!isEdit" :help="isEdit ? 'Kode tidak bisa diubah.' : 'Tidak bisa diubah setelah dibuat.'">
+        <UFormField :label="t('common.code')" name="code" :required="!isEdit" :help="isEdit ? t('common.codeImmutable') : t('permissionGroupFormModal.fields.code.help')">
           <UInput v-model="state.code" :disabled="isEdit" placeholder="report" class="w-full font-mono" @update:model-value="codeTouched = true" />
         </UFormField>
-        <UFormField label="Induk" name="parent" :help="`Grup bisa bertingkat maksimal ${GROUP_MAX_DEPTH} level, mis. modul › menu › submenu.`">
-          <USelect v-model="state.parent" :items="parentItems" placeholder="Tanpa induk (grup utama)" class="w-full" />
+        <UFormField :label="t('permissionGroupFormModal.fields.parent.label')" name="parent" :help="t('permissionGroupFormModal.fields.parent.help', { max: GROUP_MAX_DEPTH })">
+          <USelect v-model="state.parent" :items="parentItems" :placeholder="t('permissionGroupFormModal.noParent')" class="w-full" />
         </UFormField>
-        <UFormField label="Deskripsi" name="description">
-          <UTextarea v-model="state.description" :rows="2" placeholder="Opsional" class="w-full" />
+        <UFormField :label="t('common.description')" name="description">
+          <UTextarea v-model="state.description" :rows="2" :placeholder="t('common.optional')" class="w-full" />
         </UFormField>
-        <UFormField label="Urutan" name="sort_order" :help="isEdit ? 'Angka kecil tampil lebih dulu (di antara grup seinduk).' : 'Kosongkan agar tampil setelah grup terakhir.'">
+        <UFormField :label="t('permissionGroupFormModal.fields.sortOrder.label')" name="sort_order" :help="isEdit ? t('permissionGroupFormModal.fields.sortOrder.helpEdit') : t('permissionGroupFormModal.fields.sortOrder.helpCreate')">
           <UInputNumber v-model="state.sort_order" :min="0" class="w-40" />
         </UFormField>
         <div class="flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="open = false">Batal</UButton>
-          <UButton type="submit" :loading="saving">{{ isEdit ? 'Simpan' : 'Tambah grup' }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="open = false">{{ t('common.cancel') }}</UButton>
+          <UButton type="submit" :loading="saving">{{ isEdit ? t('common.save') : t('permissionGroupFormModal.createTitle') }}</UButton>
         </div>
       </UForm>
     </template>

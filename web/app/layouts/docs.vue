@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Docs hanya untuk platform admin / pemegang docs.read (lihat useDocsAccess).
+const { t } = useI18n()
 const access = useDocsAccess()
 
 const { data: navigation } = await useAsyncData('docs-navigation', () => queryCollectionNavigation('docs'))
@@ -17,20 +18,20 @@ const open = ref(false)
             color="neutral"
             variant="ghost"
             icon="i-lucide-menu"
-            aria-label="Buka navigasi"
+            :aria-label="t('layout.docs.openNav')"
             @click="open = !open"
           />
           <NuxtLink to="/docs" class="flex items-center gap-2">
             <BrandLogo size="sm" :vendor="false" />
-            <UBadge color="neutral" variant="subtle" size="sm">Docs</UBadge>
+            <UBadge color="neutral" variant="subtle" size="sm">{{ t('layout.docs.badge') }}</UBadge>
           </NuxtLink>
         </div>
         <div class="flex items-center gap-2">
           <UButton v-if="access.allowed.value" to="/docs/api-reference" color="neutral" variant="ghost" icon="i-lucide-braces" class="hidden sm:inline-flex">
-            API Reference
+            {{ t('layout.docs.apiReference') }}
           </UButton>
           <UButton to="/" color="neutral" variant="outline" size="sm">
-            Buka console
+            {{ t('layout.docs.openConsole') }}
           </UButton>
         </div>
       </div>
@@ -44,9 +45,9 @@ const open = ref(false)
       v-else-if="!access.allowed.value"
       class="py-24"
       icon="i-lucide-lock"
-      title="Tidak ada akses dokumentasi"
-      description="Dokumentasi integrasi hanya untuk platform admin atau pemegang permission docs.read."
-      :actions="[{ label: 'Kembali ke beranda', color: 'neutral', variant: 'outline', to: '/' }]"
+      :title="t('layout.docs.noAccess.title')"
+      :description="t('layout.docs.noAccess.description')"
+      :actions="[{ label: t('userMenu.backHome'), color: 'neutral', variant: 'outline', to: '/' }]"
     />
 
     <div v-else class="mx-auto flex max-w-7xl gap-8 px-4 sm:px-6">
@@ -59,7 +60,7 @@ const open = ref(false)
         <UNavigationMenu
           class="mt-4"
           orientation="vertical"
-          :items="[{ label: 'API Reference', icon: 'i-lucide-braces', to: '/docs/api-reference' }]"
+          :items="[{ label: t('layout.docs.apiReference'), icon: 'i-lucide-braces', to: '/docs/api-reference' }]"
         />
       </aside>
       <main class="min-w-0 flex-1 py-8">

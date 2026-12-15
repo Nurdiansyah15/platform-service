@@ -7,7 +7,8 @@ definePageMeta({ layout: false })
 
 const auth = useAuthStore()
 const brand = useBrand()
-useHead({ title: () => (auth.isPlatformAdmin ? 'Dashboard' : 'Beranda') })
+const { t } = useI18n()
+useHead({ title: () => (auth.isPlatformAdmin ? t('nav.dashboard') : t('nav.home')) })
 const api = useApi()
 const summary = ref<AdminSummary | null>(null)
 const error = ref('')
@@ -22,36 +23,36 @@ onMounted(async () => {
   try {
     summary.value = (await api.get<AdminSummary>('/api/v1/admin/summary')).data
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Gagal memuat ringkasan'
+    error.value = (err as { message?: string }).message || t('page.home.loadFailed')
   }
 })
 
-const shortcuts = [
-  { title: 'Buat user', description: 'Akun baru untuk karyawan pelanggan.', icon: 'i-lucide-user-plus', to: '/admin/users?create=1' },
-  { title: 'Kelola company', description: 'Lihat dan buka company mana pun.', icon: 'i-lucide-building-2', to: '/admin/companies' },
-  { title: 'Kelola solution', description: 'Role global, permission, dan client.', icon: 'i-lucide-boxes', to: '/admin/solutions' },
-]
+const shortcuts = computed(() => [
+  { title: t('page.home.shortcuts.createUser'), description: t('page.home.shortcuts.createUserDescription'), icon: 'i-lucide-user-plus', to: '/admin/users?create=1' },
+  { title: t('page.home.shortcuts.manageCompany'), description: t('page.home.shortcuts.manageCompanyDescription'), icon: 'i-lucide-building-2', to: '/admin/companies' },
+  { title: t('page.home.shortcuts.manageSolution'), description: t('page.home.shortcuts.manageSolutionDescription'), icon: 'i-lucide-boxes', to: '/admin/solutions' },
+])
 </script>
 
 <template>
   <NuxtLayout v-if="auth.isPlatformAdmin" name="default">
-    <AppPage head-title="Dashboard" :title="`Halo, ${auth.user?.name ?? ''}`" description="Pantau user, company, dan solution di platform.">
+    <AppPage :head-title="t('nav.dashboard')" :title="t('page.home.greeting', { name: auth.user?.name ?? '' })" :description="t('page.home.description')">
       <UAlert v-if="error" color="error" variant="subtle" :title="error" />
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="User aktif" icon="i-lucide-users" :value="summary?.users.active" to="/admin/users"
-          :hint="summary ? `${summary.users.suspended} ditangguhkan · ${summary.users.admins} admin` : undefined" />
-        <StatCard label="Company aktif" icon="i-lucide-building-2" :value="summary?.companies.active" to="/admin/companies"
-          :hint="summary ? `${summary.companies.suspended} ditangguhkan · ${summary.companies.closed} ditutup` : undefined" />
-        <StatCard label="Solution aktif" icon="i-lucide-boxes" :value="summary?.solutions.active" to="/admin/solutions"
-          :hint="summary ? `${summary.solutions.inactive} nonaktif` : undefined" />
-        <StatCard label="Client aktif" icon="i-lucide-plug" :value="summary?.active_clients" hint="Kredensial service backend" />
+        <StatCard :label="t('page.home.stats.activeUsers')" icon="i-lucide-users" :value="summary?.users.active" to="/admin/users"
+          :hint="summary ? t('page.home.stats.usersHint', { suspended: summary.users.suspended, admins: summary.users.admins }) : undefined" />
+        <StatCard :label="t('page.home.stats.activeCompanies')" icon="i-lucide-building-2" :value="summary?.companies.active" to="/admin/companies"
+          :hint="summary ? t('page.home.stats.companiesHint', { suspended: summary.companies.suspended, closed: summary.companies.closed }) : undefined" />
+        <StatCard :label="t('page.home.stats.activeSolutions')" icon="i-lucide-boxes" :value="summary?.solutions.active" to="/admin/solutions"
+          :hint="summary ? t('page.home.stats.solutionsHint', { inactive: summary.solutions.inactive }) : undefined" />
+        <StatCard :label="t('page.home.stats.activeClients')" icon="i-lucide-plug" :value="summary?.active_clients" :hint="t('page.home.stats.clientsHint')" />
       </div>
 
       <AppLauncher />
 
       <div>
-        <h2 class="mb-3 text-sm font-semibold text-highlighted">Pintasan</h2>
+        <h2 class="mb-3 text-sm font-semibold text-highlighted">{{ t('page.home.shortcuts.title') }}</h2>
         <div class="grid gap-4 sm:grid-cols-3">
           <NuxtLink
             v-for="s in shortcuts"
@@ -75,8 +76,8 @@ const shortcuts = [
       >
         <IconTile icon="i-lucide-building" />
         <span class="min-w-0 flex-1">
-          <span class="block font-semibold text-highlighted">{{ auth.activeCompany?.name ?? 'Company aktif' }}</span>
-          <span class="block text-sm text-muted">Kelola anggota, cabang, dan role company aktifmu.</span>
+          <span class="block font-semibold text-highlighted">{{ auth.activeCompany?.name ?? t('page.home.activeCompany') }}</span>
+          <span class="block text-sm text-muted">{{ t('page.home.activeCompanyDescription') }}</span>
         </span>
         <UIcon name="i-lucide-chevron-right" class="size-5 text-dimmed" />
       </NuxtLink>
@@ -87,13 +88,15 @@ const shortcuts = [
     <section class="mx-auto max-w-4xl text-center">
       <BrandLogo size="lg" />
       <h1 class="mt-8 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">
-        <span class="text-highlighted">Selamat datang di </span><span class="text-hero">{{ brand.name }}</span>
+        <i18n-t keypath="page.home.welcome" tag="span" class="text-highlighted" scope="global">
+          <template #brand><span class="text-hero">{{ brand.name }}</span></template>
+        </i18n-t>
       </h1>
       <p v-if="brand.tagline" class="mt-4 font-display text-xl font-medium text-default italic sm:text-3xl">
         {{ brand.tagline }}
       </p>
       <p class="mt-4 text-base text-muted sm:text-xl">
-        Halo, {{ auth.user?.name }}. Pilih aplikasi di {{ auth.activeCompany?.name ?? 'company aktif' }} untuk mulai bekerja.
+        {{ t('page.home.hubIntro', { name: auth.user?.name ?? '', company: auth.activeCompany?.name ?? t('page.home.activeCompanyFallback') }) }}
       </p>
     </section>
 
@@ -110,12 +113,12 @@ const shortcuts = [
         v-else
         class="rounded-lg border border-default bg-default"
         icon="i-lucide-layout-grid"
-        title="Belum ada aplikasi"
+        :title="t('page.home.empty.title')"
         :description="perms.can('subscription.manage')
-          ? 'Company ini belum berlangganan aplikasi apa pun. Pilih plan di halaman langganan.'
-          : 'Company ini belum berlangganan aplikasi apa pun. Hubungi Admin company.'"
+          ? t('page.home.empty.manage')
+          : t('page.home.empty.member')"
         :actions="perms.can('subscription.manage')
-          ? [{ label: 'Lihat langganan', icon: 'i-lucide-package', to: `/companies/${auth.activeCompanyId}/subscriptions` }]
+          ? [{ label: t('page.home.empty.viewSubscriptions'), icon: 'i-lucide-package', to: `/companies/${auth.activeCompanyId}/subscriptions` }]
           : undefined"
       />
     </div>

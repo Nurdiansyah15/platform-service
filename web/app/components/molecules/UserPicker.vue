@@ -6,6 +6,7 @@ const props = defineProps<{ companyId: string }>()
 type Item = MemberCandidate & { identifier?: string }
 const model = defineModel<Item | undefined>()
 
+const { t } = useI18n()
 const api = useApi()
 const term = ref('')
 const items = ref<Item[]>([])
@@ -47,12 +48,12 @@ watch(term, (value) => {
     :loading="loading"
     ignore-filter
     icon="i-lucide-search"
-    placeholder="Ketik nama, email, username, atau nomor lengkap"
+    :placeholder="t('userPicker.placeholder')"
     class="w-full"
   >
     <template #empty>
       <span class="text-sm text-muted">
-        {{ term.trim().length < 3 ? 'Ketik minimal 3 huruf' : 'Tidak ada user yang cocok' }}
+        {{ term.trim().length < 3 ? t('userPicker.minChars') : t('userPicker.noMatch') }}
       </span>
     </template>
   </UInputMenu>
