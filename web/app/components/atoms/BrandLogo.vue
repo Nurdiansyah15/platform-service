@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Logo produk dari app.config `brand`: gambar bila `logo` diisi (sudah memuat teks vendor),
+// Logo produk dari brand (useBrand: app.config + env): gambar bila `logo` diisi (sudah memuat teks vendor),
 // selain itu ikon + nama + baris vendor.
 const props = withDefaults(defineProps<{
   size?: 'sm' | 'md' | 'lg'
@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{
   to?: string
 }>(), { size: 'md', vendor: true, to: undefined })
 
-const { brand } = useAppConfig()
+const brand = useBrand()
 const colorMode = useColorMode()
 const src = computed(() => (colorMode.value === 'dark' && brand.logoDark) || brand.logo)
 

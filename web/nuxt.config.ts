@@ -16,6 +16,10 @@ export default defineNuxtConfig({
       defaultSolution: 'platform-console',
       // NUXT_PUBLIC_ALLOW_PRIVATE_HTTP_APP_URLS — samakan dengan ALLOW_PRIVATE_HTTP_APP_URLS API.
       allowPrivateHttpAppUrls: false,
+      // Identitas brand (override app.config `brand`, dibaca lewat useBrand). Kosong = default;
+      // `-` = kosongkan field. NUXT_PUBLIC_BRAND_NAME, _VENDOR, _TAGLINE, _FOOTER, _LOGO,
+      // _LOGO_DARK, _FAVICON, _ICON.
+      brand: { name: '', vendor: '', tagline: '', footer: '', logo: '', logoDark: '', favicon: '', icon: '' },
     },
   },
   app: {

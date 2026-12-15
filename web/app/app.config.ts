@@ -1,6 +1,7 @@
 // Konfigurasi tampilan. Palet warna & font: assets/css/theme.css. Di sini: identitas brand
 // dan alias palet → warna semantic Nuxt UI. Ganti tema = theme.css + blok `brand` di bawah.
 export default defineAppConfig({
+  // Default; tiap field bisa ditimpa env NUXT_PUBLIC_BRAND_* (lihat useBrand, nuxt.config).
   brand: {
     /** Nama produk (judul tab, header, hero beranda). */
     name: 'Kmotion Hub',

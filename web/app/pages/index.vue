@@ -6,7 +6,7 @@ import type { AdminSummary } from '~/types/api'
 definePageMeta({ layout: false })
 
 const auth = useAuthStore()
-const { brand } = useAppConfig()
+const brand = useBrand()
 useHead({ title: () => (auth.isPlatformAdmin ? 'Dashboard' : 'Beranda') })
 const api = useApi()
 const summary = ref<AdminSummary | null>(null)

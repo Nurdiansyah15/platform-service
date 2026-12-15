@@ -4,7 +4,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 defineProps<{ collapsed?: boolean }>()
 
 const auth = useAuthStore()
-const { brand } = useAppConfig()
+const brand = useBrand()
 const route = useRoute()
 const toast = useToast()
 const { toastError } = useApiError()

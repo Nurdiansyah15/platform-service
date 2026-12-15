@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Shell beranda member (app hub): header (logo, mode warna, apps, menu akun) + konten di
 // atas latar canvas + footer brand. Administrasi company lewat menu akun.
-const { brand } = useAppConfig()
+const brand = useBrand()
 const year = new Date().getFullYear()
 </script>
 
