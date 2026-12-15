@@ -22,7 +22,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 | [Otorisasi](domain/authorization.md) | Permission, role, scope, assignment, authz check |
 | [Event & webhook](domain/events-webhooks.md) | Outbox, katalog event, routing, pengiriman |
 | [Licensing on-prem](domain/licensing.md) | Rancangan lisensi; sebagian besar **belum diimplementasikan** |
-| [Impor dari solution standalone](domain/solution-import.md) | Kontrak bundle impor company, pemeriksaan, idempotensi; **belum diimplementasikan** |
+| [Impor dari solution standalone](domain/solution-import.md) | Kontrak bundle impor company, pemeriksaan, idempotensi, mode `create`/`merge`, dry run, `complete`/`revert` |
 
 ## Referensi
 
