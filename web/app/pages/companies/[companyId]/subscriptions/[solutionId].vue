@@ -140,6 +140,12 @@ const adminActions = computed(() => sub.value
     :section="{ label: t('nav.subscriptions'), to: `/companies/${ctx.companyId.value}/subscriptions` }"
     :trail="[{ label: solution?.name ?? '…' }]"
   >
+    <SolutionTabs
+      :model-value="solutionId"
+      :to="id => `/companies/${ctx.companyId.value}/subscriptions/${id}`"
+      exclude-console
+      active-only
+    />
     <UAlert v-if="error" color="error" variant="subtle" :title="error" :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: load }]" />
     <USkeleton v-else-if="!state" class="h-48 w-full" />
     <template v-else>
