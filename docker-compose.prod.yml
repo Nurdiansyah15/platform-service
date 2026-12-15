@@ -1,0 +1,185 @@
+name: platform-service-prod
+
+# Compose produksi platform-service: PostgreSQL, API, worker, console, serta migrate & seeder.
+#   - Env dari .env.prod (salin dari .env.prod.example). Secret wajib tidak punya default:
+#     compose langsung gagal bila kosong.
+#   - Image di-build di server dari repo ini (tanpa registry).
+#   - Tanpa reverse proxy: API dan console dipublikasikan langsung lewat APP_EXPOSE_PORT dan
+#     WEB_EXPOSE_PORT. HTTPS tetap wajib di depan (mis. Cloudflare Tunnel) karena CONSOLE_URL
+#     harus https di production.
+#   - Data persisten memakai bind mount ke ${PROD_DATA_DIR:-./data} agar lokasinya jelas:
+#       postgres/   data PostgreSQL           → dicadangkan backup data (pg_dump)
+#       keys/       private key JWT (0600)    → dicadangkan backup infra (terenkripsi)
+#
+# Pemakaian (lebih ringkas lewat Makefile: make prod-up / prod-migrate / prod-seed):
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tooling run --rm migrate up
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tooling run --rm seeder console-solution
+
+# Env bersama service Go. Nilai di sini menimpa .env.prod agar alamat internal tidak salah isi.
+x-go-env: &go-env
+  APP_ENV: production
+  APP_PORT: "8080"
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  KEYSTORE_DIR: /keystore
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: platform-service-prod_postgres
+    labels:
+      monitoring.public: "true"
+      monitoring.name: "Platform PostgreSQL"
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${DB_USER:-platform}"
+      POSTGRES_PASSWORD: "${DB_PASS:?DB_PASS wajib diisi di .env.prod}"
+      POSTGRES_DB: "${DB_NAME:-platform}"
+    ports:
+      # Hanya localhost: untuk psql / tunnel SSH dari host, tidak terbuka ke jaringan.
+      - "127.0.0.1:${DB_EXPOSE_PORT:-5432}:5432"
+    volumes:
+      - ${PROD_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-platform} -d ${DB_NAME:-platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+    networks:
+      - platform-net
+
+  # ── API ─────────────────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    image: platform-service-prod/app
+    container_name: platform-service-prod_app
+    labels:
+      monitoring.public: "true"
+      monitoring.name: "Platform API"
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      <<: *go-env
+      WEBHOOK_SECRET_KEY: "${WEBHOOK_SECRET_KEY:?WEBHOOK_SECRET_KEY wajib diisi di .env.prod}"
+    ports:
+      - "${APP_EXPOSE_PORT:-8080}:8080"
+    volumes:
+      - ${PROD_DATA_DIR:-./data}/keys:/keystore
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # HEALTHCHECK /healthz ada di Dockerfile (target app).
+    logging: *logging
+    networks:
+      - platform-net
+
+  # ── Worker (webhook, email, siklus langganan, retensi) ──────────────────────
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    image: platform-service-prod/worker
+    container_name: platform-service-prod_worker
+    labels:
+      monitoring.public: "true"
+      monitoring.name: "Platform Worker"
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      <<: *go-env
+      WEBHOOK_SECRET_KEY: "${WEBHOOK_SECRET_KEY:?WEBHOOK_SECRET_KEY wajib diisi di .env.prod}"
+    volumes:
+      - ${PROD_DATA_DIR:-./data}/keys:/keystore
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+    networks:
+      - platform-net
+
+  # ── Console (Nuxt, server Nitro di Bun) ─────────────────────────────────────
+  # Hanya menerima variabel NUXT_PUBLIC_* (tidak memakai env_file agar secret API tidak ikut).
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: web
+    image: platform-service-prod/web
+    container_name: platform-service-prod_web
+    labels:
+      monitoring.public: "true"
+      monitoring.name: "Platform Console"
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_BASE: "${NUXT_PUBLIC_API_BASE:?NUXT_PUBLIC_API_BASE wajib diisi di .env.prod}"
+      NUXT_PUBLIC_DEFAULT_SOLUTION: "${NUXT_PUBLIC_DEFAULT_SOLUTION:-platform-console}"
+      NUXT_PUBLIC_ALLOW_PRIVATE_HTTP_APP_URLS: "false"
+      NUXT_PUBLIC_DEFAULT_LOCALE: "${NUXT_PUBLIC_DEFAULT_LOCALE:-id}"
+      NUXT_PUBLIC_BRAND_NAME: "${NUXT_PUBLIC_BRAND_NAME:-}"
+      NUXT_PUBLIC_BRAND_VENDOR: "${NUXT_PUBLIC_BRAND_VENDOR:-}"
+      NUXT_PUBLIC_BRAND_TAGLINE: "${NUXT_PUBLIC_BRAND_TAGLINE:-}"
+      NUXT_PUBLIC_BRAND_FOOTER: "${NUXT_PUBLIC_BRAND_FOOTER:-}"
+      NUXT_PUBLIC_BRAND_LOGO: "${NUXT_PUBLIC_BRAND_LOGO:-}"
+      NUXT_PUBLIC_BRAND_LOGO_DARK: "${NUXT_PUBLIC_BRAND_LOGO_DARK:-}"
+      NUXT_PUBLIC_BRAND_FAVICON: "${NUXT_PUBLIC_BRAND_FAVICON:-}"
+    ports:
+      - "${WEB_EXPOSE_PORT:-3000}:3000"
+    # HEALTHCHECK ada di web/Dockerfile.
+    logging: *logging
+    networks:
+      - platform-net
+
+  # ── Migrate (one-shot) ──────────────────────────────────────────────────────
+  # Jangan memakai `fresh` di produksi (menghapus seluruh data).
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrate
+    image: platform-service-prod/migrate
+    container_name: platform-service-prod_migrate
+    env_file: .env.prod
+    environment: *go-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-net
+    profiles:
+      - tooling
+
+  # ── Seeder (one-shot) ───────────────────────────────────────────────────────
+  # Setiap deploy: `seeder console-solution` (idempotent). `platform-admin` hanya saat instalasi awal.
+  seeder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: seeder
+    image: platform-service-prod/seeder
+    container_name: platform-service-prod_seeder
+    env_file: .env.prod
+    environment: *go-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-net
+    profiles:
+      - tooling
+
+networks:
+  platform-net:
+    driver: bridge

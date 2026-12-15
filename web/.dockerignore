@@ -1,0 +1,10 @@
+node_modules
+.nuxt
+.output
+.data
+.env
+dist
+*.log
+.bun-cache
+Dockerfile
+.dockerignore

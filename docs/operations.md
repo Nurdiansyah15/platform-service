@@ -90,14 +90,65 @@ Login console memakai `PLATFORM_ADMIN_EMAIL` dan `PLATFORM_ADMIN_PASSWORD`. Daft
 
 ## Deployment
 
-`Dockerfile` menyediakan target `app`, `worker`, `migrate`, dan `seeder`. Image untuk console belum ada di sana; console dibangun sebagai SPA dengan `make dev-web-build`.
+`Dockerfile` menyediakan target `app`, `worker`, `migrate`, dan `seeder`. Console memiliki image tersendiri (`web/Dockerfile`): hasil `nuxt build` dijalankan sebagai server Nitro di Bun, sehingga variabel `NUXT_PUBLIC_*` dibaca saat runtime tanpa build ulang.
 
-Urutan rilis:
+### Arsitektur produksi
 
-1. Cadangkan database.
-2. Jalankan `migrate up`.
-3. Jalankan seeder `console-solution` (idempotent), agar permission platform dan `company_admin` mutakhir.
-4. Rilis `app` dan `worker`, lalu periksa `/healthz`.
+Seluruh stack berjalan di satu server melalui `docker-compose.prod.yml` dengan konfigurasi dari `.env.prod` (salinan `.env.prod.example`). Image dibangun di server tersebut; tidak ada registry.
+
+| Service | Port | Keterangan |
+|---|---|---|
+| `postgres` | `127.0.0.1:DB_EXPOSE_PORT` | Data di `PROD_DATA_DIR/postgres` |
+| `app` | `APP_EXPOSE_PORT` | API; keystore JWT di `PROD_DATA_DIR/keys` |
+| `worker` | — | Webhook, email, siklus langganan, retensi; keystore yang sama |
+| `web` | `WEB_EXPOSE_PORT` | Console; hanya menerima variabel `NUXT_PUBLIC_*` |
+| `migrate`, `seeder` | — | Profile `tooling`, dijalankan sekali pakai |
+
+Tidak ada reverse proxy di dalam compose; API dan console dipublikasikan langsung. HTTPS tetap wajib disediakan di depan server (misalnya Cloudflare Tunnel), karena `CONSOLE_URL` harus https di production.
+
+### Instalasi awal
+
+```bash
+cp .env.prod.example .env.prod && chmod 600 .env.prod   # isi seluruh nilai
+make prod-up                          # membuat direktori data, build, dan menjalankan stack
+make prod-migrate
+make prod-seed                        # console-solution
+make prod-seed NAME=platform-admin    # sekali; ganti password setelah login pertama
+```
+
+Direktori `PROD_DATA_DIR/keys` dimiliki UID `10001` (user image app) dengan mode `700`; `make prod-init-dirs` mengaturnya tanpa sudo.
+
+### Rilis (Jenkins)
+
+`Jenkinsfile` dijalankan oleh agent `platform-server-agent` di server produksi:
+
+1. Memperbarui kode (`git reset --hard origin/main`).
+2. Membangun image (`make prod-build`). Kegagalan di tahap ini tidak menyentuh database maupun container yang berjalan.
+3. Mencadangkan database (`make prod-backup`).
+4. Menjalankan `make prod-migrate` dan seeder `console-solution` (idempotent), agar permission platform dan `company_admin` mutakhir.
+5. Membuat ulang `app`, `worker`, dan `web` (`make prod-deploy`), lalu memeriksa `/healthz`.
+
+Migrasi tidak dibatalkan otomatis saat rilis gagal; pemulihan data dilakukan dengan `make prod-restore` memakai arsip yang dibuat pada langkah 3. `make prod-migrate` menolak `CMD=fresh` dan meminta konfirmasi untuk `down`.
+
+Credential Jenkins: `SSH_ID`, `PLATFORM_PROJECT_DIR`, `FTP_HOST`, `FTP_PORT`, `FTP_USER`, `FTP_PASS`, `PLATFORM_FTP_REMOTE_DIR`, dan `PLATFORM_INFRA_BACKUP_PASSPHRASE`.
+
+### Pencadangan
+
+| Job | Jadwal | Isi | Tujuan FTP |
+|---|---|---|---|
+| `backup.Jenkinsfile` | Harian ± 02.00 WIB | `pg_dump` + manifest (`scripts/data-backup.sh`) | `<remote>/data` |
+| `infra-backup.Jenkinsfile` | Mingguan, Minggu ± 03.00 WIB | Arsip terenkripsi GPG: `.env.prod` (seluruh secret), keystore JWT, konfigurasi tunnel, Jenkins; serta arsip image non-build (`docker save`) | `<remote>/infra` |
+
+Database menyimpan data yang hanya dapat dibaca dengan keystore JWT, `WEBHOOK_SECRET_KEY`, dan `MAIL_SECRET_KEY`. Pemulihan database karena itu harus disertai arsip infra yang sesuai. Jalankan job infra secara manual setelah mengubah `.env.prod` atau merotasi signing key. Passphrase arsip infra wajib disimpan juga di luar Jenkins (password manager tim), karena data Jenkins sendiri berada di dalam arsip tersebut.
+
+Pemulihan:
+
+1. Dekripsi arsip infra (`gpg -d ... | tar xzf -`), lalu salin `.env.prod` ke direktori repo dan `keys/` ke `PROD_DATA_DIR/keys` (`chown 10001:10001`, `chmod 700`).
+2. Bila registry tidak tersedia, muat image: `gunzip -c platform-infra-images-*.tar.gz | docker load`.
+3. `make prod-up`, lalu `make prod-restore FILE=backups/platform-prod-data-<UTC>.tar.gz`. Script memverifikasi checksum, meminta konfirmasi, mencadangkan kondisi saat ini (`pre-restore`), menghentikan `app`/`worker` selama restore, lalu menjalankannya kembali.
+4. Jalankan `make prod-migrate` bila arsip lebih lama dari kode.
+
+Arsip data bersifat logis sehingga dapat dipulihkan ke lingkungan lain, misalnya `make dev-restore FILE=...`.
 
 Sebelum production:
 

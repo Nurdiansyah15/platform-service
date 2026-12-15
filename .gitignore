@@ -6,3 +6,6 @@ coverage.*
 .vscode/
 graphify-out/
 /data/
+.env.prod
+# arsip scripts/data-backup.sh (berisi seluruh DB)
+/backups/

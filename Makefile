@@ -1,4 +1,6 @@
-.PHONY: help dev-up dev-down dev-logs dev-ps dev-restart dev-migrate dev-migrate-create dev-seed dev-shell dev-build dev-web dev-web-install dev-web-serve dev-web-build dev-web-typecheck dev-web-i18n-check dev-test dev-test-unit dev-test-handler dev-test-integration dev-swagger dev-lint
+.PHONY: help dev-up dev-down dev-logs dev-ps dev-restart dev-migrate dev-migrate-create dev-seed dev-shell dev-build dev-web dev-web-install dev-web-serve dev-web-build dev-web-typecheck dev-web-i18n-check dev-test dev-test-unit dev-test-handler dev-test-integration dev-swagger dev-lint dev-backup dev-restore \
+	prod-check-env prod-init-dirs prod-up prod-down prod-ps prod-logs prod-build prod-deploy prod-restart \
+	prod-migrate prod-seed prod-backup prod-restore
 
 # Lewat `sudo make`, id -u = 0; pakai UID pemanggil asli agar file di bind mount tidak root-owned.
 DEV_UID       ?= $(or $(SUDO_UID),$(shell id -u))
@@ -10,6 +12,9 @@ TOOLBOX       := $(COMPOSE_DEV) --profile tools run --rm --no-deps toolbox
 TOOLBOX_USER  := $(COMPOSE_DEV) --profile tools run --rm --no-deps --user $(DEV_UID):$(DEV_GID) -e HOME=/tmp -e GOCACHE=/tmp/go-build toolbox
 GOLANGCI_VER  := v2.5.0
 TEST_TIMEOUT  ?= 300s
+PROD_COMPOSE  := docker compose --env-file .env.prod -f docker-compose.prod.yml
+# UID user `platform` di image app/worker (Dockerfile); pemilik direktori keystore.
+PROD_APP_UID  := 10001
 
 # ── Help ──────────────────────────────────────────────────────────────────────
 help:
@@ -44,6 +49,22 @@ help:
 	@echo "    make dev-test-integration      Test persistence"
 	@echo "    make dev-swagger               Generate OpenAPI ke docs/swagger (+ web/public/openapi.json)"
 	@echo "    make dev-lint                  golangci-lint (via Docker)"
+	@echo ""
+	@echo "  Backup data (pg_dump, arsip portabel di backups/):"
+	@echo "    make dev-backup                Backup DB dev"
+	@echo "    make dev-restore FILE=...      Restore arsip ke DB dev (mis. arsip prod)"
+	@echo ""
+	@echo "  Produksi (docker-compose.prod.yml + .env.prod):"
+	@echo "    make prod-init-dirs            Buat direktori data (postgres, keys) + izin keystore"
+	@echo "    make prod-up                   Build + jalankan seluruh stack"
+	@echo "    make prod-build                Build image app, worker, migrate, seeder, web"
+	@echo "    make prod-deploy               Recreate app, worker, web dari image terbaru (tanpa build)"
+	@echo "    make prod-down | prod-ps | prod-restart"
+	@echo "    make prod-logs SVC=app         Tail log (kosong = app, worker, web)"
+	@echo "    make prod-migrate CMD=up       Migrasi: up | status | down (konfirmasi); fresh ditolak"
+	@echo "    make prod-seed NAME=x          Seeder (default console-solution)"
+	@echo "    make prod-backup               Backup DB (BACKUP_ARGS=\"--keep 7\")"
+	@echo "    make prod-restore FILE=...     Restore arsip ke DB produksi (konfirmasi)"
 	@echo ""
 
 # ── Development (Docker) ──────────────────────────────────────────────────────
@@ -127,3 +148,69 @@ dev-lint:
 	docker run --rm -v $(CURDIR):/app -w /app \
 		-v golangci-cache:/root/.cache \
 		golangci/golangci-lint:$(GOLANGCI_VER) golangci-lint run ./...
+
+# ── Backup data (scripts/data-*.sh) ───────────────────────────────────────────
+# Arsip logis (pg_dump) portabel antar env. Keystore & secret dicadangkan backup infra.
+dev-backup:
+	scripts/data-backup.sh dev $(BACKUP_ARGS)
+
+dev-restore:
+	@[ -n "$(FILE)" ] || { echo "Pemakaian: make dev-restore FILE=backups/platform-<env>-data-xxx.tar.gz"; exit 1; }
+	scripts/data-restore.sh dev $(FILE) $(RESTORE_ARGS)
+
+# ── Produksi (docker-compose.prod.yml) ────────────────────────────────────────
+prod-check-env:
+	@[ -f .env.prod ] || { \
+		echo "File .env.prod belum ada. Jalankan: cp .env.prod.example .env.prod && chmod 600 .env.prod (lalu isi nilainya)"; \
+		exit 1; \
+	}
+
+# .env.prod tidak di-source (nilai seperti MAIL_FROM memuat spasi dan '<'); PROD_DATA_DIR dibaca dengan grep.
+# Direktori keystore dimiliki UID user image app (non-root); chown lewat container agar tidak butuh sudo.
+prod-init-dirs: prod-check-env
+	@DIR="$$(grep -E '^PROD_DATA_DIR=' .env.prod | tail -n1 | cut -d= -f2-)"; DIR="$${DIR:-./data}"; \
+	mkdir -p "$$DIR/postgres" "$$DIR/keys" && \
+	docker run --rm -v "$$(cd "$$DIR" && pwd)/keys:/keys" postgres:16-alpine \
+		sh -c 'chown $(PROD_APP_UID):$(PROD_APP_UID) /keys && chmod 700 /keys' && \
+	echo "Direktori data siap di $$DIR (postgres/, keys/)"
+
+prod-up: prod-init-dirs
+	$(PROD_COMPOSE) up -d --build
+	@echo "Stack produksi berjalan. Instalasi awal: make prod-migrate && make prod-seed && make prod-seed NAME=platform-admin"
+
+prod-down: prod-check-env
+	$(PROD_COMPOSE) down
+
+prod-ps: prod-check-env
+	$(PROD_COMPOSE) ps
+
+prod-logs: prod-check-env
+	$(PROD_COMPOSE) logs -f --tail=$(or $(TAIL),100) $(or $(SVC),app worker web)
+
+prod-build: prod-check-env
+	$(PROD_COMPOSE) --profile tooling build app worker migrate seeder web
+
+prod-deploy: prod-init-dirs
+	$(PROD_COMPOSE) up -d --no-build --wait --wait-timeout 180 app worker web
+
+prod-restart: prod-check-env
+	$(PROD_COMPOSE) restart app worker web
+
+# `fresh` menghapus seluruh data → ditolak. `down` membatalkan migrasi (dapat menghapus kolom/tabel) → konfirmasi.
+prod-migrate: prod-check-env
+	@case "$(or $(CMD),up)" in \
+		fresh*) echo "CMD=fresh tidak diizinkan di produksi"; exit 1;; \
+		down*) read -p "Rollback migrasi di PRODUKSI ($(CMD)). Ketik 'rollback' untuk lanjut: " ans; \
+			[ "$$ans" = "rollback" ] || { echo "Dibatalkan"; exit 1; };; \
+	esac
+	$(PROD_COMPOSE) --profile tooling run --rm migrate $(or $(CMD),up)
+
+prod-seed: prod-check-env
+	$(PROD_COMPOSE) --profile tooling run --rm seeder $(or $(NAME),console-solution)
+
+prod-backup: prod-check-env
+	scripts/data-backup.sh prod $(BACKUP_ARGS)
+
+prod-restore: prod-check-env
+	@[ -n "$(FILE)" ] || { echo "Pemakaian: make prod-restore FILE=backups/platform-prod-data-xxx.tar.gz"; exit 1; }
+	scripts/data-restore.sh prod $(FILE) $(RESTORE_ARGS)
