@@ -204,7 +204,7 @@ const visibleUsage = computed(() => usage.value.filter(u => u.granted || Number(
       <template #body>
         <form class="space-y-4" @submit.prevent="submitChange()">
           <UFormField label="Plan">
-            <USelect v-model="change.plan_id" :items="plans.map(p => ({ label: p.name, value: p.id }))" placeholder="Pilih plan" class="w-full" />
+            <USelect v-model="change.plan_id" :items="plans.map(p => ({ label: p.is_public ? p.name : `${p.name} (non-publik)`, value: p.id }))" placeholder="Pilih plan" class="w-full" />
           </UFormField>
           <UFormField label="Siklus">
             <USelect v-model="change.cycle" :items="cycles.map(c => ({ label: cycleLabel(c.months), value: c.code }))" :disabled="!cycles.length" class="w-full" />

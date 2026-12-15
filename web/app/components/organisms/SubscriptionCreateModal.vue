@@ -3,6 +3,8 @@ import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 import type { CompanyResponse, PlanResponse, SolutionResponse, SubscriptionResponse } from '~/types/api'
 
 // Memasang atau mengimpor langganan company (platform admin).
+// company & solution boleh diisi dari luar (mis. halaman langganan company) dan dikunci.
+const props = defineProps<{ company?: { id: string, name: string } | null, solutionId?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [s: SubscriptionResponse] }>()
 
@@ -29,10 +31,15 @@ watch(open, async (v) => {
     current_period_start: '', current_period_end: '', trial_ends_at: '', custom_price: '', note: '',
   })
   term.value = ''
+  if (props.company) state.company_id = props.company.id
   try {
     solutions.value = (await fetchAll<SolutionResponse>('/api/v1/solutions', { status: 'active' })).filter(s => s.id !== auth.solution?.id)
   } catch (err) {
     toastError(err, 'Gagal memuat solution')
+  }
+  if (props.solutionId) {
+    state.solution_id = props.solutionId
+    await loadPlans(props.solutionId)
   }
 })
 
@@ -40,7 +47,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
 watch([term, open], () => {
   clearTimeout(timer)
-  if (!open.value) return
+  if (!open.value || props.company) return
   timer = setTimeout(async () => {
     const mySeq = ++seq
     try {
@@ -52,7 +59,7 @@ watch([term, open], () => {
   }, 250)
 })
 
-watch(() => state.solution_id, async (id) => {
+async function loadPlans(id: string) {
   Object.assign(state, { plan_id: '', cycle: '' })
   plans.value = []
   if (!id) return
@@ -62,7 +69,9 @@ watch(() => state.solution_id, async (id) => {
   } catch (err) {
     toastError(err, 'Gagal memuat plan')
   }
-})
+}
+// Solution preset dimuat sendiri saat modal dibuka.
+watch(() => state.solution_id, (id) => { if (id !== props.solutionId) loadPlans(id) })
 const plan = computed(() => plans.value.find(p => p.id === state.plan_id))
 const cycles = computed(() => (plan.value?.cycles ?? []).filter(c => c.is_active))
 watch(plan, () => { state.cycle = cycles.value[0]?.code ?? '' })
@@ -108,14 +117,15 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
     <template #body>
       <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
         <UFormField label="Company" name="company_id" required>
-          <USelectMenu v-model="state.company_id" v-model:search-term="term" :items="companyItems" value-key="value" ignore-filter placeholder="Pilih company" class="w-full" />
+          <UInput v-if="company" :model-value="company.name" disabled class="w-full" />
+          <USelectMenu v-else v-model="state.company_id" v-model:search-term="term" :items="companyItems" value-key="value" ignore-filter placeholder="Pilih company" class="w-full" />
         </UFormField>
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="Solution" name="solution_id" required>
-            <USelect v-model="state.solution_id" :items="solutions.map(s => ({ label: s.name, value: s.id }))" placeholder="Pilih solution" class="w-full" />
+            <USelect v-model="state.solution_id" :items="solutions.map(s => ({ label: s.name, value: s.id }))" :disabled="!!solutionId" placeholder="Pilih solution" class="w-full" />
           </UFormField>
           <UFormField label="Plan" name="plan_id" required>
-            <USelect v-model="state.plan_id" :items="plans.map(p => ({ label: p.name, value: p.id }))" :disabled="!plans.length" placeholder="Pilih plan" class="w-full" />
+            <USelect v-model="state.plan_id" :items="plans.map(p => ({ label: p.is_public ? p.name : `${p.name} (non-publik)`, value: p.id }))" :disabled="!plans.length" placeholder="Pilih plan" class="w-full" />
           </UFormField>
           <UFormField label="Siklus" name="cycle">
             <USelect v-model="state.cycle" :items="cycles.map(c => ({ label: cycleLabel(c.months), value: c.code }))" :disabled="!cycles.length" class="w-full" />

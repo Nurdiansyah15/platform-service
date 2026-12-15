@@ -4,6 +4,7 @@ import type { CompanyPlanResponse, CompanySubscriptionResponse, PlanRequestRespo
 const route = useRoute()
 const ctx = useCompanyContext()
 const perms = useCompanyPermissions()
+const auth = useAuthStore()
 const api = useApi()
 const toast = useToast()
 const { toastError } = useApiError()
@@ -123,6 +124,13 @@ async function withdraw() {
 }
 
 const decided = computed(() => requests.value.filter(r => r.status !== 'pending'))
+
+// ── Aksi platform admin ──
+// Plan non-publik, harga khusus, dan tanggal periode hanya diatur platform admin lewat endpoint admin.
+const showAssign = ref(false)
+const adminActions = computed(() => sub.value
+  ? [{ label: 'Kelola langganan', icon: 'i-lucide-settings', color: 'neutral' as const, variant: 'outline' as const, to: `/admin/subscriptions/${sub.value.id}` }]
+  : [{ label: 'Pasang langganan', icon: 'i-lucide-plus', color: 'neutral' as const, variant: 'outline' as const, onClick: () => { showAssign.value = true } }])
 </script>
 
 <template>
@@ -134,6 +142,17 @@ const decided = computed(() => requests.value.filter(r => r.status !== 'pending'
     <UAlert v-if="error" color="error" variant="subtle" :title="error" :actions="[{ label: 'Coba lagi', color: 'neutral', variant: 'outline', onClick: load }]" />
     <USkeleton v-else-if="!state" class="h-48 w-full" />
     <template v-else>
+      <UAlert
+        v-if="auth.isPlatformAdmin"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-shield"
+        title="Aksi platform admin"
+        :description="sub
+          ? 'Ganti ke plan mana pun (termasuk non-publik), ubah periode, harga khusus, dan add-on dari halaman admin.'
+          : 'Pasang langganan dengan plan mana pun, termasuk plan non-publik yang tidak tampil di pilihan plan.'"
+        :actions="adminActions"
+      />
       <UAlert
         v-if="state.pending_request"
         color="info"
@@ -253,6 +272,14 @@ const decided = computed(() => requests.value.filter(r => r.status !== 'pending'
         </ul>
       </SectionCard>
     </template>
+
+    <SubscriptionCreateModal
+      v-if="auth.isPlatformAdmin"
+      v-model:open="showAssign"
+      :company="ctx.company.value ? { id: ctx.company.value.id, name: ctx.company.value.name } : null"
+      :solution-id="solutionId"
+      @created="() => { toast.add({ title: 'Langganan dipasang', color: 'success' }); loadApps(true); load() }"
+    />
 
     <UModal v-model:open="pickOpen" :title="picked ? (picked.action === 'request' ? `Ajukan ${picked.name}` : picked.name) : ''" :description="consequence">
       <template #body>
