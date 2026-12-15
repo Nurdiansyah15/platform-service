@@ -15,7 +15,7 @@
 // lama tidak tersentuh.
 
 pipeline {
-    agent { label 'platform-server-agent' }
+    agent any
 
     options {
         disableConcurrentBuilds()

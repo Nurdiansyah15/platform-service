@@ -39,7 +39,7 @@ EOF
 }
 
 pipeline {
-    agent { label 'platform-server-agent' }
+    agent any
 
     triggers {
         // Setiap hari ± 02:00 WIB. Trigger terdaftar setelah job jalan pertama kali.

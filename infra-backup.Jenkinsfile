@@ -59,7 +59,7 @@ EOF
 }
 
 pipeline {
-    agent { label 'platform-server-agent' }
+    agent any
 
     triggers {
         // Mingguan, Minggu ± 03:00 WIB (backup data harian ± 02:00). Terdaftar setelah job jalan sekali.
