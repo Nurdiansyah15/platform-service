@@ -40,7 +40,7 @@ Developer solution yang ingin **berintegrasi** dengan platform sebaiknya mulai d
 | [Plan impor solution standalone](plan/solution-import.md) | Kontrak dan fase F0–F9 untuk memindah company dari solution standalone ke platform; F0–F9 selesai |
 | [Handoff impor ERP-POS](handoff/import-erp-pos.md) · [Handoff impor HR](handoff/import-hr-system.md) | Untuk tim solution: pemetaan data lokal ke bundle impor, alur per company, pekerjaan dan keputusan terbuka di sisi solution |
 | [Plan cabang aktif di sesi](plan/branch-session.md) | Claim `bid` nullable, `switch-branch`, kunci cabang opsional; selesai |
-| [Plan console dua bahasa](plan/console-i18n.md) | Console id/en dengan `@nuxtjs/i18n`, bahasa diteruskan ke API dan email; fase I1–I6, berjalan |
+| [Plan console dua bahasa](plan/console-i18n.md) | Console id/en dengan `@nuxtjs/i18n`, bahasa diteruskan ke API dan email; fase I1–I6, selesai |
 | [Riwayat](history.md) | Changelog spec dan daftar catatan lama yang sudah diganti |
 
 ## Sumber kebenaran

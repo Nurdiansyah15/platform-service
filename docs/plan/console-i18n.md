@@ -1,6 +1,6 @@
 # Plan Console Dua Bahasa (Indonesia & Inggris)
 
-Status: **berjalan** (I1–I5 selesai 2026-12-15; migrasi `add_user_locale` dijalankan manual) · Disusun 2026-12-15 · Dasar: `main` `0508134`
+Status: **selesai 2026-12-15** (I1–I6) · Disusun 2026-12-15 · Dasar: `main` `0508134`
 
 Console (`web/`, backoffice platform admin dan pengelola company) dapat ditampilkan dalam bahasa Indonesia atau Inggris. Bahasa dipilih user dari menu avatar dan halaman login, tersimpan di peramban, dan diteruskan ke API sehingga pesan error dan email ikut memakai bahasa yang sama.
 
@@ -84,6 +84,13 @@ Tujuan: email yang tidak dipicu oleh penerimanya sendiri (undangan dari admin, p
 - Pencarian sisa teks langsung: grep kata Indonesia umum (`Simpan`, `Batal`, `Hapus`, `berhasil`, `gagal`, ...) di `web/app` tidak lagi menemukan teks UI.
 - Penelusuran manual kedua bahasa: login, beranda member, kelola company (member, role, langganan), seluruh menu platform admin, dialog konfirmasi, toast, error validasi dari API, tampilan tanggal dan mata uang.
 - Email: undangan, reset password, dan pengingat trial memakai bahasa pilihan penerima; tanpa pilihan, bahasa request.
+
+### Hasil I6 (2026-12-15)
+- `make dev-web-i18n-check` lulus (1.540 key; seluruh key literal di kode ada di kedua bahasa). Typecheck hanya menyisakan error lama di `admin/solutions/[solutionId]/clients.vue` (tipe scope), tidak terkait i18n.
+- Pemindaian sisa teks (kata Indonesia umum, atribut tanpa binding, teks statis di template, kalimat di script) hanya menemukan istilah domain yang sama di kedua bahasa, contoh kode, teks brand, dan konfigurasi Scalar.
+- Penelusuran browser kedua bahasa: login (termasuk pesan error API), beranda, kelola company, seluruh menu platform admin, validasi form, dialog konfirmasi, format tanggal (`2 Des 2026` / `Dec 2, 2026`), mata uang (`Rp 10.000` / `IDR 10,000`), bentuk jamak, dan `Accept-Language` setiap request.
+- Alur I5: memilih bahasa di profil menyimpan `users.locale` tanpa event `user.updated`; login berikutnya di perangkat ber-cookie lain memakai bahasa akun.
+- Email: handler test memastikan undangan, reset password, dan pengingat trial memakai bahasa penerima, serta kembali ke bahasa request bila belum ada pilihan.
 
 ## 5. Risiko dan catatan
 

@@ -867,6 +867,24 @@ func TestTrialReminder(t *testing.T) {
 	assert.Equal(t, 0, remind(), "email belum terbukti")
 }
 
+// Bahasa email worker bawaan "id"; penerima yang memilih "en" menerima email berbahasa Inggris.
+func TestTrialReminder_UsesRecipientLocale(t *testing.T) {
+	_, owner, companyID := mustCompanyOwner(t)
+	f := newSubFixture(t)
+	f.companyID = companyID
+	exec(t, `UPDATE users SET email_verified_at = NOW(), locale = 'en' WHERE id = $1`, owner)
+	var email string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT email FROM users WHERE id = $1`, owner).Scan(&email))
+	startTrial(t, f, nil)
+	runMail(t, email)
+
+	_, err := testSrv.NewLifecycle().RemindTrials(context.Background(), time.Now())
+	require.NoError(t, err)
+	mails := runMail(t, email)
+	require.Len(t, mails, 1)
+	assert.Contains(t, mails[0].Subject, "trial is ending soon")
+}
+
 func TestTrialReminder_ConcurrentWorkers_AndMemberWithoutPermission(t *testing.T) {
 	_, owner, companyID := mustCompanyOwner(t)
 	f := newSubFixture(t)

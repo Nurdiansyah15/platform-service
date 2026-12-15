@@ -523,7 +523,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] I3 — Kelola company (2026-12-15)
 - [x] I4 — Platform admin (2026-12-15)
 - [x] I5 — Preferensi bahasa di akun (`users.locale`, email memakai bahasa penerima) (2026-12-15)
-- [ ] I6 — Verifikasi
+- [x] I6 — Verifikasi (2026-12-15)
 
 ### Endpoint pembantu UI console (bukan spec)
 - [x] `GET /companies/{companyId}/member-candidates?search=` — cari user terdaftar untuk ditambahkan sebagai member (min. 3 karakter, maks. 10 hasil, field minimal)
