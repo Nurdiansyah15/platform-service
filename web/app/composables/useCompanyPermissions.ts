@@ -21,47 +21,51 @@ export function useCompanyPermissions(target?: MaybeRefOrGetter<string | null | 
   const auth = useAuthStore()
   const api = useApi()
   const route = useRoute()
+  // Kunci cache `userId:companyId`: ganti akun di tab yang sama tidak mewarisi permission
+  // user sebelumnya. Dikosongkan juga oleh auth.clear() (logout).
   const cache = useState<Record<string, EffectivePermission[]>>('company-permissions', () => ({}))
   // Tanpa argumen: company dari route `/companies/[companyId]/**`.
   const companyId = computed(() => String((target === undefined ? route.params.companyId : toValue(target)) ?? ''))
   const canAccess = computed(() => auth.isPlatformAdmin || (!!companyId.value && auth.activeCompanyId === companyId.value))
   const ctx = { companyId, canAccess }
-  const loaded = computed(() => auth.isPlatformAdmin || !!cache.value[ctx.companyId.value])
+  const key = computed(() => `${auth.user?.id ?? ''}:${companyId.value}`)
+  const loaded = computed(() => auth.isPlatformAdmin || !!cache.value[key.value])
 
   async function load(force = false) {
     const cid = ctx.companyId.value
     const userId = auth.user?.id
     const solutionId = auth.solution?.id
     if (auth.isPlatformAdmin || !cid || !userId || !solutionId || !ctx.canAccess.value) return
-    if (!force && cache.value[cid]) return
+    const k = `${userId}:${cid}`
+    if (!force && cache.value[k]) return
     try {
       const res = await api.get<EffectivePermission[]>(`/api/v1/companies/${cid}/users/${userId}/effective-permissions`, {
         query: { solution_id: solutionId },
       })
-      cache.value = { ...cache.value, [cid]: res.data }
+      cache.value = { ...cache.value, [k]: res.data }
     } catch {
-      cache.value = { ...cache.value, [cid]: [] }
+      cache.value = { ...cache.value, [k]: [] }
     }
   }
 
   /** Permission di level company (berlaku juga untuk semua cabang). */
   function can(permission: PlatformPermission) {
     if (auth.isPlatformAdmin) return true
-    const p = cache.value[ctx.companyId.value]?.find(e => e.permission === permission)
+    const p = cache.value[key.value]?.find(e => e.permission === permission)
     return !!p?.grants.some(g => g.scope_type === 'company')
   }
 
   /** Permission di cabang tertentu (assignment level company atau cabang itu). */
   function canInBranch(permission: PlatformPermission, branchId: string) {
     if (can(permission)) return true
-    const p = cache.value[ctx.companyId.value]?.find(e => e.permission === permission)
+    const p = cache.value[key.value]?.find(e => e.permission === permission)
     return !!p?.grants.some(g => g.scope_type === 'branch' && g.scope_id === branchId)
   }
 
   /** Punya permission di scope mana pun (mis. untuk menampilkan menu). */
   function canAny(permission: PlatformPermission) {
     if (auth.isPlatformAdmin) return true
-    return !!cache.value[ctx.companyId.value]?.some(e => e.permission === permission && e.grants.length)
+    return !!cache.value[key.value]?.some(e => e.permission === permission && e.grants.length)
   }
 
   /**

@@ -11,6 +11,8 @@ export const useAuthStore = defineStore('auth', () => {
   // Cabang yang boleh dipilih sebagai cabang aktif sesi (company aktif).
   const branches = ref<SessionBranches['branches']>([])
   const ready = ref(false)
+  // Cache permission platform per user+company (useCompanyPermissions); dikosongkan saat logout.
+  const permissionCache = useState<Record<string, unknown>>('company-permissions', () => ({}))
 
   const isAuthenticated = computed(() => !!accessToken.value && !!me.value)
   const user = computed<UserResponse | null>(() => me.value?.user ?? null)
@@ -39,6 +41,7 @@ export const useAuthStore = defineStore('auth', () => {
     me.value = null
     companies.value = []
     branches.value = []
+    permissionCache.value = {}
     if (import.meta.client) localStorage.removeItem(REFRESH_KEY)
   }
 
