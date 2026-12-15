@@ -1,6 +1,6 @@
 // Backup INFRA produksi platform-service → upload ke FTP. Database ada di backup.Jenkinsfile.
 //
-// Dua arsip per run (+ .sha256), disimpan di INFRA_BACKUP_DIR lalu di-upload ke <PLATFORM_FTP_REMOTE_DIR>/infra:
+// Dua arsip per run (+ .sha256), disimpan di <PROJECT_DIR>/backups/infra lalu di-upload ke <PLATFORM_FTP_REMOTE_DIR>/infra:
 //
 //   platform-infra-config-<UTC>.tar.gz.gpg   (kecil, TERENKRIPSI GPG AES-256 symmetric)
 //     meta/manifest.txt               commit repo, daftar image/volume/container saat backup
@@ -80,7 +80,9 @@ pipeline {
     }
 
     environment {
-        INFRA_BACKUP_DIR = "/opt/platform/backups-infra"
+        // Arsip infra disimpan di <PROJECT_DIR>/backups/infra (milik user project, di-.gitignore,
+        // dikecualikan dari build context). Path lengkap diisi di stage Prepare.
+        INFRA_BACKUP_SUBDIR = "backups/infra"
         JENKINS_DIR      = "/opt/jenkins"
         HELPER_IMAGE     = "postgres:16-alpine"
         PROD_COMPOSE     = "docker compose --env-file .env.prod -f docker-compose.prod.yml"
@@ -90,10 +92,15 @@ pipeline {
 
         stage('Prepare') {
             steps {
-                script {
-                    env.TS = sh(returnStdout: true, script: 'date -u +%Y%m%dT%H%M%SZ').trim()
-                    // Build pertama: parameter belum terdaftar → pakai default.
-                    env.DO_IMAGES = (params.INCLUDE_IMAGES == false) ? 'false' : 'true'
+                withCredentials([
+                    string(credentialsId: 'PLATFORM_PROJECT_DIR', variable: 'PROJECT_DIR')
+                ]) {
+                    script {
+                        env.TS = sh(returnStdout: true, script: 'date -u +%Y%m%dT%H%M%SZ').trim()
+                        // Build pertama: parameter belum terdaftar → pakai default.
+                        env.DO_IMAGES = (params.INCLUDE_IMAGES == false) ? 'false' : 'true'
+                        env.INFRA_BACKUP_DIR = sh(returnStdout: true, script: 'echo "$PROJECT_DIR/$INFRA_BACKUP_SUBDIR"').trim()
+                    }
                 }
                 sh '''
                     set -e
@@ -344,7 +351,8 @@ rm -f $f $f.sha256"
             echo "❌ Backup infra platform-service gagal. Lihat log stage yang merah."
         }
         always {
-            sh 'rm -rf "$INFRA_BACKUP_DIR"/.work-* "$INFRA_BACKUP_DIR"/*.part 2>/dev/null || true'
+            // Dijaga: bila Prepare gagal sebelum INFRA_BACKUP_DIR terisi, jangan menyentuh path lain.
+            sh '[ -n "$INFRA_BACKUP_DIR" ] && rm -rf "$INFRA_BACKUP_DIR"/.work-* "$INFRA_BACKUP_DIR"/*.part 2>/dev/null || true'
         }
     }
 }
