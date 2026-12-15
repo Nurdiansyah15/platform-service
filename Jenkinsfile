@@ -7,7 +7,8 @@
 //   - user agent anggota grup docker & punya akses tulis ke PROJECT_DIR
 //
 // Credentials Jenkins:
-//   SSH_ID                 SSH private key yang punya akses baca ke repo GitHub
+//   github-pat             (username with password) username GitHub + Personal Access Token
+//                          dengan akses baca (Contents: Read) ke repo YubiRepo/cms-platform-service
 //   PLATFORM_PROJECT_DIR   (secret text) path repo di server, mis. /opt/platform/platform-service
 //
 // Urutan: update kode → build image → backup DB → migrasi → seeder console-solution → deploy →
@@ -29,6 +30,7 @@ pipeline {
     }
 
     environment {
+        GIT_REPO_URL      = "https://github.com/YubiRepo/cms-platform-service.git"
         GIT_BRANCH_DEPLOY = "main"
         PROD_COMPOSE      = "docker compose --env-file .env.prod -f docker-compose.prod.yml"
         BACKUP_KEEP       = "7"
@@ -36,11 +38,21 @@ pipeline {
 
     stages {
 
-        stage('Check SSH Access to GitHub') {
+        stage('Check Access to GitHub') {
             steps {
-                echo "🔍 Memeriksa koneksi SSH ke GitHub..."
-                sshagent(credentials: ['SSH_ID']) {
-                    sh 'ssh -o StrictHostKeyChecking=accept-new -T git@github.com || true'
+                echo "🔍 Memeriksa akses PAT ke repo GitHub..."
+                withCredentials([
+                    usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')
+                ]) {
+                    // Token dibaca credential helper dari env (kutip tunggal → tidak diekspansi di argumen
+                    // proses), tidak ditulis ke URL maupun .git/config.
+                    sh '''
+                        git -c credential.helper= \
+                            -c 'credential.helper=!f() { echo "username=${GIT_USER}"; echo "password=${GIT_TOKEN}"; }; f' \
+                            ls-remote --heads "$GIT_REPO_URL" "$GIT_BRANCH_DEPLOY" | grep -q . \
+                            || { echo "❌ PAT tidak dapat membaca $GIT_REPO_URL (branch $GIT_BRANCH_DEPLOY)"; exit 1; }
+                        echo "✅ Akses GitHub OK"
+                    '''
                 }
             }
         }
@@ -48,28 +60,30 @@ pipeline {
         stage('Update Project Source Code') {
             steps {
                 echo "📥 Update kode project..."
-                sshagent(credentials: ['SSH_ID']) {
-                    withCredentials([
-                        string(credentialsId: 'PLATFORM_PROJECT_DIR', variable: 'PROJECT_DIR')
-                    ]) {
-                        script {
-                            env.PREV_COMMIT = sh(
-                                returnStdout: true,
-                                script: 'git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown'
-                            ).trim()
-                        }
-                        // .env.prod, data/, backups/ di-.gitignore → tidak tersentuh reset --hard.
-                        sh '''
-                            git config --global --add safe.directory "$PROJECT_DIR"
-                            cd "$PROJECT_DIR"
-                            [ -f .env.prod ] || { echo "❌ .env.prod tidak ada di $PROJECT_DIR"; exit 1; }
-
-                            git fetch --all --prune
-                            git reset --hard "origin/$GIT_BRANCH_DEPLOY"
-                            echo "Commit: $PREV_COMMIT → $(git rev-parse --short HEAD)"
-                            git log -1 --oneline
-                        '''
+                withCredentials([
+                    string(credentialsId: 'PLATFORM_PROJECT_DIR', variable: 'PROJECT_DIR'),
+                    usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')
+                ]) {
+                    script {
+                        env.PREV_COMMIT = sh(
+                            returnStdout: true,
+                            script: 'git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown'
+                        ).trim()
                     }
+                    // Fetch dari URL HTTPS eksplisit ke origin/<branch>, apa pun URL remote di clone server.
+                    // .env.prod, data/, backups/ di-.gitignore → tidak tersentuh reset --hard.
+                    sh '''
+                        git config --global --add safe.directory "$PROJECT_DIR"
+                        cd "$PROJECT_DIR"
+                        [ -f .env.prod ] || { echo "❌ .env.prod tidak ada di $PROJECT_DIR"; exit 1; }
+
+                        git -c credential.helper= \
+                            -c 'credential.helper=!f() { echo "username=${GIT_USER}"; echo "password=${GIT_TOKEN}"; }; f' \
+                            fetch --prune "$GIT_REPO_URL" "+refs/heads/$GIT_BRANCH_DEPLOY:refs/remotes/origin/$GIT_BRANCH_DEPLOY"
+                        git reset --hard "origin/$GIT_BRANCH_DEPLOY"
+                        echo "Commit: $PREV_COMMIT → $(git rev-parse --short HEAD)"
+                        git log -1 --oneline
+                    '''
                 }
             }
         }

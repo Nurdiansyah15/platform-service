@@ -120,7 +120,7 @@ Direktori `PROD_DATA_DIR/keys` dimiliki UID `10001` (user image app) dengan mode
 
 ### Rilis (Jenkins)
 
-`Jenkinsfile` dijalankan oleh agent `platform-server-agent` di server produksi:
+`Jenkinsfile` harus dijalankan oleh agent di server produksi (pipeline memakai `agent any`, sehingga node Jenkins yang menjalankannya harus server tersebut):
 
 1. Memperbarui kode (`git reset --hard origin/main`).
 2. Membangun image (`make prod-build`). Kegagalan di tahap ini tidak menyentuh database maupun container yang berjalan.
@@ -130,7 +130,7 @@ Direktori `PROD_DATA_DIR/keys` dimiliki UID `10001` (user image app) dengan mode
 
 Migrasi tidak dibatalkan otomatis saat rilis gagal; pemulihan data dilakukan dengan `make prod-restore` memakai arsip yang dibuat pada langkah 3. `make prod-migrate` menolak `CMD=fresh` dan meminta konfirmasi untuk `down`.
 
-Credential Jenkins: `SSH_ID`, `PLATFORM_PROJECT_DIR`, `FTP_HOST`, `FTP_PORT`, `FTP_USER`, `FTP_PASS`, `PLATFORM_FTP_REMOTE_DIR`, dan `PLATFORM_INFRA_BACKUP_PASSPHRASE`.
+Credential Jenkins: `github-pat` (username with password: username GitHub dan Personal Access Token dengan akses baca ke repo), `PLATFORM_PROJECT_DIR`, `FTP_HOST`, `FTP_PORT`, `FTP_USER`, `FTP_PASS`, `PLATFORM_FTP_REMOTE_DIR`, dan `PLATFORM_INFRA_BACKUP_PASSPHRASE`.
 
 ### Pencadangan
 
