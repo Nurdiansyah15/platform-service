@@ -86,7 +86,7 @@ Tujuan: email yang tidak dipicu oleh penerimanya sendiri (undangan dari admin, p
 - Email: undangan, reset password, dan pengingat trial memakai bahasa pilihan penerima; tanpa pilihan, bahasa request.
 
 ### Hasil I6 (2026-12-15)
-- `make dev-web-i18n-check` lulus (1.540 key; seluruh key literal di kode ada di kedua bahasa). Typecheck hanya menyisakan error lama di `admin/solutions/[solutionId]/clients.vue` (tipe scope), tidak terkait i18n.
+- `make dev-web-i18n-check` lulus (1.540 key; seluruh key literal di kode ada di kedua bahasa). Typecheck bersih (error lama tipe scope di `admin/solutions/[solutionId]/clients.vue` diperbaiki setelahnya).
 - Pemindaian sisa teks (kata Indonesia umum, atribut tanpa binding, teks statis di template, kalimat di script) hanya menemukan istilah domain yang sama di kedua bahasa, contoh kode, teks brand, dan konfigurasi Scalar.
 - Penelusuran browser kedua bahasa: login (termasuk pesan error API), beranda, kelola company, seluruh menu platform admin, validasi form, dialog konfirmasi, format tanggal (`2 Des 2026` / `Dec 2, 2026`), mata uang (`Rp 10.000` / `IDR 10,000`), bentuk jamak, dan `Accept-Language` setiap request.
 - Alur I5: memilih bahasa di profil menyimpan `users.locale` tanpa event `user.updated`; login berikutnya di perangkat ber-cookie lain memakai bahasa akun.

@@ -37,9 +37,11 @@ const SCOPE_HELP: Record<string, string> = {
   'license:read': 'licenseRead',
   'org:import': 'orgImport',
 }
+// value bertipe string (bukan literal SERVICE_SCOPES) agar cocok dengan state.scopes: scope client
+// dari API bisa saja di luar daftar ini dan tidak boleh hilang saat diubah.
 const scopeItems = computed(() => SERVICE_SCOPES.map(s => ({
   label: s,
-  value: s,
+  value: s as string,
   description: SCOPE_HELP[s] ? t(`page.adminSolutionClients.scopes.${SCOPE_HELP[s]}`) : undefined,
 })))
 
