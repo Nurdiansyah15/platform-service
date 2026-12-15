@@ -3,6 +3,7 @@ import type { InvitationResponse } from '~/types/api'
 
 // Undangan menjadi anggota company; bisa dibuka tanpa company aktif.
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Undangan' })
 
 const auth = useAuthStore()
 const api = useApi()

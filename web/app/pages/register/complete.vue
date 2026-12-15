@@ -3,6 +3,7 @@ import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 import type { AppError } from '~/types/api'
 
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Selesaikan pendaftaran' })
 
 const token = useLinkToken()
 const policy = usePasswordPolicy()

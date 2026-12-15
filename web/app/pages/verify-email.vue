@@ -1,5 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Verifikasi email' })
 
 const auth = useAuthStore()
 const token = useLinkToken()

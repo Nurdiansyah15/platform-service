@@ -9,7 +9,7 @@ definePageMeta({ layout: false })
 // halaman, dan `@layer scalar-base { body { background-color: var(--scalar-background-1) } }`
 // mengalahkan latar body Nuxt UI → body transparan di console (mode gelap jadi putih).
 useHead({
-  title: 'API Reference · Platform Docs',
+  title: 'API Reference · Dokumentasi',
   style: [{ key: 'scalar-css', textContent: scalarCss }],
 })
 

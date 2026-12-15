@@ -7,6 +7,7 @@ definePageMeta({ layout: false })
 
 const auth = useAuthStore()
 const { brand } = useAppConfig()
+useHead({ title: () => (auth.isPlatformAdmin ? 'Dashboard' : 'Beranda') })
 const api = useApi()
 const summary = ref<AdminSummary | null>(null)
 const error = ref('')
@@ -34,7 +35,7 @@ const shortcuts = [
 
 <template>
   <NuxtLayout v-if="auth.isPlatformAdmin" name="default">
-    <AppPage :title="`Halo, ${auth.user?.name ?? ''}`" description="Pantau user, company, dan solution di platform.">
+    <AppPage head-title="Dashboard" :title="`Halo, ${auth.user?.name ?? ''}`" description="Pantau user, company, dan solution di platform.">
       <UAlert v-if="error" color="error" variant="subtle" :title="error" />
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

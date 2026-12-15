@@ -14,7 +14,7 @@ const { data: surround } = await useAsyncData(`docs-surround-${route.path}`, () 
   queryCollectionItemSurroundings('docs', route.path, { fields: ['description'] }),
 )
 
-useHead({ title: () => `${page.value?.title ?? 'Dokumentasi'} · Platform Docs` })
+useHead({ title: () => `${page.value?.title ?? 'Dokumentasi'} · Dokumentasi` })
 </script>
 
 <template>

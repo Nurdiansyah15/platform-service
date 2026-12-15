@@ -5,6 +5,7 @@ import type { AppError, AuthorizeRequest, AuthorizeResponse } from '~/types/api'
 // console (sudah login) menerbitkan kode sekali pakai lalu mengembalikan user ke
 // redirect_uri solution. Saat gagal, user TIDAK diarahkan ke redirect_uri.
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Masuk ke aplikasi' })
 
 const auth = useAuthStore()
 const route = useRoute()

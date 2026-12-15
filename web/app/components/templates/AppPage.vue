@@ -12,6 +12,8 @@ const props = defineProps<{
   title: string
   description?: string
   breadcrumbs?: BreadcrumbItem[]
+  /** Judul tab browser bila berbeda dari `title` (mis. sapaan di beranda). */
+  headTitle?: string
   /** Lebar konten dibatasi (form / detail) agar nyaman dibaca. */
   narrow?: boolean
 }>()
@@ -29,6 +31,8 @@ function hasContent(slot?: Slot): boolean {
 
 const route = useRoute()
 const auth = useAuthStore()
+
+useHead({ title: () => props.headTitle || props.title })
 
 const crumbs = computed<BreadcrumbItem[]>(() => {
   const home: BreadcrumbItem = { label: auth.isPlatformAdmin ? 'Dashboard' : 'Beranda', to: '/' }

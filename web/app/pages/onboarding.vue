@@ -2,6 +2,7 @@
 import type { CompanyResponse, InvitationResponse } from '~/types/api'
 
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Selamat datang' })
 
 const auth = useAuthStore()
 const route = useRoute()

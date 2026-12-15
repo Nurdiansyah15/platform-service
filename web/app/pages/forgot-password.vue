@@ -2,6 +2,7 @@
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Lupa password' })
 
 const route = useRoute()
 const state = reactive({ identifier: '' })

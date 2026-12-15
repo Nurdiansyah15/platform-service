@@ -2,6 +2,7 @@
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth' })
+useHead({ title: 'Daftar akun' })
 
 const route = useRoute()
 const { policy } = usePasswordPolicy()
