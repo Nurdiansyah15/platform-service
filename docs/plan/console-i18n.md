@@ -103,4 +103,5 @@ Tujuan: email yang tidak dipicu oleh penerimanya sendiri (undangan dari admin, p
 | Cache data yang memuat label (mis. store) tidak ikut berganti | Simpan kode/key di store, terjemahkan saat render. |
 
 ## 6. Item terbuka
+- **Terjemahan dokumentasi integrasi ke bahasa Inggris** (ditunda, dikerjakan nanti; dicatat 2026-12-15): isi `web/content/docs/*.md` saat ini hanya berbahasa Indonesia (keputusan #8). Rencana: koleksi `@nuxt/content` per bahasa (mis. `content/docs/id`, `content/docs/en`), halaman `/docs` memilih koleksi sesuai bahasa aktif dengan cadangan ke Indonesia bila halaman belum diterjemahkan, dan aturan "ubah endpoint → perbarui docs" di `CLAUDE.md` berlaku untuk kedua bahasa.
 - Bahasa tambahan: cukup menambah file locale di console dan di `locales/` API.
