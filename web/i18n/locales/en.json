@@ -898,15 +898,7 @@
     },
     "companySubscriptions": {
       "loadFailed": "Failed to load subscriptions",
-      "summary": {
-        "trialUntil": "Trial until {date}",
-        "stops": "Stops {date}",
-        "ended": "Ended {date}",
-        "renews": "Renews {date}",
-        "until": "Until {date}"
-      },
-      "empty": "No apps yet",
-      "notSubscribed": "Not subscribed"
+      "empty": "No apps yet"
     },
     "companySubscription": {
       "loadFailed": "Failed to load subscription",

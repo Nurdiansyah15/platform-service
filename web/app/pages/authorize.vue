@@ -73,7 +73,7 @@ async function openSubscriptions() {
   try {
     // Halaman company memerlukan company itu sebagai company aktif console.
     if (id !== auth.activeCompanyId && !auth.isPlatformAdmin) await auth.switchCompany(id)
-    await navigateTo(`/companies/${id}/subscriptions`)
+    await navigateTo({ path: `/companies/${id}/subscriptions`, query: { solution: params.value.solution } })
   } catch (err) {
     error.value = (err as { message?: string }).message || t('page.authorize.openSubscriptionsFailed')
   } finally {

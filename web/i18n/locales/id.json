@@ -898,15 +898,7 @@
     },
     "companySubscriptions": {
       "loadFailed": "Gagal memuat langganan",
-      "summary": {
-        "trialUntil": "Uji coba sampai {date}",
-        "stops": "Berhenti {date}",
-        "ended": "Berakhir {date}",
-        "renews": "Diperpanjang {date}",
-        "until": "Sampai {date}"
-      },
-      "empty": "Belum ada aplikasi",
-      "notSubscribed": "Belum berlangganan"
+      "empty": "Belum ada aplikasi"
     },
     "companySubscription": {
       "loadFailed": "Gagal memuat langganan",
