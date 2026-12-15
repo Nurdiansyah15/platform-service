@@ -1,8 +1,14 @@
 .git
 bin
-.env
 docs
 graphify-out
 web
 *.md
 !locales
+# Secret dan data produksi: jangan masuk build context (keys/ juga tidak terbaca user build).
+.env
+.env.*
+!.env.example
+!.env.prod.example
+data
+backups
