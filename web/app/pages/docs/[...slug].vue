@@ -1,20 +1,21 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'docs' })
 
+const { t } = useI18n()
 const route = useRoute()
 
 const { data: page } = await useAsyncData(`docs-${route.path}`, () =>
   queryCollection('docs').path(route.path).first(),
 )
 if (!page.value) {
-  throw createError({ statusCode: 404, statusMessage: 'Halaman dokumentasi tidak ditemukan', fatal: true })
+  throw createError({ statusCode: 404, statusMessage: t('page.docs.notFound'), fatal: true })
 }
 
 const { data: surround } = await useAsyncData(`docs-surround-${route.path}`, () =>
   queryCollectionItemSurroundings('docs', route.path, { fields: ['description'] }),
 )
 
-useHead({ title: () => `${page.value?.title ?? 'Dokumentasi'} · Dokumentasi` })
+useHead({ title: () => t('page.docs.headTitle', { title: page.value?.title ?? t('nav.docs') }) })
 </script>
 
 <template>
@@ -26,7 +27,7 @@ useHead({ title: () => `${page.value?.title ?? 'Dokumentasi'} · Dokumentasi` })
       <UContentSurround :surround="surround ?? []" />
     </article>
     <aside v-if="page.body?.toc?.links?.length" class="hidden w-56 shrink-0 xl:block">
-      <UContentToc :links="page.body.toc.links" title="Di halaman ini" class="sticky top-20" />
+      <UContentToc :links="page.body.toc.links" :title="t('page.docs.toc')" class="sticky top-20" />
     </aside>
   </div>
 </template>

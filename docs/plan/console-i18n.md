@@ -1,6 +1,6 @@
 # Plan Console Dua Bahasa (Indonesia & Inggris)
 
-Status: **berjalan** (I1–I2 selesai 2026-12-15) · Disusun 2026-12-15 · Dasar: `main` `0508134`
+Status: **berjalan** (I1–I4 selesai 2026-12-15) · Disusun 2026-12-15 · Dasar: `main` `0508134`
 
 Console (`web/`, backoffice platform admin dan pengelola company) dapat ditampilkan dalam bahasa Indonesia atau Inggris. Bahasa dipilih user dari menu avatar dan halaman login, tersimpan di peramban, dan diteruskan ke API sehingga pesan error dan email ikut memakai bahasa yang sama.
 

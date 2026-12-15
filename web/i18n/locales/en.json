@@ -93,7 +93,8 @@
       },
       "company": {
         "created": "Company created",
-        "updated": "Company updated"
+        "updated": "Company updated",
+        "imported": "Company imported"
       },
       "branch": {
         "created": "Branch created",
@@ -173,6 +174,14 @@
         "approved": "Plan request approved",
         "rejected": "Plan request rejected",
         "canceled": "Plan request withdrawn"
+      },
+      "solution_branch": {
+        "activated": "Branch activated in solution",
+        "deactivated": "Branch deactivated in solution"
+      },
+      "solution_import": {
+        "completed": "Solution import completed",
+        "reverted": "Solution import reverted"
       }
     },
     "actor": {
@@ -569,6 +578,1107 @@
         "dark": "Dark",
         "system": "System"
       }
+    },
+    "companyMembers": {
+      "searchPlaceholder": "Search name, email, username, or phone",
+      "columns": {
+        "member": "Member",
+        "role": "Roles",
+        "joined": "Joined",
+        "notActivated": "Not activated",
+        "expired": "Expired",
+        "roleCount": "{n} role | {n} roles",
+        "noRole": "None"
+      },
+      "empty": {
+        "noMatchTitle": "No matching members",
+        "noMatchDescription": "Try changing the search or filter.",
+        "noneTitle": "No members yet",
+        "noneDescription": "Add registered users as company members."
+      },
+      "actions": {
+        "add": "Add member",
+        "viewAccess": "View roles & access",
+        "createActivationLink": "Create activation link",
+        "sendActivationEmail": "Send activation to email",
+        "resendInvitation": "Resend invitation",
+        "activate": "Activate",
+        "suspend": "Suspend",
+        "cancelInvitation": "Cancel invitation",
+        "remove": "Remove"
+      },
+      "addModal": {
+        "title": "Add member",
+        "description": "Pick a registered user, or create a new account.",
+        "tabExisting": "Registered user",
+        "tabNew": "New account",
+        "user": "User",
+        "namePlaceholder": "John Smith",
+        "passwordLabel": "Initial password",
+        "passwordHelp": "Leave empty so the user sets their own password via the activation link.",
+        "passwordPlaceholder": "Min. {n} characters",
+        "inviteInfo": "The user will be invited, and becomes a member after accepting the invitation.",
+        "statusHelp": "Invited = becomes a member once the user accepts the invitation.",
+        "makeAdmin": "Make company admin",
+        "makeAdminDescription": "Can manage company info, members, branches, roles, and role assignments.",
+        "submit": "Add"
+      },
+      "validation": {
+        "nameRequired": "Name is required"
+      },
+      "toast": {
+        "invited": "{name} invited",
+        "added": "{name} added",
+        "asAdmin": "As company admin.",
+        "addFailed": "Failed to add member",
+        "invitationRenewed": "Invitation renewed",
+        "activated": "Member activated",
+        "statusUpdated": "Status updated",
+        "removed": "{name} removed"
+      },
+      "confirm": {
+        "removeTitle": "Remove {name}?",
+        "removeDescription": "All their roles in this company will be revoked too. You can add them again later.",
+        "removeLabel": "Remove"
+      }
+    },
+    "companyMember": {
+      "fallbackTitle": "Member",
+      "joined": "· joined {date}",
+      "loadFailed": "Failed to load member",
+      "actions": {
+        "activationLink": "Activation link",
+        "sendActivation": "Send activation",
+        "resendInvitation": "Resend invitation",
+        "activate": "Activate",
+        "resetPassword": "Reset password",
+        "changeLogin": "Change login",
+        "suspend": "Suspend",
+        "cancelInvitation": "Cancel invitation",
+        "remove": "Remove"
+      },
+      "confirm": {
+        "removeTitle": "Remove {name}?",
+        "removeDescription": "All their roles in this company will be revoked too.",
+        "removeLabel": "Remove",
+        "revokeTitle": "Revoke role {role}?",
+        "revokeDescription": "Applies to {scope}.",
+        "revokeLabel": "Revoke"
+      },
+      "toast": {
+        "statusUpdated": "Member status updated",
+        "invitationRenewed": "Invitation renewed",
+        "identifiersUpdated": "Member login updated",
+        "identifiersFailed": "Failed to update login",
+        "loadRolesFailed": "Failed to load roles",
+        "loadRolePermissionsFailed": "Failed to load role permissions",
+        "roleAdded": "Role added",
+        "roleAddFailed": "Failed to add role",
+        "roleRevoked": "Role revoked"
+      },
+      "identifiers": {
+        "title": "Change member login",
+        "note": "A new email must be verified again; the old address gets a notification."
+      },
+      "reset": {
+        "title": "Reset password",
+        "failed": "Failed to create link",
+        "linkTitle": "Hand this link directly to the account owner",
+        "linkDescription": "Anyone who has it can change the password. Shown only once, valid until {date}.",
+        "sentTitle": "Reset link sent to the member's email",
+        "intro": "The member sets a new password themselves via a one-time link. After that, all their devices are signed out.",
+        "sendEmail": "Send to email",
+        "createLink": "Create link"
+      },
+      "scope": {
+        "wholeCompany": "the whole company",
+        "wholeCompanyLabel": "Whole company",
+        "branchFallback": "branch",
+        "named": "{type} {name}"
+      },
+      "roleKind": {
+        "custom": "custom",
+        "global": "global"
+      },
+      "solutionPicker": "Roles and access for solution",
+      "roles": {
+        "title": "Roles",
+        "description": "Roles determine the member's permissions in this solution.",
+        "add": "Add role",
+        "emptyTitle": "No roles yet",
+        "emptyRemoved": "The member has been removed.",
+        "emptyActive": "Add a role so the member has access.",
+        "emptyPending": "Roles prepared now take effect once the member is active.",
+        "revoke": "Revoke role"
+      },
+      "access": {
+        "title": "Access (permissions)",
+        "description": "Combined permissions from all roles above.",
+        "emptyTitle": "No access",
+        "emptyDescription": "The member has no permissions in this solution yet.",
+        "showCode": "Show codes"
+      },
+      "assign": {
+        "title": "Add role",
+        "description": "For {name}",
+        "roleLabel": "Role",
+        "rolePlaceholder": "Select role",
+        "roleSearch": "Search roles...",
+        "roleItemDescription": "{code} · {kind} · {n} permission | {code} · {kind} · {n} permissions",
+        "companyLevelTitle": "Company-level permission required",
+        "companyLevelDescription": "This role grants permissions that apply across the whole company or in a scope other than branch.",
+        "noScope": "All permissions of this role apply across the whole company — no scope to choose.",
+        "branchLabel": "Branch",
+        "branchHelp": "Branch-scoped permissions in this role apply in this branch.",
+        "branchPlaceholder": "Select branch",
+        "scopeIdLabel": "{name} ID",
+        "scopeIdHelp": "ID from the solution app.",
+        "scopeIdPlaceholder": "{name} ID",
+        "displayNameLabel": "Display name",
+        "displayNameHelp": "Optional.",
+        "displayNamePlaceholder": "{name} name",
+        "submit": "Add"
+      }
+    },
+    "companyOverview": {
+      "actions": {
+        "addMember": {
+          "title": "Add member",
+          "description": "Add a registered user or create a new account."
+        },
+        "manageRoles": {
+          "title": "Manage roles",
+          "description": "Create custom roles and choose their permissions."
+        },
+        "addBranch": {
+          "title": "Add branch",
+          "description": "Organizational units to limit role scope."
+        }
+      },
+      "stats": {
+        "activeMembers": "Active members",
+        "invitedHint": "{n} pending (invited) | {n} pending (invited)",
+        "customRoles": "Custom roles",
+        "roleAssignments": "Role assignments",
+        "roleAssignmentsHint": "Total roles assigned to members"
+      },
+      "getStarted": "Get started"
+    },
+    "companyAudit": {
+      "noAccess": {
+        "title": "No access",
+        "description": "Requires the View audit permission."
+      }
+    },
+    "companyBranches": {
+      "validation": {
+        "nameRequired": "Name is required",
+        "codeRequired": "Code is required"
+      },
+      "toast": {
+        "updated": "Branch updated",
+        "created": "Branch created",
+        "saveFailed": "Failed to save branch",
+        "deleted": "Branch deleted"
+      },
+      "confirm": {
+        "deleteTitle": "Delete branch {name}?",
+        "deleteDescription": "Member roles scoped to this branch will also be revoked. This can't be undone.",
+        "deleteLabel": "Delete branch"
+      },
+      "columns": {
+        "branch": "Branch"
+      },
+      "add": "Add branch",
+      "description": "Branches limit member roles to specific locations or units.",
+      "searchPlaceholder": "Search name or code",
+      "empty": {
+        "noMatch": "No matching branches",
+        "none": "No branches yet",
+        "noMatchHint": "Try changing the search or filter.",
+        "noneHint": "Add this company's first branch."
+      },
+      "form": {
+        "editTitle": "Edit branch",
+        "namePlaceholder": "Downtown branch",
+        "codeHelp": "Unique within this company; uppercased automatically.",
+        "activeHelp": "Inactive branches are kept."
+      }
+    },
+    "companySettings": {
+      "validation": {
+        "nameRequired": "Name is required",
+        "slugFormat": "Only lowercase letters, numbers, and hyphens"
+      },
+      "toast": {
+        "updated": "Company updated",
+        "updateFailed": "Failed to update company",
+        "statusChanged": "Status: {status}"
+      },
+      "status": {
+        "activate": {
+          "label": "Activate",
+          "description": "Members can select and use this company."
+        },
+        "suspend": {
+          "label": "Suspend",
+          "description": "Temporarily unavailable to members. Can be reactivated."
+        },
+        "close": {
+          "label": "Close",
+          "description": "The company is no longer used. Data is kept."
+        },
+        "title": "Company status",
+        "description": "Platform admins only.",
+        "current": "Current status:",
+        "readOnly": "Company status: {status} — only platform admins can change it."
+      },
+      "confirm": {
+        "statusTitle": "{action} {name}?"
+      },
+      "profile": {
+        "title": "Company profile",
+        "description": "Company name and slug.",
+        "readOnly": "Only company admins can change the company profile.",
+        "slugHelp": "Unique company identifier."
+      }
+    },
+    "companyRoles": {
+      "kind": {
+        "all": "All",
+        "global": "Global",
+        "custom": "Custom"
+      },
+      "toast": {
+        "loadFailed": "Failed to load roles",
+        "created": "Role {name} created",
+        "createdHint": "Set up its permissions now."
+      },
+      "create": "Create custom role",
+      "description": "Global roles are provided by the solution for all companies. Create a {customRole} when your company needs its own combination of permissions.",
+      "customRole": "custom role",
+      "searchPlaceholder": "Search roles",
+      "empty": {
+        "noMatch": "No matching roles",
+        "none": "No roles yet",
+        "noMatchHint": "Try changing the search or filter.",
+        "noneHint": "This solution has no roles yet. Create the first custom role."
+      },
+      "badge": {
+        "custom": "custom",
+        "system": "system",
+        "global": "global"
+      },
+      "noDescription": "No description",
+      "permissionCount": "{n} permission | {n} permissions",
+      "memberCount": "{n} member | {n} members"
+    },
+    "companyRole": {
+      "tabs": {
+        "permissions": "Permissions",
+        "holders": "Holders"
+      },
+      "loadFailed": "Failed to load role",
+      "confirm": {
+        "deleteTitle": "Delete role {name}?",
+        "deleteDescription": "The role will be revoked from {n} member. This can't be undone. | The role will be revoked from {n} members. This can't be undone."
+      },
+      "delete": "Delete role",
+      "toast": {
+        "deleted": "Role deleted",
+        "updated": "Role updated"
+      },
+      "backToList": "Back to roles",
+      "holders": {
+        "empty": "No holders yet",
+        "emptyHint": "Assign this role from a member's detail page.",
+        "wholeCompany": "Entire company"
+      }
+    },
+    "companySubscriptions": {
+      "loadFailed": "Failed to load subscriptions",
+      "summary": {
+        "trialUntil": "Trial until {date}",
+        "stops": "Stops {date}",
+        "ended": "Ended {date}",
+        "renews": "Renews {date}",
+        "until": "Until {date}"
+      },
+      "empty": "No apps yet",
+      "notSubscribed": "Not subscribed"
+    },
+    "companySubscription": {
+      "loadFailed": "Failed to load subscription",
+      "toast": {
+        "usageExceeds": "Usage exceeds plan limits",
+        "requestSent": "Request sent",
+        "subscribed": "Subscription active",
+        "changeScheduled": "Plan change scheduled",
+        "planChanged": "Plan changed",
+        "cancelScheduled": "Cancellation scheduled",
+        "withdrawn": "Request withdrawn",
+        "resumed": "Subscription resumed",
+        "changeCanceled": "Plan change canceled",
+        "assigned": "Subscription assigned"
+      },
+      "priceCycle": "{price} {cycle}",
+      "priceCyclePerUnit": "{price} {cycle} per unit",
+      "consequence": {
+        "request": "The request is sent to the platform. The new plan takes effect once approved.",
+        "subscribeTrial": "Starts with a {days}-day trial, then this plan becomes active.",
+        "subscribe": "The subscription is active immediately.",
+        "changeTrialing": "The plan takes effect immediately. The trial still ends {date}.",
+        "changePeriodEnd": "Some entitlements decrease, so this plan takes effect {date}.",
+        "changeNow": "The plan takes effect immediately and a new period starts today."
+      },
+      "action": {
+        "startTrial": "Start trial",
+        "choosePlan": "Choose plan",
+        "switchPlan": "Switch to this plan",
+        "requestPlan": "Request plan"
+      },
+      "confirm": {
+        "cancelTitle": "Cancel subscription?",
+        "cancelDescription": "The subscription stays usable until {date} and can be resumed before then.",
+        "withdrawTitle": "Withdraw request?",
+        "withdrawDescription": "The plan can be requested again at any time."
+      },
+      "cancel": "Cancel subscription",
+      "withdraw": "Withdraw request",
+      "admin": {
+        "manage": "Manage subscription",
+        "assign": "Assign subscription",
+        "title": "Platform admin actions",
+        "manageHint": "Switch to any plan (including non-public ones), change the period, custom pricing, and add-ons from the admin page.",
+        "assignHint": "Assign a subscription with any plan, including non-public plans that aren't shown in the plan options."
+      },
+      "pending": {
+        "title": "Awaiting approval for plan {plan}",
+        "description": "Requested by {name}, {date}."
+      },
+      "current": {
+        "title": "Current plan",
+        "none": "This company isn't subscribed yet.",
+        "plan": "Plan",
+        "trialEnds": "Trial ends",
+        "stops": "Stops",
+        "renews": "Renews",
+        "ends": "Ends"
+      },
+      "resume": "Resume subscription",
+      "scheduled": {
+        "title": "Switching to {plan} on {date}",
+        "cancel": "Cancel change"
+      },
+      "pastDue": {
+        "title": "The subscription period has ended",
+        "description": "Contact the platform to renew."
+      },
+      "usage": "Usage",
+      "plans": {
+        "title": "Plan options",
+        "noPermission": "You don't have permission to manage subscriptions.",
+        "empty": "No plans yet",
+        "current": "Current",
+        "featured": "Featured",
+        "customPrice": "Price by agreement",
+        "exceeds": "Usage doesn't fit. {details}"
+      },
+      "history": "Request history",
+      "pick": {
+        "requestTitle": "Request {plan}",
+        "cycle": "Billing cycle",
+        "note": "Note for the platform",
+        "optional": "Optional"
+      }
+    },
+    "adminSolution": {
+      "fallbackTitle": "Solution",
+      "validation": {
+        "urlHttps": "URL must use https (http only for localhost)",
+        "urlHttpsPrivate": "URL must use https (http only for localhost / private IPs)",
+        "maxRedirectUris": "At most 10 redirect URIs",
+        "noFragment": "{msg}, without a #fragment"
+      },
+      "toast": {
+        "linksUpdated": "App links updated",
+        "linksUpdateFailed": "Failed to update app links",
+        "updated": "Solution updated",
+        "updateFailed": "Failed to update solution",
+        "autoSubscribeOn": "Default plan is applied automatically",
+        "autoSubscribeOff": "Default plan is not applied automatically",
+        "deactivated": "Solution deactivated",
+        "activated": "Solution activated"
+      },
+      "confirm": {
+        "deactivateTitle": "Deactivate {name}?",
+        "deactivateDescription": "Users cannot sign in to this solution and its clients cannot exchange tokens."
+      },
+      "info": {
+        "title": "Information",
+        "code": "Code (audience)",
+        "catalogVersion": "Permission catalog version",
+        "notSynced": "not synced yet"
+      },
+      "edit": {
+        "title": "Edit solution"
+      },
+      "links": {
+        "title": "App links (SSO)",
+        "description": "Used by the console launcher and the apps menu. Solutions without an app URL do not appear in the launcher. The app URL origin and redirect URIs are automatically allowed to call the API (CORS) while the solution is active.",
+        "launchUrl": {
+          "label": "App URL",
+          "help": "The solution start page, e.g. https://pos.example.com/",
+          "placeholder": "https://pos.example.com/"
+        },
+        "iconUrl": {
+          "label": "Icon URL",
+          "help": "Optional. A square image for the launcher.",
+          "placeholder": "https://pos.example.com/icon.svg"
+        },
+        "redirectUris": {
+          "label": "Redirect URIs",
+          "help": "One per line, at most 10. Mobile apps use their own scheme, e.g. com.example.app:/callback. Must exactly match the redirect_uri the solution sends during SSO.",
+          "placeholder": "https://pos.example.com/auth/callback"
+        },
+        "save": "Save links"
+      },
+      "subscription": {
+        "title": "Subscription",
+        "description": "Whether a company must subscribe to use this solution.",
+        "autoSubscribe": {
+          "label": "Apply default plan automatically",
+          "description": "When a subscription is required and a company that has never subscribed opens this solution."
+        }
+      },
+      "status": {
+        "deactivateTitle": "Deactivate solution",
+        "activateTitle": "Activate solution",
+        "deactivateDescription": "User sign-ins and client tokens for this solution will be rejected.",
+        "activateDescription": "Users and clients can use this solution again.",
+        "deactivate": "Deactivate",
+        "activate": "Activate"
+      }
+    },
+    "adminSolutionPermissions": {
+      "title": "Permissions",
+      "source": {
+        "all": "All sources",
+        "sync": "Catalog sync",
+        "manual": "Manual"
+      },
+      "badge": {
+        "sync": "Sync",
+        "manual": "Manual"
+      },
+      "activate": "Activate",
+      "permission": {
+        "updated": "Permission updated",
+        "added": "Permission {code} added",
+        "activated": "Permission activated",
+        "deprecated": "Permission deleted (deprecated)",
+        "confirmTitle": "Delete permission {name}?",
+        "confirmDescription": "The permission becomes deprecated: it can no longer be added to roles, but roles already using it keep it. It can be reactivated."
+      },
+      "scope": {
+        "updated": "Scope type updated",
+        "added": "Scope type {name} added",
+        "activated": "Scope type activated",
+        "deprecated": "Scope type deleted (deprecated)",
+        "confirmTitle": "Delete scope type {name}?",
+        "confirmDescription": "The scope type becomes deprecated: it can no longer be used to assign roles, but roles already assigned in this scope stay in effect. It can be reactivated.",
+        "cardTitle": "Scope types",
+        "cardDescription": "Scopes where roles can be assigned. Company and branch are always available.",
+        "add": "Add scope",
+        "builtin": "Platform built-in",
+        "underBranch": "Under branch",
+        "underCompany": "Under company",
+        "actionsLabel": "Scope type actions",
+        "noCustom": "This solution has not defined any custom scopes yet."
+      },
+      "group": {
+        "updated": "Group updated",
+        "added": "Group {name} added",
+        "activated": "Group activated",
+        "deprecated": "Group deleted (deprecated)",
+        "confirmTitle": "Delete group {name}?",
+        "confirmDescription": "The group becomes deprecated: it can no longer be chosen for permissions, but permissions already in this group still appear in it. It can be reactivated.",
+        "all": "All groups",
+        "none": "No group",
+        "cardTitle": "Permission groups",
+        "cardDescription": "How permissions are grouped when building roles.",
+        "add": "Add group",
+        "actionsLabel": "Group actions",
+        "empty": "No groups yet; permissions are grouped by code prefix."
+      },
+      "columns": {
+        "permission": "Permission",
+        "group": "Group",
+        "allowedScopes": "Allowed at",
+        "allLevels": "All levels",
+        "source": "Source"
+      },
+      "alert": {
+        "title": "Two permission sources",
+        "description": "Sync: sent by the solution backend via PUT /solutions/{'{'}id{'}'}/permissions/sync (along with groups & scope types) and read-only here. Manual: added from this page and never touched by sync — its code must not be reused in the sync catalog."
+      },
+      "searchPlaceholder": "Search code or name",
+      "add": "Add permission",
+      "empty": {
+        "title": "No permissions yet",
+        "description": "The catalog has never been synced."
+      }
+    },
+    "adminSolutionClients": {
+      "title": "Clients",
+      "scopes": {
+        "usersRead": "Read companies & members",
+        "usersWrite": "Manage company members",
+        "orgRead": "Read branches",
+        "orgWrite": "Manage companies & branches",
+        "authzCheck": "Check user permissions",
+        "rolesWrite": "Manage custom roles & assignments",
+        "entitlementsRead": "Read entitlements",
+        "usageWrite": "Report usage",
+        "catalogSync": "Sync the permission catalog",
+        "eventsRead": "Read events",
+        "licenseRead": "Read license (on-prem)",
+        "orgImport": "Import companies from a standalone solution (during migration only)"
+      },
+      "toast": {
+        "updated": "Client updated",
+        "updatedDescription": "New scopes take effect immediately.",
+        "created": "Client created",
+        "saveFailed": "Failed to save client",
+        "newSecret": "New secret",
+        "revoked": "Client revoked"
+      },
+      "confirm": {
+        "rotateTitle": "Rotate secret for {name}?",
+        "rotateDescription": "The old secret stops working immediately. Backends using it must be updated.",
+        "revokeTitle": "Revoke {name}?",
+        "revokeDescription": "The client can no longer be used and tokens already issued are rejected immediately. This action is permanent."
+      },
+      "actions": {
+        "alreadyRevoked": "Already revoked",
+        "edit": "Edit name & scopes",
+        "rotate": "Rotate secret",
+        "revoke": "Revoke"
+      },
+      "columns": {
+        "client": "Client",
+        "scope": "Scopes",
+        "noScope": "No scopes",
+        "lastUsed": "Last used",
+        "never": "Never"
+      },
+      "create": "Create client",
+      "description": "{grant} credentials for the {name} backend. Exchange them for a token via {endpoint}.",
+      "searchPlaceholder": "Search name or client_id",
+      "empty": {
+        "title": "No clients yet",
+        "description": "Create a client so the solution backend can call the platform API."
+      },
+      "form": {
+        "editTitle": "Edit client",
+        "nameHelp": "E.g. environment & purpose: “Easy HR Backend Prod”.",
+        "scopesLabel": "Scopes",
+        "scopesHelp": "Grant only the scopes that are actually needed.",
+        "scopesPlaceholder": "Select scopes",
+        "importTitle": "org:import is for migration only",
+        "importDescription": "This client can create companies, accounts, and subscriptions via import, and merge data into companies it can access. Revoke this scope once all companies have been moved (import completed)."
+      }
+    },
+    "adminSolutionWebhooks": {
+      "title": "Webhooks",
+      "toast": {
+        "loadEventsFailed": "Failed to load event types",
+        "updated": "Webhook updated",
+        "created": "Webhook created",
+        "saveFailed": "Failed to save webhook",
+        "activated": "Webhook activated",
+        "disabled": "Webhook disabled",
+        "newSecret": "New secret",
+        "testSuccess": "Test succeeded",
+        "testSuccessDescription": "HTTP {code} in {ms} ms",
+        "testFailed": "Test failed",
+        "testSendFailed": "Failed to send test",
+        "removed": "Webhook deleted"
+      },
+      "validation": {
+        "urlInvalid": "Invalid URL",
+        "eventsRequired": "Select at least one event"
+      },
+      "secret": {
+        "idLabel": "Webhook ID",
+        "secretLabel": "HMAC secret"
+      },
+      "confirm": {
+        "disableTitle": "Disable webhook?",
+        "disableDescription": "Deliveries stop. Events that occur while disabled are not sent after it is re-enabled.",
+        "rotateTitle": "Rotate webhook secret?",
+        "rotateDescription": "The old secret stops being used immediately. Deliveries rejected by the receiver during the switch are retried automatically.",
+        "removeTitle": "Delete webhook?",
+        "removeDescription": "Remaining deliveries will not be sent. This action is permanent."
+      },
+      "actions": {
+        "deliveries": "Delivery history",
+        "sendTest": "Send test",
+        "rotate": "Rotate secret",
+        "disable": "Disable",
+        "activate": "Activate"
+      },
+      "columns": {
+        "event": "Events"
+      },
+      "create": "Create webhook",
+      "alert": "Company and user events are only sent for companies subscribed to this solution. Missed events can be fetched by the solution backend via GET /events.",
+      "empty": "No webhooks yet",
+      "form": {
+        "editTitle": "Edit webhook",
+        "urlPlaceholder": "https://pos.example.com/hooks/platform",
+        "eventsLabel": "Events",
+        "eventsHelp": "Newly selected events are only sent from now on.",
+        "eventsPlaceholder": "Select events"
+      }
+    },
+    "adminSolutions": {
+      "description": "Products served by the platform, with their global roles, permissions, and backend clients.",
+      "create": "Create solution",
+      "searchPlaceholder": "Search name or code",
+      "empty": "No solutions",
+      "notSynced": "not synced",
+      "columns": {
+        "catalogVersion": "Catalog version"
+      },
+      "fields": {
+        "code": {
+          "help": "Used as the token audience; cannot be changed after creation."
+        }
+      },
+      "validation": {
+        "code": "Lowercase letters, numbers, and hyphens"
+      },
+      "toast": {
+        "created": "{name} created",
+        "createFailed": "Failed to create solution"
+      }
+    },
+    "adminSolutionPlans": {
+      "title": "Plans",
+      "create": "Create plan",
+      "empty": "No plans yet",
+      "loadFailed": "Failed to load plans",
+      "customPrice": "By agreement",
+      "price": "{price} {cycle}",
+      "pricePerUnit": "{price} {cycle} per unit",
+      "trialDays": "{n} day | {n} days",
+      "columns": {
+        "price": "Price",
+        "flags": "Flags"
+      },
+      "flags": {
+        "default": "Default",
+        "featured": "Featured",
+        "selfService": "Self-service",
+        "notPublic": "Not public"
+      },
+      "actions": {
+        "apply": "Apply to subscriptions",
+        "archive": "Archive"
+      },
+      "confirm": {
+        "archive": {
+          "title": "Archive {name}?",
+          "description": "The plan can no longer be used and cannot be restored. Its subscription history is kept."
+        }
+      },
+      "toast": {
+        "archived": "Plan archived"
+      },
+      "benefits": {
+        "title": "Benefits per plan",
+        "description": "Changes apply to new subscriptions. For existing subscriptions, use Apply to subscriptions."
+      }
+    },
+    "adminSolutionAddons": {
+      "title": "Add-ons",
+      "create": "Create add-on",
+      "empty": "No add-ons yet",
+      "loadFailed": "Failed to load add-ons",
+      "price": "{price} {cycle}",
+      "columns": {
+        "price": "Price"
+      },
+      "actions": {
+        "archive": "Archive"
+      },
+      "confirm": {
+        "archive": {
+          "title": "Archive {name}?",
+          "description": "The add-on can no longer be attached and cannot be restored."
+        }
+      },
+      "toast": {
+        "archived": "Add-on archived"
+      },
+      "benefits": {
+        "title": "Benefits per add-on",
+        "description": "Changes apply to future attachments."
+      }
+    },
+    "adminSolutionBenefits": {
+      "title": "Benefits",
+      "create": "Create benefit",
+      "empty": "No benefits yet",
+      "searchPlaceholder": "Search benefits",
+      "info": "Benefits from the solution catalog are managed by the solution's code and are read-only here. Their values per plan are set in the Plans tab.",
+      "columns": {
+        "group": "Group",
+        "valueType": "Value type",
+        "source": "Source"
+      },
+      "valueTypes": {
+        "boolean": "Yes / no",
+        "integer": "Integer",
+        "decimal": "Decimal",
+        "string": "Text",
+        "json": "JSON"
+      },
+      "sources": {
+        "all": "All sources",
+        "sync": "Solution catalog",
+        "manual": "Manual"
+      },
+      "actions": {
+        "deprecate": "Mark deprecated",
+        "activate": "Activate"
+      },
+      "confirm": {
+        "deprecate": {
+          "title": "Mark {name} as deprecated?",
+          "description": "The benefit can no longer be newly attached. Subscriptions that already have it keep it."
+        }
+      },
+      "toast": {
+        "updated": "Benefit updated"
+      }
+    },
+    "adminSolutionImports": {
+      "title": "Imports",
+      "empty": "No imports yet",
+      "info": "Imports are run by the solution backend with a client that has the org:import scope (see the Company import guide). Revert is only available before the import is completed and while the company has not been changed outside the import.",
+      "sourceLine": "{instance} · company {ref}",
+      "columns": {
+        "source": "Source",
+        "mode": "Mode",
+        "exportedAt": "Exported"
+      },
+      "modes": {
+        "merge": "Merge",
+        "create": "New"
+      },
+      "actions": {
+        "detail": "Details & refs",
+        "openCompany": "Open company",
+        "complete": "Mark completed",
+        "revert": "Revert"
+      },
+      "confirm": {
+        "complete": {
+          "title": "Mark import as completed?",
+          "description": "The platform becomes the source of truth for this company. Differing bundles from the solution are rejected and the import can no longer be reverted. Usually done by the solution backend after migrating."
+        },
+        "revert": {
+          "title": "Revert import?",
+          "descriptionCreate": "The imported company is closed, all members are removed, the subscription is canceled, and accounts created by the import are deactivated. Rejected if the company has been changed outside the import.",
+          "descriptionMerge": "Everything the import added to this company is removed: assignments, new memberships, created branches and roles, and the subscription from the import. Rejected if the company has been changed outside the import."
+        }
+      },
+      "toast": {
+        "completed": "Import marked as completed",
+        "reverted": "Import reverted",
+        "revertFailed": "Failed to revert import"
+      },
+      "revertCounts": {
+        "company_closed": "company closed",
+        "members_removed": "members removed",
+        "assignments_removed": "assignments removed",
+        "roles_deleted": "roles deleted",
+        "branches_deleted": "branches deleted",
+        "subscription_canceled": "subscription canceled",
+        "users_deactivated": "accounts deactivated"
+      }
+    },
+    "adminSolutionRoles": {
+      "title": "Global roles",
+      "create": "Create global role",
+      "description": "Global roles are available to every company using this solution.",
+      "searchPlaceholder": "Search roles",
+      "noMatch": "No matching roles",
+      "empty": "No global roles yet",
+      "system": "system",
+      "noDescription": "No description",
+      "permissionCount": "{n} permission | {n} permissions",
+      "holderCount": "{n} holder | {n} holders",
+      "loadFailed": "Failed to load roles",
+      "toast": {
+        "created": "Role {name} created",
+        "createdHint": "Set up its permissions now."
+      }
+    },
+    "adminSolutionRole": {
+      "loadFailed": "Failed to load role",
+      "systemReadOnly": "system — read-only",
+      "holdersAllCompanies": "{n} holder across all companies | {n} holders across all companies",
+      "actions": {
+        "delete": "Delete role"
+      },
+      "confirm": {
+        "delete": {
+          "title": "Delete role {name}?",
+          "description": "The role will be revoked from {n} holder across all companies. This cannot be undone. | The role will be revoked from {n} holders across all companies. This cannot be undone."
+        }
+      },
+      "toast": {
+        "deleted": "Role deleted",
+        "updated": "Role updated"
+      }
+    },
+    "adminAudit": {
+      "description": "Audit trail for the whole platform, including failed logins."
+    },
+    "adminCompanies": {
+      "description": "All companies on the platform. Admins can open any company without being a member.",
+      "create": "Create company",
+      "searchPlaceholder": "Search name or slug",
+      "columns": {
+        "company": "Company",
+        "activeMembers": "Active members"
+      },
+      "empty": {
+        "title": "No companies",
+        "description": "Try changing the search or create a new company."
+      },
+      "toast": {
+        "created": "{name} created",
+        "createdDescription": "Add members to this company."
+      }
+    },
+    "adminPlanRequests": {
+      "description": "Company requests for plans they cannot choose themselves.",
+      "searchPlaceholder": "Search company",
+      "statusCanceled": "Withdrawn",
+      "empty": "No requests",
+      "requestedBy": "Requested by {name}, {date}",
+      "decision": "Decision: {note}",
+      "viewSubscription": "View subscription",
+      "reject": "Reject",
+      "approve": "Approve",
+      "toast": {
+        "approved": "Plan applied",
+        "approveFailed": "Failed to apply plan",
+        "rejected": "Request rejected"
+      },
+      "confirmUsage": {
+        "title": "Usage exceeds plan limits",
+        "description": "{usage}. Apply anyway? No data is deleted; only new additions are blocked.",
+        "confirm": "Apply anyway"
+      },
+      "rejectModal": {
+        "title": "Reject request",
+        "reason": "Reason",
+        "reasonHelp": "Visible to the company."
+      }
+    },
+    "adminUsers": {
+      "description": "All accounts on the platform.",
+      "create": "Create user",
+      "searchPlaceholder": "Search name, email, username, or phone",
+      "roles": {
+        "all": "All roles",
+        "platformAdmin": "Platform admin",
+        "regular": "Regular user",
+        "user": "User"
+      },
+      "columns": {
+        "user": "User",
+        "role": "Role"
+      },
+      "noPassword": "No password",
+      "empty": {
+        "title": "No matching users",
+        "description": "Try changing the search or filters."
+      },
+      "toast": {
+        "created": "{name} created",
+        "createdDescription": "Add them to a company from the detail page."
+      }
+    },
+    "adminUser": {
+      "fallbackTitle": "User",
+      "loadFailed": "Failed to load user",
+      "platformAdmin": "Platform admin",
+      "you": "You",
+      "subtitle": "{identifier} · created {date}",
+      "backToList": "Back to list",
+      "profile": {
+        "title": "Profile",
+        "name": "Name",
+        "adminSelfHelp": "You cannot revoke your own admin access.",
+        "adminHelp": "Full access to all companies, solutions, and users."
+      },
+      "confirmAdmin": {
+        "grantTitle": "Make platform admin?",
+        "revokeTitle": "Revoke platform admin access?",
+        "grantDescription": "{name} will have full access to all companies, solutions, and users.",
+        "revokeDescription": "{name} will only be able to access companies they are a member of.",
+        "grantConfirm": "Make admin",
+        "revokeConfirm": "Revoke access"
+      },
+      "password": {
+        "title": "Password",
+        "descriptionSet": "Set a new password for this user.",
+        "descriptionUnset": "This user has no password yet and cannot sign in.",
+        "placeholder": "Min. {min} characters",
+        "show": "Show password",
+        "generate": "Generate",
+        "submit": "Set password",
+        "confirmTitle": "Set a new password?",
+        "confirmDescription": "The old password stops working immediately. Share the new password with the user through a secure channel."
+      },
+      "status": {
+        "title": "Account status",
+        "activate": "Activate",
+        "activateDescription": "The user can sign in again.",
+        "deactivate": "Deactivate",
+        "deactivateDescription": "The user cannot sign in; their tokens are rejected immediately.",
+        "suspend": "Suspend",
+        "suspendDescription": "For violations; the user cannot sign in.",
+        "confirmTitle": "{action} {name}?",
+        "selfNote": "You cannot deactivate your own account."
+      },
+      "memberships": {
+        "title": "Company memberships",
+        "add": "Add to company",
+        "empty": "Not a member of any company yet",
+        "joined": "{slug} · joined {date}"
+      },
+      "addCompany": {
+        "title": "Add to company",
+        "description": "Make {name} a member of a company.",
+        "company": "Company",
+        "placeholder": "Select company",
+        "searchPlaceholder": "Search company...",
+        "submit": "Add"
+      },
+      "toast": {
+        "updated": "User updated",
+        "updateFailed": "Failed to update user",
+        "passwordSet": "Password set",
+        "passwordFailed": "Failed to set password",
+        "statusChanged": "Status: {status}",
+        "companiesFailed": "Failed to load companies",
+        "added": "Added to company",
+        "addFailed": "Failed to add to company"
+      }
+    },
+    "adminSubscriptions": {
+      "description": "Subscriptions of all companies.",
+      "create": "Add subscription",
+      "searchPlaceholder": "Search company name or slug",
+      "allSolutions": "All solutions",
+      "columns": {
+        "company": "Company",
+        "solution": "Solution",
+        "plan": "Plan",
+        "periodEnd": "Period end"
+      },
+      "empty": "No subscriptions",
+      "toast": {
+        "created": "Subscription added"
+      }
+    },
+    "adminSubscription": {
+      "fallbackTitle": "Subscription",
+      "loadFailed": "Failed to load subscription",
+      "changePlan": "Change plan",
+      "reactivate": "Resume",
+      "fields": {
+        "plan": "Plan",
+        "price": "Price",
+        "customSuffix": "(custom)",
+        "cycle": "Cycle",
+        "period": "Period",
+        "trialEnd": "Trial end",
+        "stopped": "Stopped"
+      },
+      "paused": "Paused because the company is suspended",
+      "stopsOn": "Ends {date}",
+      "scheduledChange": "Changes to {plan} on {date}",
+      "cancelChange": "Cancel change",
+      "usage": "Usage",
+      "terms": {
+        "title": "Terms",
+        "autoRenew": "Auto-renew",
+        "autoRenewHelp": "Turn off for contracts with an end date.",
+        "newTrialEnd": "New trial end",
+        "newPeriodEnd": "New period end",
+        "emptyUnchanged": "Leave empty to keep unchanged.",
+        "customPrice": "Custom price",
+        "customPriceHelp": "Leave empty to use the plan price.",
+        "priceInvalid": "Number, max 2 decimals",
+        "note": "Internal note",
+        "noteHelp": "Visible to platform admins only.",
+        "submit": "Save terms"
+      },
+      "cancel": {
+        "title": "Cancel subscription",
+        "description": "Subscription history is kept.",
+        "atPeriodEnd": "At period end",
+        "now": "Now",
+        "confirmPeriodEndTitle": "Cancel at period end?",
+        "confirmNowTitle": "Cancel now?",
+        "confirmPeriodEndDescription": "The subscription ends on {date}.",
+        "confirmNowDescription": "The company loses its entitlements immediately.",
+        "confirm": "Cancel subscription"
+      },
+      "changeModal": {
+        "plan": "Plan",
+        "nonPublic": "{name} (non-public)",
+        "planPlaceholder": "Select plan",
+        "cycle": "Cycle",
+        "effective": "Effective",
+        "effectiveAuto": "Automatic",
+        "effectiveAutoHelp": "Now, unless some entitlements decrease.",
+        "effectiveNow": "Now",
+        "effectivePeriodEnd": "Period end"
+      },
+      "confirmUsage": {
+        "title": "Usage exceeds plan limits",
+        "description": "{usage}. Change anyway? No data is deleted; only new additions are blocked.",
+        "confirm": "Change anyway"
+      },
+      "toast": {
+        "plansFailed": "Failed to load plans",
+        "planChanged": "Plan changed",
+        "planChangeFailed": "Failed to change plan",
+        "termsSaved": "Terms saved",
+        "cancelScheduled": "Cancellation scheduled",
+        "canceled": "Subscription canceled",
+        "reactivated": "Subscription resumed",
+        "changeCanceled": "Plan change canceled"
+      }
+    },
+    "docs": {
+      "notFound": "Documentation page not found",
+      "headTitle": "{title} · Documentation",
+      "toc": "On this page"
+    },
+    "apiReference": {
+      "headTitle": "API Reference · Documentation",
+      "back": "Integration guide",
+      "title": "API Reference"
     }
   },
   "planFormModal": {

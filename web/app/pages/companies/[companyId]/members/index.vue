@@ -11,6 +11,7 @@ const { toastError } = useApiError()
 const { confirm } = useConfirm()
 const auth = useAuthStore()
 const perms = useCompanyPermissions()
+const { t } = useI18n()
 
 const status = ref<string | undefined>(undefined)
 const list = useListQuery<CompanyMemberResponse>(
@@ -45,7 +46,7 @@ const policy = usePasswordPolicy()
 
 function validateNewUser(): FormError[] {
   const errors: FormError[] = []
-  if (!newUser.name.trim()) errors.push({ name: 'name', message: 'Nama wajib diisi' })
+  if (!newUser.name.trim()) errors.push({ name: 'name', message: t('page.companyMembers.validation.nameRequired') })
   errors.push(...validateIdentifiers(newUser))
   const weak = newUser.password ? policy.check(newUser.password) : ''
   if (weak) errors.push({ name: 'password', message: weak })
@@ -80,11 +81,11 @@ async function addMember() {
       const roleId = await companyAdminRoleId()
       if (roleId) await api.post(`/api/v1/companies/${cid}/users/${added.user_id}/role-assignments`, { role_id: roleId })
     }
-    toast.add({ title: added.status === 'invited' ? `${added.name} diundang` : `${added.name} ditambahkan`, description: makeAdmin.value ? 'Sebagai admin company.' : undefined, color: 'success' })
+    toast.add({ title: added.status === 'invited' ? t('page.companyMembers.toast.invited', { name: added.name }) : t('page.companyMembers.toast.added', { name: added.name }), description: makeAdmin.value ? t('page.companyMembers.toast.asAdmin') : undefined, color: 'success' })
     showAdd.value = false
     list.reload()
   } catch (err) {
-    toastError(err, 'Gagal menambah anggota')
+    toastError(err, t('page.companyMembers.toast.addFailed'))
     list.reload()
   } finally {
     adding.value = false
@@ -100,7 +101,7 @@ async function resend(m: CompanyMemberResponse, delivery?: 'link' | 'email') {
       `/api/v1/companies/${ctx.companyId.value}/members/${m.user_id}/invitation/resend`, delivery ? { delivery } : {},
     )).data
     if (res.activation) activation.value = { name: m.name, ...res.activation }
-    else toast.add({ title: 'Undangan diperbarui', color: 'success' })
+    else toast.add({ title: t('page.companyMembers.toast.invitationRenewed'), color: 'success' })
     list.reload()
   } catch (err) {
     toastError(err)
@@ -111,7 +112,7 @@ async function resend(m: CompanyMemberResponse, delivery?: 'link' | 'email') {
 async function setStatus(m: CompanyMemberResponse, next: MemberStatus) {
   try {
     await api.patch(`/api/v1/companies/${ctx.companyId.value}/members/${m.user_id}`, { status: next })
-    toast.add({ title: next === 'active' ? 'Anggota diaktifkan' : 'Status diperbarui', color: 'success' })
+    toast.add({ title: next === 'active' ? t('page.companyMembers.toast.activated') : t('page.companyMembers.toast.statusUpdated'), color: 'success' })
     list.reload()
   } catch (err) {
     toastError(err)
@@ -120,15 +121,15 @@ async function setStatus(m: CompanyMemberResponse, next: MemberStatus) {
 
 async function remove(m: CompanyMemberResponse) {
   const ok = await confirm({
-    title: `Keluarkan ${m.name}?`,
-    description: 'Semua role-nya di company ini ikut dicabut. Kamu bisa menambahkannya lagi nanti.',
-    confirmLabel: 'Keluarkan',
+    title: t('page.companyMembers.confirm.removeTitle', { name: m.name }),
+    description: t('page.companyMembers.confirm.removeDescription'),
+    confirmLabel: t('page.companyMembers.confirm.removeLabel'),
     danger: true,
   })
   if (!ok) return
   try {
     await api.del(`/api/v1/companies/${ctx.companyId.value}/members/${m.user_id}`)
-    toast.add({ title: `${m.name} dikeluarkan`, color: 'success' })
+    toast.add({ title: t('page.companyMembers.toast.removed', { name: m.name }), color: 'success' })
     list.reload()
   } catch (err) {
     toastError(err)
@@ -136,21 +137,21 @@ async function remove(m: CompanyMemberResponse) {
 }
 
 function rowActions(m: CompanyMemberResponse): DropdownMenuItem[][] {
-  const items: DropdownMenuItem[][] = [[{ label: 'Lihat role & akses', icon: 'i-lucide-shield', to: `${base.value}/${m.user_id}` }]]
+  const items: DropdownMenuItem[][] = [[{ label: t('page.companyMembers.actions.viewAccess'), icon: 'i-lucide-shield', to: `${base.value}/${m.user_id}` }]]
   if (!perms.can('member.manage')) return items
   const second: DropdownMenuItem[] = []
   const self = m.user_id === auth.user?.id
   if (!m.has_password && (m.status === 'active' || m.status === 'suspended' || m.status === 'invited')) {
-    second.push({ label: 'Buat tautan aktivasi', icon: 'i-lucide-link', onSelect: () => resend(m, 'link') })
-    if (m.email) second.push({ label: 'Kirim aktivasi ke email', icon: 'i-lucide-mail', onSelect: () => resend(m, 'email') })
+    second.push({ label: t('page.companyMembers.actions.createActivationLink'), icon: 'i-lucide-link', onSelect: () => resend(m, 'link') })
+    if (m.email) second.push({ label: t('page.companyMembers.actions.sendActivationEmail'), icon: 'i-lucide-mail', onSelect: () => resend(m, 'email') })
   } else if (m.status === 'invited') {
-    second.push({ label: 'Kirim ulang undangan', icon: 'i-lucide-send', onSelect: () => resend(m) })
+    second.push({ label: t('page.companyMembers.actions.resendInvitation'), icon: 'i-lucide-send', onSelect: () => resend(m) })
   }
   if (m.status === 'suspended' || (auth.isPlatformAdmin && m.status !== 'active')) {
-    second.push({ label: 'Aktifkan', icon: 'i-lucide-check', onSelect: () => setStatus(m, 'active') })
+    second.push({ label: t('page.companyMembers.actions.activate'), icon: 'i-lucide-check', onSelect: () => setStatus(m, 'active') })
   }
-  if (m.status === 'active' && !self) second.push({ label: 'Tangguhkan', icon: 'i-lucide-pause', onSelect: () => setStatus(m, 'suspended') })
-  if (m.status !== 'inactive' && !self) second.push({ label: m.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan', icon: 'i-lucide-user-minus', color: 'error', onSelect: () => remove(m) })
+  if (m.status === 'active' && !self) second.push({ label: t('page.companyMembers.actions.suspend'), icon: 'i-lucide-pause', onSelect: () => setStatus(m, 'suspended') })
+  if (m.status !== 'inactive' && !self) second.push({ label: m.status === 'invited' ? t('page.companyMembers.actions.cancelInvitation') : t('page.companyMembers.actions.remove'), icon: 'i-lucide-user-minus', color: 'error', onSelect: () => remove(m) })
   return second.length ? [...items, second] : items
 }
 
@@ -159,10 +160,10 @@ const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
 const StatusBadge = resolveComponent('StatusBadge')
 
-const columns: TableColumn<CompanyMemberResponse>[] = [
+const columns = computed<TableColumn<CompanyMemberResponse>[]>(() => [
   {
     accessorKey: 'name',
-    header: 'Anggota',
+    header: t('page.companyMembers.columns.member'),
     cell: ({ row }) => h('div', { class: 'flex items-center gap-3' }, [
       h(UAvatar, { text: initials(row.original.name), size: 'sm' }),
       h('div', { class: 'min-w-0' }, [
@@ -173,28 +174,28 @@ const columns: TableColumn<CompanyMemberResponse>[] = [
   },
   {
     accessorKey: 'status',
-    header: 'Status',
+    header: t('common.status'),
     cell: ({ row }) => h('div', { class: 'flex flex-wrap items-center gap-2' }, [
       h(StatusBadge, { status: row.original.status }),
-      row.original.status !== 'inactive' && !row.original.has_password ? h('span', { class: 'text-xs text-muted' }, 'Belum aktivasi') : null,
+      row.original.status !== 'inactive' && !row.original.has_password ? h('span', { class: 'text-xs text-muted' }, t('page.companyMembers.columns.notActivated')) : null,
       row.original.status === 'invited' && row.original.invitation_expires_at && new Date(row.original.invitation_expires_at) <= new Date()
-        ? h('span', { class: 'text-xs text-warning' }, 'Kedaluwarsa')
+        ? h('span', { class: 'text-xs text-warning' }, t('page.companyMembers.columns.expired'))
         : null,
     ]),
   },
   {
     accessorKey: 'role_count',
-    header: 'Role',
+    header: t('page.companyMembers.columns.role'),
     cell: ({ row }) => h('span', { class: row.original.role_count ? 'text-highlighted' : 'text-dimmed' },
-      row.original.role_count ? `${row.original.role_count} role` : 'Belum ada'),
+      row.original.role_count ? t('page.companyMembers.columns.roleCount', { n: row.original.role_count }, row.original.role_count) : t('page.companyMembers.columns.noRole')),
   },
-  { accessorKey: 'joined_at', header: 'Bergabung', cell: ({ row }) => h('span', { class: 'text-muted' }, formatDate(row.original.joined_at)) },
+  { accessorKey: 'joined_at', header: t('page.companyMembers.columns.joined'), cell: ({ row }) => h('span', { class: 'text-muted' }, formatDate(row.original.joined_at)) },
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } },
-      () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': 'Aksi', onClick: (e: Event) => e.stopPropagation() }))),
+      () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': t('common.actions'), onClick: (e: Event) => e.stopPropagation() }))),
   },
-]
+])
 
 function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
   navigateTo(`${base.value}/${row.original.user_id}`)
@@ -202,18 +203,18 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
 </script>
 
 <template>
-  <CompanyPage title="Anggota" :section="{ label: 'Anggota', to: base }">
+  <CompanyPage :title="t('nav.members')" :section="{ label: t('nav.members'), to: base }">
     <template #actions>
-      <UButton v-if="perms.can('member.manage')" icon="i-lucide-user-plus" @click="showAdd = true">Tambah anggota</UButton>
+      <UButton v-if="perms.can('member.manage')" icon="i-lucide-user-plus" @click="showAdd = true">{{ t('page.companyMembers.actions.add') }}</UButton>
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
-      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama, email, username, atau nomor" class="w-full sm:w-72" />
-      <USelect v-model="status" :items="statusOptions(['active', 'invited', 'suspended', 'inactive'])" placeholder="Semua status" class="w-40" />
+      <UInput v-model="list.search.value" icon="i-lucide-search" :placeholder="t('page.companyMembers.searchPlaceholder')" class="w-full sm:w-72" />
+      <USelect v-model="status" :items="statusOptions(['active', 'invited', 'suspended', 'inactive'])" :placeholder="t('status.all')" class="w-40" />
     </div>
 
     <UAlert v-if="list.error.value" color="error" variant="subtle" :title="list.error.value"
-      :actions="[{ label: 'Coba lagi', color: 'neutral', variant: 'outline', onClick: list.reload }]" />
+      :actions="[{ label: t('common.retry'), color: 'neutral', variant: 'outline', onClick: list.reload }]" />
 
     <UTable
       :data="list.items.value"
@@ -226,8 +227,8 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
       <template #empty>
         <UEmpty
           icon="i-lucide-users"
-          :title="list.search.value || status ? 'Tidak ada anggota yang cocok' : 'Belum ada anggota'"
-          :description="list.search.value || status ? 'Coba ubah pencarian atau filter.' : 'Tambahkan user terdaftar sebagai anggota company.'"
+          :title="list.search.value || status ? t('page.companyMembers.empty.noMatchTitle') : t('page.companyMembers.empty.noneTitle')"
+          :description="list.search.value || status ? t('page.companyMembers.empty.noMatchDescription') : t('page.companyMembers.empty.noneDescription')"
           variant="naked"
         />
       </template>
@@ -235,25 +236,25 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
 
     <ListPagination v-model:page="list.page.value" :meta="list.meta.value" />
 
-    <UModal v-model:open="showAdd" title="Tambah anggota" description="Pilih user terdaftar, atau buatkan akun baru.">
+    <UModal v-model:open="showAdd" :title="t('page.companyMembers.addModal.title')" :description="t('page.companyMembers.addModal.description')">
       <template #body>
         <div class="space-y-4">
           <UTabs
             v-model="addMode"
-            :items="[{ label: 'User terdaftar', value: 'existing', icon: 'i-lucide-search' }, { label: 'Akun baru', value: 'new', icon: 'i-lucide-user-plus' }]"
+            :items="[{ label: t('page.companyMembers.addModal.tabExisting'), value: 'existing', icon: 'i-lucide-search' }, { label: t('page.companyMembers.addModal.tabNew'), value: 'new', icon: 'i-lucide-user-plus' }]"
             :content="false"
             class="w-full"
           />
-          <UFormField v-if="addMode === 'existing'" label="User" required>
+          <UFormField v-if="addMode === 'existing'" :label="t('page.companyMembers.addModal.user')" required>
             <UserPicker v-model="candidate" :company-id="ctx.companyId.value" />
           </UFormField>
           <UForm v-else :state="newUser" :validate="validateNewUser" :validate-on="['blur']" class="space-y-4">
-            <UFormField label="Nama" name="name" required>
-              <UInput v-model="newUser.name" placeholder="Budi Santoso" class="w-full" />
+            <UFormField :label="t('common.name')" name="name" required>
+              <UInput v-model="newUser.name" :placeholder="t('page.companyMembers.addModal.namePlaceholder')" class="w-full" />
             </UFormField>
             <IdentifierFields :state="newUser" />
-            <UFormField label="Password awal" name="password" help="Kosongkan agar user membuat password sendiri lewat tautan aktivasi.">
-              <UInput v-model="newUser.password" type="password" autocomplete="new-password" :placeholder="`Min. ${policy.policy.value.min_length} karakter`" class="w-full" />
+            <UFormField :label="t('page.companyMembers.addModal.passwordLabel')" name="password" :help="t('page.companyMembers.addModal.passwordHelp')">
+              <UInput v-model="newUser.password" type="password" autocomplete="new-password" :placeholder="t('page.companyMembers.addModal.passwordPlaceholder', { n: policy.policy.value.min_length })" class="w-full" />
             </UFormField>
           </UForm>
           <UAlert
@@ -261,27 +262,27 @@ function onSelect(_e: Event, row: { original: CompanyMemberResponse }) {
             color="info"
             variant="subtle"
             icon="i-lucide-mail-open"
-            description="User akan diundang, dan menjadi anggota setelah menerima undangan itu."
+            :description="t('page.companyMembers.addModal.inviteInfo')"
           />
-          <UFormField v-else label="Status" help="Diundang = menjadi anggota setelah user menerima undangan.">
+          <UFormField v-else :label="t('common.status')" :help="t('page.companyMembers.addModal.statusHelp')">
             <URadioGroup
               v-model="addStatus"
               orientation="horizontal"
-              :items="[{ label: 'Aktif', value: 'active' }, { label: 'Diundang', value: 'invited' }]"
+              :items="[{ label: t('status.active'), value: 'active' }, { label: t('status.invited'), value: 'invited' }]"
             />
           </UFormField>
           <UCheckbox
             v-if="canGrantAdmin"
             v-model="makeAdmin"
-            label="Jadikan admin company"
-            description="Boleh mengelola info company, anggota, cabang, role, dan penugasan role."
+            :label="t('page.companyMembers.addModal.makeAdmin')"
+            :description="t('page.companyMembers.addModal.makeAdminDescription')"
           />
         </div>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showAdd = false">Batal</UButton>
-          <UButton :disabled="!canSubmitAdd" :loading="adding" @click="addMember">Tambahkan</UButton>
+          <UButton color="neutral" variant="ghost" @click="showAdd = false">{{ t('common.cancel') }}</UButton>
+          <UButton :disabled="!canSubmitAdd" :loading="adding" @click="addMember">{{ t('page.companyMembers.addModal.submit') }}</UButton>
         </div>
       </template>
     </UModal>

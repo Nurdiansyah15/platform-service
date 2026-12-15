@@ -520,8 +520,8 @@ Pola sama: usecase + handler + handler test wajib.
 ### Console dua bahasa ([plan](plan/console-i18n.md))
 - [x] I1 — Fondasi: `@nuxtjs/i18n`, pemilih bahasa, `Accept-Language` mengikuti bahasa aktif, util label & format, pemeriksa key (2026-12-15)
 - [x] I2 — Kerangka dan halaman akun (2026-12-15)
-- [ ] I3 — Kelola company
-- [ ] I4 — Platform admin
+- [x] I3 — Kelola company (2026-12-15)
+- [x] I4 — Platform admin (2026-12-15)
 - [ ] I5 — Preferensi bahasa di akun (`users.locale`, email memakai bahasa penerima)
 - [ ] I6 — Verifikasi
 

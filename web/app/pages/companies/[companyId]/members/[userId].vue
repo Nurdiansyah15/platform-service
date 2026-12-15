@@ -19,6 +19,7 @@ const api = useApi()
 const toast = useToast()
 const { toastError } = useApiError()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 
 const userId = computed(() => String(route.params.userId))
 const base = computed(() => `/companies/${ctx.companyId.value}`)
@@ -40,7 +41,7 @@ async function loadMember() {
   try {
     member.value = (await api.get<CompanyMemberResponse>(`/api/v1/companies/${ctx.companyId.value}/members/${userId.value}`)).data
   } catch (err) {
-    memberError.value = (err as { message?: string }).message || 'Gagal memuat anggota'
+    memberError.value = (err as { message?: string }).message || t('page.companyMember.loadFailed')
   }
 }
 
@@ -67,7 +68,7 @@ async function loadAccess() {
     permissions.value = p.data
     roles.value = r.data
   } catch (err) {
-    toastError(err, 'Gagal memuat role')
+    toastError(err, t('page.companyMember.toast.loadRolesFailed'))
   } finally {
     loadingAccess.value = false
   }
@@ -86,9 +87,9 @@ async function setStatus(next: MemberStatus) {
   if (!member.value) return
   if (next === 'inactive') {
     const ok = await confirm({
-      title: `Keluarkan ${member.value.name}?`,
-      description: 'Semua role-nya di company ini ikut dicabut.',
-      confirmLabel: 'Keluarkan',
+      title: t('page.companyMember.confirm.removeTitle', { name: member.value.name }),
+      description: t('page.companyMember.confirm.removeDescription'),
+      confirmLabel: t('page.companyMember.confirm.removeLabel'),
       danger: true,
     })
     if (!ok) return
@@ -97,7 +98,7 @@ async function setStatus(next: MemberStatus) {
     member.value = (await api.patch<CompanyMemberResponse>(
       `/api/v1/companies/${ctx.companyId.value}/members/${userId.value}`, { status: next },
     )).data
-    toast.add({ title: 'Status anggota diperbarui', color: 'success' })
+    toast.add({ title: t('page.companyMember.toast.statusUpdated'), color: 'success' })
     loadAccess()
   } catch (err) {
     toastError(err)
@@ -116,7 +117,7 @@ async function resend(delivery?: 'link' | 'email') {
       `/api/v1/companies/${ctx.companyId.value}/members/${userId.value}/invitation/resend`, delivery ? { delivery } : {},
     )).data
     if (res.activation) activation.value = { name: res.name, ...res.activation }
-    else toast.add({ title: 'Undangan diperbarui', color: 'success' })
+    else toast.add({ title: t('page.companyMember.toast.invitationRenewed'), color: 'success' })
     await loadMember()
   } catch (err) {
     toastError(err)
@@ -151,7 +152,7 @@ async function issueReset(delivery: 'link' | 'email') {
       `/api/v1/companies/${ctx.companyId.value}/users/${userId.value}/password-reset`, { delivery },
     )).data
   } catch (err) {
-    resetError.value = (err as { message?: string }).message || 'Gagal membuat tautan'
+    resetError.value = (err as { message?: string }).message || t('page.companyMember.reset.failed')
   } finally {
     resetting.value = false
   }
@@ -177,11 +178,11 @@ async function saveIdentifiers() {
   savingIdentifiers.value = true
   try {
     await api.patch(`/api/v1/companies/${ctx.companyId.value}/users/${userId.value}/identifiers`, body)
-    toast.add({ title: 'Login anggota diperbarui', color: 'success' })
+    toast.add({ title: t('page.companyMember.toast.identifiersUpdated'), color: 'success' })
     showIdentifiers.value = false
     await loadMember()
   } catch (err) {
-    toastError(err, 'Gagal memperbarui login')
+    toastError(err, t('page.companyMember.toast.identifiersFailed'))
   } finally {
     savingIdentifiers.value = false
   }
@@ -199,7 +200,7 @@ const loadingRoleScopes = ref(false)
 const roleItems = computed(() => roles.value.map(r => ({
   label: r.name,
   value: r.id,
-  description: `${r.code} · ${r.scope === 'company' ? 'custom' : 'global'} · ${r.permission_count} permission`,
+  description: t('page.companyMember.assign.roleItemDescription', { code: r.code, kind: t(r.scope === 'company' ? 'page.companyMember.roleKind.custom' : 'page.companyMember.roleKind.global'), n: r.permission_count }, r.permission_count),
 })))
 // Batas pemberian role sesuai permission platform role.assign pemanggil (sama dengan server):
 // role yang memberi permission ber-scope company / scope custom butuh role.assign level company;
@@ -234,7 +235,7 @@ watch(() => form.role_id, async (roleId) => {
       form.values.branch = assignableBranches.value[0]!.id
     }
   } catch (err) {
-    toastError(err, 'Gagal memuat permission role')
+    toastError(err, t('page.companyMember.toast.loadRolePermissionsFailed'))
   } finally {
     loadingRoleScopes.value = false
   }
@@ -274,11 +275,11 @@ async function assign() {
     await api.post(`/api/v1/companies/${ctx.companyId.value}/users/${userId.value}/role-assignments`, {
       role_id: form.role_id, scope_values: values, scope_labels: labels,
     })
-    toast.add({ title: 'Role ditambahkan', color: 'success' })
+    toast.add({ title: t('page.companyMember.toast.roleAdded'), color: 'success' })
     showAssign.value = false
     afterAccessChange()
   } catch (err) {
-    toastError(err, 'Gagal menambahkan role')
+    toastError(err, t('page.companyMember.toast.roleAddFailed'))
   } finally {
     assigning.value = false
   }
@@ -286,15 +287,15 @@ async function assign() {
 
 async function revoke(a: RoleAssignmentDetail) {
   const ok = await confirm({
-    title: `Cabut role ${a.role_name}?`,
-    description: `Berlaku di ${assignmentScopeText(a)}.`,
-    confirmLabel: 'Cabut',
+    title: t('page.companyMember.confirm.revokeTitle', { role: a.role_name }),
+    description: t('page.companyMember.confirm.revokeDescription', { scope: assignmentScopeText(a) }),
+    confirmLabel: t('page.companyMember.confirm.revokeLabel'),
     danger: true,
   })
   if (!ok) return
   try {
     await api.del(`/api/v1/role-assignments/${a.id}`)
-    toast.add({ title: 'Role dicabut', color: 'success' })
+    toast.add({ title: t('page.companyMember.toast.roleRevoked'), color: 'success' })
     afterAccessChange()
   } catch (err) {
     toastError(err)
@@ -306,8 +307,8 @@ const permissionGroups = computed(() => flattenPermissionGroups(
   groupPermissions(permissions.value.map(p => ({ ...p, code: p.permission, name: p.name || p.permission })))))
 
 function assignmentScopeText(a: RoleAssignmentDetail) {
-  if (!a.scopes.length) return 'seluruh company'
-  return a.scopes.map(s => `${scopeTypes.nameOf(s.type)} ${s.name}`).join(', ')
+  if (!a.scopes.length) return t('page.companyMember.scope.wholeCompany')
+  return a.scopes.map(s => t('page.companyMember.scope.named', { type: scopeTypes.nameOf(s.type), name: s.name })).join(', ')
 }
 
 function scopeIcon(type: string) {
@@ -315,17 +316,17 @@ function scopeIcon(type: string) {
 }
 
 function scopeLabel(type: string, id: string) {
-  if (type === 'company') return 'seluruh company'
-  if (type === 'branch') return branches.value.find(b => b.id === id)?.name ?? 'cabang'
+  if (type === 'company') return t('page.companyMember.scope.wholeCompany')
+  if (type === 'branch') return branches.value.find(b => b.id === id)?.name ?? t('page.companyMember.scope.branchFallback')
   const named = assignments.value.flatMap(a => a.scopes).find(s => s.type === type && s.value === id)?.name ?? id
-  return `${scopeTypes.nameOf(type)} ${named}`
+  return t('page.companyMember.scope.named', { type: scopeTypes.nameOf(type), name: named })
 }
 </script>
 
 <template>
   <CompanyPage
-    :title="member?.name ?? 'Anggota'"
-    :section="{ label: 'Anggota', to: `${base}/members` }"
+    :title="member?.name ?? t('page.companyMember.fallbackTitle')"
+    :section="{ label: t('nav.members'), to: `${base}/members` }"
     :trail="member ? [{ label: member.name }] : []"
   >
     <template #title-trailing>
@@ -334,21 +335,21 @@ function scopeLabel(type: string, id: string) {
     <template #description>
       <USkeleton v-if="!member && !memberError" class="h-4 w-48" />
       <p v-else-if="member" class="text-sm text-muted">
-        {{ identifierOf(member) }} <span class="text-dimmed">· bergabung {{ formatDate(member.joined_at) }}</span>
+        {{ identifierOf(member) }} <span class="text-dimmed">{{ t('page.companyMember.joined', { date: formatDate(member.joined_at) }) }}</span>
       </p>
     </template>
     <template #actions>
       <template v-if="member && perms.can('member.manage')">
         <template v-if="member.status !== 'inactive' && !member.has_password">
-          <UButton icon="i-lucide-link" variant="soft" :loading="resending" @click="resend('link')">Tautan aktivasi</UButton>
+          <UButton icon="i-lucide-link" variant="soft" :loading="resending" @click="resend('link')">{{ t('page.companyMember.actions.activationLink') }}</UButton>
           <UButton v-if="member.email" icon="i-lucide-mail" color="neutral" variant="soft" :loading="resending" @click="resend('email')">
-            Kirim aktivasi
+            {{ t('page.companyMember.actions.sendActivation') }}
           </UButton>
         </template>
         <UButton v-else-if="member.status === 'invited'" icon="i-lucide-send" variant="soft" :loading="resending" @click="resend()">
-          Kirim ulang undangan
+          {{ t('page.companyMember.actions.resendInvitation') }}
         </UButton>
-        <UButton v-if="canActivate" icon="i-lucide-check" variant="soft" @click="setStatus('active')">Aktifkan</UButton>
+        <UButton v-if="canActivate" icon="i-lucide-check" variant="soft" @click="setStatus('active')">{{ t('page.companyMember.actions.activate') }}</UButton>
         <UButton
           v-if="joined && member.has_password && !isSelf"
           icon="i-lucide-key-round"
@@ -356,7 +357,7 @@ function scopeLabel(type: string, id: string) {
           variant="soft"
           @click="openReset"
         >
-          Reset password
+          {{ t('page.companyMember.actions.resetPassword') }}
         </UButton>
         <UButton
           v-if="joined && !isSelf"
@@ -365,32 +366,32 @@ function scopeLabel(type: string, id: string) {
           variant="soft"
           @click="openIdentifiers"
         >
-          Ubah login
+          {{ t('page.companyMember.actions.changeLogin') }}
         </UButton>
         <UButton v-if="member.status === 'active' && !isSelf" icon="i-lucide-pause" color="neutral" variant="soft" @click="setStatus('suspended')">
-          Tangguhkan
+          {{ t('page.companyMember.actions.suspend') }}
         </UButton>
         <UButton v-if="member.status !== 'inactive' && !isSelf" icon="i-lucide-user-minus" color="error" variant="ghost" @click="setStatus('inactive')">
-          {{ member.status === 'invited' ? 'Batalkan undangan' : 'Keluarkan' }}
+          {{ member.status === 'invited' ? t('page.companyMember.actions.cancelInvitation') : t('page.companyMember.actions.remove') }}
         </UButton>
       </template>
     </template>
     <UAlert v-if="memberError" color="error" variant="subtle" :title="memberError" />
 
-    <UModal v-model:open="showIdentifiers" title="Ubah login anggota" :description="member?.name">
+    <UModal v-model:open="showIdentifiers" :title="t('page.companyMember.identifiers.title')" :description="member?.name">
       <template #body>
         <UForm :state="ids" :validate="validateIdentifiers" class="space-y-4" @submit="saveIdentifiers">
           <IdentifierFields :state="ids" />
-          <p class="text-sm text-muted">Email baru harus diverifikasi lagi; alamat lama mendapat pemberitahuan.</p>
+          <p class="text-sm text-muted">{{ t('page.companyMember.identifiers.note') }}</p>
           <div class="flex justify-end gap-2">
-            <UButton color="neutral" variant="ghost" @click="showIdentifiers = false">Batal</UButton>
-            <UButton type="submit" :loading="savingIdentifiers">Simpan</UButton>
+            <UButton color="neutral" variant="ghost" @click="showIdentifiers = false">{{ t('common.cancel') }}</UButton>
+            <UButton type="submit" :loading="savingIdentifiers">{{ t('common.save') }}</UButton>
           </div>
         </UForm>
       </template>
     </UModal>
 
-    <UModal v-model:open="showReset" title="Reset password" :description="member?.name" @after:leave="resetResult = null">
+    <UModal v-model:open="showReset" :title="t('page.companyMember.reset.title')" :description="member?.name" @after:leave="resetResult = null">
       <template #body>
         <div class="space-y-4">
           <UAlert v-if="resetError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="resetError" />
@@ -399,19 +400,19 @@ function scopeLabel(type: string, id: string) {
               color="warning"
               variant="subtle"
               icon="i-lucide-key-round"
-              title="Serahkan tautan ini langsung ke pemilik akun"
-              :description="`Siapa pun yang memegangnya dapat mengganti password. Hanya tampil sekali, berlaku sampai ${formatDate(resetResult.expires_at)}.`"
+              :title="t('page.companyMember.reset.linkTitle')"
+              :description="t('page.companyMember.reset.linkDescription', { date: formatDate(resetResult.expires_at) })"
             />
             <div class="flex items-center rounded-md border border-default px-3 py-2">
               <CopyText :value="resetResult.link" mono />
             </div>
           </template>
-          <UAlert v-else-if="resetResult" color="success" variant="subtle" icon="i-lucide-mail-check" title="Tautan reset dikirim ke email anggota" />
+          <UAlert v-else-if="resetResult" color="success" variant="subtle" icon="i-lucide-mail-check" :title="t('page.companyMember.reset.sentTitle')" />
           <template v-else>
-            <p class="text-sm text-muted">Anggota membuat password barunya sendiri lewat tautan sekali pakai. Setelah itu semua perangkatnya keluar.</p>
+            <p class="text-sm text-muted">{{ t('page.companyMember.reset.intro') }}</p>
             <div class="flex flex-wrap justify-end gap-2">
-              <UButton color="neutral" variant="outline" icon="i-lucide-mail" :loading="resetting" @click="issueReset('email')">Kirim ke email</UButton>
-              <UButton icon="i-lucide-link" :loading="resetting" @click="issueReset('link')">Buat tautan</UButton>
+              <UButton color="neutral" variant="outline" icon="i-lucide-mail" :loading="resetting" @click="issueReset('email')">{{ t('page.companyMember.reset.sendEmail') }}</UButton>
+              <UButton icon="i-lucide-link" :loading="resetting" @click="issueReset('link')">{{ t('page.companyMember.reset.createLink') }}</UButton>
             </div>
           </template>
         </div>
@@ -421,13 +422,13 @@ function scopeLabel(type: string, id: string) {
     <template v-if="!memberError">
       <!-- Pilih solution -->
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-default bg-elevated/30 p-3">
-        <span class="text-sm text-muted">Role dan akses untuk solution</span>
+        <span class="text-sm text-muted">{{ t('page.companyMember.solutionPicker') }}</span>
         <SolutionSelect v-model="solutionId" />
       </div>
 
       <div class="grid gap-6 lg:grid-cols-2">
         <!-- Role -->
-        <SectionCard title="Role" description="Role menentukan permission anggota di solution ini.">
+        <SectionCard :title="t('page.companyMember.roles.title')" :description="t('page.companyMember.roles.description')">
           <template #actions>
             <UButton
               v-if="canAssignHere"
@@ -436,7 +437,7 @@ function scopeLabel(type: string, id: string) {
               :disabled="!solutionId || !member || member.status === 'inactive'"
               @click="showAssign = true"
             >
-              Tambah role
+              {{ t('page.companyMember.roles.add') }}
             </UButton>
           </template>
 
@@ -446,8 +447,8 @@ function scopeLabel(type: string, id: string) {
           <UEmpty
             v-else-if="!assignments.length"
             icon="i-lucide-shield-off"
-            title="Belum punya role"
-            :description="member?.status === 'inactive' ? 'Anggota sudah dikeluarkan.' : member?.status === 'active' ? 'Tambahkan role agar anggota punya akses.' : 'Role yang disiapkan sekarang berlaku setelah anggota aktif.'"
+            :title="t('page.companyMember.roles.emptyTitle')"
+            :description="member?.status === 'inactive' ? t('page.companyMember.roles.emptyRemoved') : member?.status === 'active' ? t('page.companyMember.roles.emptyActive') : t('page.companyMember.roles.emptyPending')"
             variant="naked"
           />
           <ul v-else class="divide-y divide-default rounded-lg border border-default">
@@ -458,10 +459,10 @@ function scopeLabel(type: string, id: string) {
                 </NuxtLink>
                 <p class="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                   <UBadge size="xs" variant="subtle" :color="a.role_is_global ? 'neutral' : 'primary'">
-                    {{ a.role_is_global ? 'global' : 'custom' }}
+                    {{ a.role_is_global ? t('page.companyMember.roleKind.global') : t('page.companyMember.roleKind.custom') }}
                   </UBadge>
                   <template v-if="!a.scopes.length">
-                    <UIcon name="i-lucide-building-2" class="size-3.5" /> Seluruh company
+                    <UIcon name="i-lucide-building-2" class="size-3.5" /> {{ t('page.companyMember.scope.wholeCompanyLabel') }}
                   </template>
                   <span v-for="sc in a.scopes" :key="sc.type" class="inline-flex items-center gap-1">
                     <UIcon :name="scopeIcon(sc.type)" class="size-3.5" />
@@ -469,22 +470,22 @@ function scopeLabel(type: string, id: string) {
                   </span>
                 </p>
               </div>
-              <UTooltip v-if="canRevoke(a)" text="Cabut role">
-                <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" aria-label="Cabut role" @click="revoke(a)" />
+              <UTooltip v-if="canRevoke(a)" :text="t('page.companyMember.roles.revoke')">
+                <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('page.companyMember.roles.revoke')" @click="revoke(a)" />
               </UTooltip>
             </li>
           </ul>
         </SectionCard>
 
         <!-- Permission efektif -->
-        <SectionCard title="Akses (permission)" description="Gabungan permission dari semua role di atas.">
+        <SectionCard :title="t('page.companyMember.access.title')" :description="t('page.companyMember.access.description')">
           <div v-if="loadingAccess && !permissions.length" class="space-y-2">
             <USkeleton v-for="i in 3" :key="i" class="h-8 w-full" />
           </div>
-          <UEmpty v-else-if="!permissions.length" icon="i-lucide-key-round" title="Tidak ada akses" description="Anggota belum punya permission di solution ini." variant="naked" />
+          <UEmpty v-else-if="!permissions.length" icon="i-lucide-key-round" :title="t('page.companyMember.access.emptyTitle')" :description="t('page.companyMember.access.emptyDescription')" variant="naked" />
           <div v-else class="space-y-4">
             <div class="flex justify-end">
-              <USwitch v-model="showCode" label="Tampilkan kode" size="sm" />
+              <USwitch v-model="showCode" :label="t('page.companyMember.access.showCode')" size="sm" />
             </div>
             <div v-for="g in permissionGroups" :key="g.key">
               <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-dimmed">{{ g.label }}</p>
@@ -509,16 +510,16 @@ function scopeLabel(type: string, id: string) {
 
     <ActivationModal v-if="activation" :open="true" :activation="activation" @close="activation = null" />
 
-    <UModal v-model:open="showAssign" title="Tambah role" :description="member ? `Untuk ${member.name}` : undefined">
+    <UModal v-model:open="showAssign" :title="t('page.companyMember.assign.title')" :description="member ? t('page.companyMember.assign.description', { name: member.name }) : undefined">
       <template #body>
         <div class="space-y-4">
-          <UFormField label="Role" required>
+          <UFormField :label="t('page.companyMember.assign.roleLabel')" required>
             <USelectMenu
               v-model="form.role_id"
               :items="roleItems"
               value-key="value"
-              placeholder="Pilih role"
-              :search-input="{ placeholder: 'Cari role...' }"
+              :placeholder="t('page.companyMember.assign.rolePlaceholder')"
+              :search-input="{ placeholder: t('page.companyMember.assign.roleSearch') }"
               class="w-full"
             />
           </UFormField>
@@ -529,28 +530,28 @@ function scopeLabel(type: string, id: string) {
               color="warning"
               variant="subtle"
               icon="i-lucide-lock"
-              title="Butuh izin level company"
-              description="Role ini memberi permission yang berlaku di seluruh company atau di scope selain cabang."
+              :title="t('page.companyMember.assign.companyLevelTitle')"
+              :description="t('page.companyMember.assign.companyLevelDescription')"
             />
             <p v-else-if="!requiredScopes.length" class="text-sm text-muted">
-              Semua permission role ini berlaku di seluruh company — tidak perlu memilih scope.
+              {{ t('page.companyMember.assign.noScope') }}
             </p>
             <template v-for="sc in requiredScopes" :key="sc.type">
-              <UFormField v-if="sc.type === 'branch'" label="Cabang" required help="Permission ber-scope cabang di role ini berlaku di cabang ini.">
+              <UFormField v-if="sc.type === 'branch'" :label="t('page.companyMember.assign.branchLabel')" required :help="t('page.companyMember.assign.branchHelp')">
                 <USelectMenu
                   v-model="form.values.branch"
                   :items="canAssignCompany ? branches.map(b => ({ label: b.name, value: b.id, description: b.code })) : branchItems"
                   value-key="value"
-                  placeholder="Pilih cabang"
+                  :placeholder="t('page.companyMember.assign.branchPlaceholder')"
                   class="w-full"
                 />
               </UFormField>
               <div v-else class="grid gap-3 sm:grid-cols-2">
-                <UFormField :label="`ID ${sc.name}`" required :help="sc.meta?.description ?? 'ID dari aplikasi solution.'">
-                  <UInput v-model="form.values[sc.type]" :placeholder="`ID ${sc.name.toLowerCase()}`" class="w-full" />
+                <UFormField :label="t('page.companyMember.assign.scopeIdLabel', { name: sc.name })" required :help="sc.meta?.description ?? t('page.companyMember.assign.scopeIdHelp')">
+                  <UInput v-model="form.values[sc.type]" :placeholder="t('page.companyMember.assign.scopeIdPlaceholder', { name: sc.name.toLowerCase() })" class="w-full" />
                 </UFormField>
-                <UFormField label="Nama tampilan" help="Opsional.">
-                  <UInput v-model="form.labels[sc.type]" :placeholder="`Nama ${sc.name.toLowerCase()}`" class="w-full" />
+                <UFormField :label="t('page.companyMember.assign.displayNameLabel')" :help="t('page.companyMember.assign.displayNameHelp')">
+                  <UInput v-model="form.labels[sc.type]" :placeholder="t('page.companyMember.assign.displayNamePlaceholder', { name: sc.name.toLowerCase() })" class="w-full" />
                 </UFormField>
               </div>
             </template>
@@ -559,13 +560,13 @@ function scopeLabel(type: string, id: string) {
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showAssign = false">Batal</UButton>
+          <UButton color="neutral" variant="ghost" @click="showAssign = false">{{ t('common.cancel') }}</UButton>
           <UButton
             :loading="assigning"
             :disabled="!canSubmitAssign"
             @click="assign"
           >
-            Tambahkan
+            {{ t('page.companyMember.assign.submit') }}
           </UButton>
         </div>
       </template>

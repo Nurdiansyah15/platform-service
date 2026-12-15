@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SolutionResponse, SubscriptionResponse } from '~/types/api'
 
+const { t } = useI18n()
 const ctx = useCompanyContext()
 const auth = useAuthStore()
 const api = useApi()
@@ -23,7 +24,7 @@ watch([ctx.companyId, ctx.canAccess], async () => {
     solutions.value = s.filter(x => x.id !== auth.solution?.id)
     subs.value = list.data
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Gagal memuat langganan'
+    error.value = (err as { message?: string }).message || t('page.companySubscriptions.loadFailed')
   } finally {
     loading.value = false
   }
@@ -37,20 +38,20 @@ const rows = computed(() => solutions.value
   .sort((a, b) => Number(!!b.sub) - Number(!!a.sub)))
 
 function summary(s: SubscriptionResponse) {
-  if (s.status === 'trialing') return `Uji coba sampai ${formatDate(s.trial_ends_at)}`
-  if (s.cancel_at_period_end) return `Berhenti ${formatDate(s.current_period_end)}`
-  if (s.status === 'past_due') return `Berakhir ${formatDate(s.current_period_end)}`
-  return `${s.auto_renew ? 'Diperpanjang' : 'Sampai'} ${formatDate(s.current_period_end)}`
+  if (s.status === 'trialing') return t('page.companySubscriptions.summary.trialUntil', { date: formatDate(s.trial_ends_at) })
+  if (s.cancel_at_period_end) return t('page.companySubscriptions.summary.stops', { date: formatDate(s.current_period_end) })
+  if (s.status === 'past_due') return t('page.companySubscriptions.summary.ended', { date: formatDate(s.current_period_end) })
+  return t(s.auto_renew ? 'page.companySubscriptions.summary.renews' : 'page.companySubscriptions.summary.until', { date: formatDate(s.current_period_end) })
 }
 </script>
 
 <template>
-  <CompanyPage title="Langganan" :section="{ label: 'Langganan', to: `/companies/${ctx.companyId.value}/subscriptions` }">
+  <CompanyPage :title="t('nav.subscriptions')" :section="{ label: t('nav.subscriptions'), to: `/companies/${ctx.companyId.value}/subscriptions` }">
     <UAlert v-if="error" color="error" variant="subtle" :title="error" />
     <div v-else-if="loading && !rows.length" class="space-y-2">
       <USkeleton v-for="i in 3" :key="i" class="h-16 w-full" />
     </div>
-    <UEmpty v-else-if="!rows.length" icon="i-lucide-package" title="Belum ada aplikasi" variant="naked" />
+    <UEmpty v-else-if="!rows.length" icon="i-lucide-package" :title="t('page.companySubscriptions.empty')" variant="naked" />
     <ul v-else class="divide-y divide-default rounded-lg border border-default">
       <li v-for="r in rows" :key="r.solution.id">
         <NuxtLink
@@ -59,7 +60,7 @@ function summary(s: SubscriptionResponse) {
         >
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium text-highlighted">{{ r.solution.name }}</p>
-            <p class="truncate text-sm text-muted">{{ r.sub ? `${r.sub.plan_name} · ${summary(r.sub)}` : 'Belum berlangganan' }}</p>
+            <p class="truncate text-sm text-muted">{{ r.sub ? `${r.sub.plan_name} · ${summary(r.sub)}` : t('page.companySubscriptions.notSubscribed') }}</p>
           </div>
           <StatusBadge v-if="r.sub" :status="r.sub.status" />
           <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />

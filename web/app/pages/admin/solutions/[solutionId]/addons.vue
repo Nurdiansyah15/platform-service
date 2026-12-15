@@ -6,6 +6,7 @@ import type { AddonResponse } from '~/types/api'
 definePageMeta({ middleware: 'admin' })
 
 const ctx = useSolutionContext()
+const { t } = useI18n()
 const api = useApi()
 const fetchAll = useFetchAll()
 const toast = useToast()
@@ -21,7 +22,7 @@ async function load() {
   try {
     addons.value = await fetchAll<AddonResponse>(`/api/v1/solutions/${ctx.solutionId.value}/addons`)
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Gagal memuat add-on'
+    error.value = (err as { message?: string }).message || t('page.adminSolutionAddons.loadFailed')
   } finally {
     loading.value = false
   }
@@ -37,16 +38,16 @@ function openForm(a: AddonResponse | null) {
 
 async function archive(a: AddonResponse) {
   const ok = await confirm({
-    title: `Arsipkan ${a.name}?`,
-    description: 'Add-on tidak dapat dipasang lagi dan tidak dapat dikembalikan.',
-    confirmLabel: 'Arsipkan',
+    title: t('page.adminSolutionAddons.confirm.archive.title', { name: a.name }),
+    description: t('page.adminSolutionAddons.confirm.archive.description'),
+    confirmLabel: t('page.adminSolutionAddons.actions.archive'),
     danger: true,
     typeToConfirm: a.code,
   })
   if (!ok) return
   try {
     await api.del(`/api/v1/addons/${a.id}`)
-    toast.add({ title: 'Add-on diarsipkan', color: 'success' })
+    toast.add({ title: t('page.adminSolutionAddons.toast.archived'), color: 'success' })
     load()
   } catch (err) {
     toastError(err)
@@ -57,7 +58,7 @@ const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
 const StatusBadge = resolveComponent('StatusBadge')
 
-const columns: TableColumn<AddonResponse>[] = [
+const columns = computed<TableColumn<AddonResponse>[]>(() => [
   {
     accessorKey: 'name',
     header: 'Add-on',
@@ -68,37 +69,40 @@ const columns: TableColumn<AddonResponse>[] = [
   },
   {
     id: 'price',
-    header: 'Harga',
-    cell: ({ row }) => `${formatPrice(row.original.price, row.original.currency)} ${cycleLabel(row.original.billing_cycle === 'yearly' ? 12 : 1)}`,
+    header: t('page.adminSolutionAddons.columns.price'),
+    cell: ({ row }) => t('page.adminSolutionAddons.price', {
+      price: formatPrice(row.original.price, row.original.currency),
+      cycle: cycleLabel(row.original.billing_cycle === 'yearly' ? 12 : 1),
+    }),
   },
-  { accessorKey: 'is_active', header: 'Status', cell: ({ row }) => h(StatusBadge, { status: row.original.is_active ? 'active' : 'inactive' }) },
+  { accessorKey: 'is_active', header: t('common.status'), cell: ({ row }) => h(StatusBadge, { status: row.original.is_active ? 'active' : 'inactive' }) },
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, {
       items: [
-        [{ label: 'Ubah', icon: 'i-lucide-pencil', onSelect: () => openForm(row.original) }],
-        [{ label: 'Arsipkan', icon: 'i-lucide-archive', color: 'error', onSelect: () => archive(row.original) }],
+        [{ label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => openForm(row.original) }],
+        [{ label: t('page.adminSolutionAddons.actions.archive'), icon: 'i-lucide-archive', color: 'error', onSelect: () => archive(row.original) }],
       ],
       content: { align: 'end' },
-    }, () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': 'Aksi' }))),
+    }, () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': t('common.actions') }))),
   },
-]
+])
 </script>
 
 <template>
-  <SolutionPage title="Add-on" :trail="[{ label: 'Add-on' }]">
+  <SolutionPage :title="t('page.adminSolutionAddons.title')" :trail="[{ label: t('page.adminSolutionAddons.title') }]">
     <template #actions>
-      <UButton icon="i-lucide-plus" @click="openForm(null)">Buat add-on</UButton>
+      <UButton icon="i-lucide-plus" @click="openForm(null)">{{ t('page.adminSolutionAddons.create') }}</UButton>
     </template>
 
     <UAlert v-if="error" color="error" variant="subtle" :title="error" />
     <UTable :data="addons" :columns="columns" :loading="loading" class="rounded-lg border border-default">
       <template #empty>
-        <UEmpty icon="i-lucide-package-plus" title="Belum ada add-on" variant="naked" />
+        <UEmpty icon="i-lucide-package-plus" :title="t('page.adminSolutionAddons.empty')" variant="naked" />
       </template>
     </UTable>
 
-    <SectionCard v-if="addons.length" title="Benefit per add-on" description="Perubahan berlaku untuk pemasangan berikutnya.">
+    <SectionCard v-if="addons.length" :title="t('page.adminSolutionAddons.benefits.title')" :description="t('page.adminSolutionAddons.benefits.description')">
       <BenefitMatrix kind="addons" :solution-id="ctx.solutionId.value" :items="addons" />
     </SectionCard>
 

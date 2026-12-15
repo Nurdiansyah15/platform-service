@@ -4,12 +4,13 @@ import scalarCss from '@scalar/api-reference/style.css?raw'
 
 // Referensi lengkap dari OpenAPI (docs/swagger → public/openapi.json lewat `make dev-swagger`).
 definePageMeta({ layout: false })
+const { t } = useI18n()
 // CSS Scalar dipasang sebagai <style> milik halaman ini saja (dilepas saat halaman ditinggalkan).
 // Wajib `?raw`: import CSS biasa maupun `?url` dimasukkan Nuxt dev ke <link> global di semua
 // halaman, dan `@layer scalar-base { body { background-color: var(--scalar-background-1) } }`
 // mengalahkan latar body Nuxt UI → body transparan di console (mode gelap jadi putih).
 useHead({
-  title: 'API Reference · Dokumentasi',
+  title: () => t('page.apiReference.headTitle'),
   style: [{ key: 'scalar-css', textContent: scalarCss }],
 })
 
@@ -46,9 +47,9 @@ onBeforeUnmount(() => {
   <div class="min-h-dvh bg-default">
     <header class="sticky top-0 z-40 flex h-12 items-center gap-3 border-b border-default bg-default px-4">
       <UButton to="/docs" color="neutral" variant="ghost" size="sm" icon="i-lucide-arrow-left">
-        Panduan integrasi
+        {{ t('page.apiReference.back') }}
       </UButton>
-      <span class="text-sm font-semibold text-highlighted">API Reference</span>
+      <span class="text-sm font-semibold text-highlighted">{{ t('page.apiReference.title') }}</span>
     </header>
     <ClientOnly>
       <ApiReference :key="scalarMode" :configuration="configuration" />

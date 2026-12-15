@@ -13,6 +13,7 @@ const overlay = useOverlay()
 const secretModal = overlay.create(SecretModal)
 const { toastError, fieldErrors } = useApiError()
 const { confirm } = useConfirm()
+const { t } = useI18n()
 const formRef = useTemplateRef('formRef')
 
 const status = ref<string | undefined>('active')
@@ -21,21 +22,26 @@ const list = useListQuery<SolutionClientResponse>(
   { filters: { status }, syncUrl: true },
 )
 
+// Kunci terjemahan deskripsi scope (page.adminSolutionClients.scopes.*).
 const SCOPE_HELP: Record<string, string> = {
-  'users:read': 'Baca company & anggota',
-  'users:write': 'Kelola anggota company',
-  'org:read': 'Baca cabang',
-  'org:write': 'Kelola company & cabang',
-  'authz:check': 'Cek permission user',
-  'roles:write': 'Kelola custom role & assignment',
-  'entitlements:read': 'Baca entitlement',
-  'usage:write': 'Laporkan pemakaian',
-  'catalog:sync': 'Sinkron katalog permission',
-  'events:read': 'Baca event',
-  'license:read': 'Baca license (on-prem)',
-  'org:import': 'Impor company dari solution standalone (hanya selama migrasi)',
+  'users:read': 'usersRead',
+  'users:write': 'usersWrite',
+  'org:read': 'orgRead',
+  'org:write': 'orgWrite',
+  'authz:check': 'authzCheck',
+  'roles:write': 'rolesWrite',
+  'entitlements:read': 'entitlementsRead',
+  'usage:write': 'usageWrite',
+  'catalog:sync': 'catalogSync',
+  'events:read': 'eventsRead',
+  'license:read': 'licenseRead',
+  'org:import': 'orgImport',
 }
-const scopeItems = SERVICE_SCOPES.map(s => ({ label: s, value: s, description: SCOPE_HELP[s] }))
+const scopeItems = computed(() => SERVICE_SCOPES.map(s => ({
+  label: s,
+  value: s,
+  description: SCOPE_HELP[s] ? t(`page.adminSolutionClients.scopes.${SCOPE_HELP[s]}`) : undefined,
+})))
 
 // ── Buat / ubah ──
 const showForm = ref(false)
@@ -55,7 +61,7 @@ function openEdit(c: SolutionClientResponse) {
 }
 
 function validate(s: typeof state): FormError[] {
-  return s.name.trim() ? [] : [{ name: 'name', message: 'Nama wajib diisi' }]
+  return s.name.trim() ? [] : [{ name: 'name', message: t('common.nameRequired') }]
 }
 
 function revealSecret(c: SolutionClientWithSecretResponse, title: string) {
@@ -68,17 +74,17 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
     const body = { name: e.data.name.trim(), scopes: e.data.scopes }
     if (editing.value) {
       await api.patch(`/api/v1/solution-clients/${editing.value.id}`, body)
-      toast.add({ title: 'Client diperbarui', description: 'Scope baru langsung berlaku.', color: 'success' })
+      toast.add({ title: t('page.adminSolutionClients.toast.updated'), description: t('page.adminSolutionClients.toast.updatedDescription'), color: 'success' })
     } else {
       const res = await api.post<SolutionClientWithSecretResponse>(`/api/v1/solutions/${ctx.solutionId.value}/clients`, body)
-      revealSecret(res.data, 'Client dibuat')
+      revealSecret(res.data, t('page.adminSolutionClients.toast.created'))
     }
     showForm.value = false
     list.reload()
   } catch (err) {
     const fields = fieldErrors(err)
     if (fields.length) formRef.value?.setErrors(fields)
-    else toastError(err, 'Gagal menyimpan client')
+    else toastError(err, t('page.adminSolutionClients.toast.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -86,14 +92,14 @@ async function onSubmit(e: FormSubmitEvent<typeof state>) {
 
 async function rotate(c: SolutionClientResponse) {
   const ok = await confirm({
-    title: `Rotate secret ${c.name}?`,
-    description: 'Secret lama langsung tidak berlaku. Backend yang memakainya harus diperbarui.',
-    confirmLabel: 'Rotate secret',
+    title: t('page.adminSolutionClients.confirm.rotateTitle', { name: c.name }),
+    description: t('page.adminSolutionClients.confirm.rotateDescription'),
+    confirmLabel: t('page.adminSolutionClients.actions.rotate'),
   })
   if (!ok) return
   try {
     const res = await api.post<SolutionClientWithSecretResponse>(`/api/v1/solution-clients/${c.id}/rotate-secret`)
-    revealSecret(res.data, 'Secret baru')
+    revealSecret(res.data, t('page.adminSolutionClients.toast.newSecret'))
   } catch (err) {
     toastError(err)
   }
@@ -101,16 +107,16 @@ async function rotate(c: SolutionClientResponse) {
 
 async function revoke(c: SolutionClientResponse) {
   const ok = await confirm({
-    title: `Revoke ${c.name}?`,
-    description: 'Client tidak bisa dipakai lagi dan token yang sudah terbit langsung ditolak. Tindakan ini permanen.',
-    confirmLabel: 'Revoke',
+    title: t('page.adminSolutionClients.confirm.revokeTitle', { name: c.name }),
+    description: t('page.adminSolutionClients.confirm.revokeDescription'),
+    confirmLabel: t('page.adminSolutionClients.actions.revoke'),
     danger: true,
     typeToConfirm: c.name,
   })
   if (!ok) return
   try {
     await api.post(`/api/v1/solution-clients/${c.id}/revoke`)
-    toast.add({ title: 'Client di-revoke', color: 'success' })
+    toast.add({ title: t('page.adminSolutionClients.toast.revoked'), color: 'success' })
     list.reload()
   } catch (err) {
     toastError(err)
@@ -118,13 +124,13 @@ async function revoke(c: SolutionClientResponse) {
 }
 
 function rowActions(c: SolutionClientResponse): DropdownMenuItem[][] {
-  if (c.status !== 'active') return [[{ label: 'Sudah di-revoke', disabled: true }]]
+  if (c.status !== 'active') return [[{ label: t('page.adminSolutionClients.actions.alreadyRevoked'), disabled: true }]]
   return [
     [
-      { label: 'Ubah nama & scope', icon: 'i-lucide-pencil', onSelect: () => openEdit(c) },
-      { label: 'Rotate secret', icon: 'i-lucide-rotate-cw', onSelect: () => rotate(c) },
+      { label: t('page.adminSolutionClients.actions.edit'), icon: 'i-lucide-pencil', onSelect: () => openEdit(c) },
+      { label: t('page.adminSolutionClients.actions.rotate'), icon: 'i-lucide-rotate-cw', onSelect: () => rotate(c) },
     ],
-    [{ label: 'Revoke', icon: 'i-lucide-ban', color: 'error', onSelect: () => revoke(c) }],
+    [{ label: t('page.adminSolutionClients.actions.revoke'), icon: 'i-lucide-ban', color: 'error', onSelect: () => revoke(c) }],
   ]
 }
 
@@ -134,10 +140,10 @@ const UDropdownMenu = resolveComponent('UDropdownMenu')
 const StatusBadge = resolveComponent('StatusBadge')
 const CopyText = resolveComponent('CopyText')
 
-const columns: TableColumn<SolutionClientResponse>[] = [
+const columns = computed<TableColumn<SolutionClientResponse>[]>(() => [
   {
     accessorKey: 'name',
-    header: 'Client',
+    header: t('page.adminSolutionClients.columns.client'),
     cell: ({ row }) => h('div', { class: 'min-w-0' }, [
       h('p', { class: 'font-medium text-highlighted' }, row.original.name),
       h(CopyText, { value: row.original.client_id, mono: true, class: 'text-muted' }),
@@ -145,41 +151,42 @@ const columns: TableColumn<SolutionClientResponse>[] = [
   },
   {
     accessorKey: 'scopes',
-    header: 'Scope',
+    header: t('page.adminSolutionClients.columns.scope'),
     cell: ({ row }) => h('div', { class: 'flex max-w-md flex-wrap gap-1' }, row.original.scopes.length
       ? row.original.scopes.map(s => h(UBadge, { size: 'xs', color: 'neutral', variant: 'outline' }, () => s))
-      : [h('span', { class: 'text-xs text-dimmed' }, 'Tanpa scope')]),
+      : [h('span', { class: 'text-xs text-dimmed' }, t('page.adminSolutionClients.columns.noScope'))]),
   },
-  { accessorKey: 'status', header: 'Status', cell: ({ row }) => h(StatusBadge, { status: row.original.status }) },
+  { accessorKey: 'status', header: t('common.status'), cell: ({ row }) => h(StatusBadge, { status: row.original.status }) },
   {
     accessorKey: 'last_used_at',
-    header: 'Terakhir dipakai',
-    cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.last_used_at ? formatRelative(row.original.last_used_at) : 'Belum pernah'),
+    header: t('page.adminSolutionClients.columns.lastUsed'),
+    cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.last_used_at ? formatRelative(row.original.last_used_at) : t('page.adminSolutionClients.columns.never')),
   },
   {
     id: 'actions',
     cell: ({ row }) => h('div', { class: 'text-right' }, h(UDropdownMenu, { items: rowActions(row.original), content: { align: 'end' } },
-      () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': 'Aksi' }))),
+      () => h(UButton, { icon: 'i-lucide-ellipsis-vertical', color: 'neutral', variant: 'ghost', 'aria-label': t('common.actions') }))),
   },
-]
+])
 </script>
 
 <template>
-  <SolutionPage title="Client" :trail="[{ label: 'Client' }]">
+  <SolutionPage :title="t('page.adminSolutionClients.title')" :trail="[{ label: t('page.adminSolutionClients.title') }]">
     <template #actions>
-      <UButton icon="i-lucide-plus" @click="openCreate">Buat client</UButton>
+      <UButton icon="i-lucide-plus" @click="openCreate">{{ t('page.adminSolutionClients.create') }}</UButton>
     </template>
 
     <template #description>
-      <p class="text-sm text-muted">
-        Kredensial <span class="font-mono">client_credentials</span> untuk backend
-        {{ ctx.solution.value?.name ?? 'solution' }}. Tukar menjadi token lewat <span class="font-mono">POST /api/v1/oauth/token</span>.
-      </p>
+      <i18n-t scope="global" keypath="page.adminSolutionClients.description" tag="p" class="text-sm text-muted">
+        <template #grant><span class="font-mono">client_credentials</span></template>
+        <template #name>{{ ctx.solution.value?.name ?? 'solution' }}</template>
+        <template #endpoint><span class="font-mono">POST /api/v1/oauth/token</span></template>
+      </i18n-t>
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
-      <UInput v-model="list.search.value" icon="i-lucide-search" placeholder="Cari nama atau client_id" class="w-full sm:w-72" />
-      <USelect v-model="status" :items="statusOptions(['active', 'revoked'])" placeholder="Semua status" class="w-40" />
+      <UInput v-model="list.search.value" icon="i-lucide-search" :placeholder="t('page.adminSolutionClients.searchPlaceholder')" class="w-full sm:w-72" />
+      <USelect v-model="status" :items="statusOptions(['active', 'revoked'])" :placeholder="t('status.all')" class="w-40" />
     </div>
 
     <UAlert v-if="list.error.value" color="error" variant="subtle" :title="list.error.value" />
@@ -188,9 +195,9 @@ const columns: TableColumn<SolutionClientResponse>[] = [
       <template #empty>
         <UEmpty
           icon="i-lucide-plug"
-          title="Belum ada client"
-          description="Buat client agar backend solution bisa memanggil API platform."
-          :actions="[{ label: 'Buat client', icon: 'i-lucide-plus', onClick: openCreate }]"
+          :title="t('page.adminSolutionClients.empty.title')"
+          :description="t('page.adminSolutionClients.empty.description')"
+          :actions="[{ label: t('page.adminSolutionClients.create'), icon: 'i-lucide-plus', onClick: openCreate }]"
           variant="naked"
         />
       </template>
@@ -198,26 +205,26 @@ const columns: TableColumn<SolutionClientResponse>[] = [
 
     <ListPagination v-model:page="list.page.value" :meta="list.meta.value" />
 
-    <UModal v-model:open="showForm" :title="editing ? 'Ubah client' : 'Buat client'">
+    <UModal v-model:open="showForm" :title="editing ? t('page.adminSolutionClients.form.editTitle') : t('page.adminSolutionClients.create')">
       <template #body>
         <UForm ref="formRef" :state="state" :validate="validate" class="space-y-4" @submit="onSubmit">
-          <UFormField label="Nama" name="name" required help="Mis. lingkungan & fungsi: “Easy HR Backend Prod”.">
+          <UFormField :label="t('common.name')" name="name" required :help="t('page.adminSolutionClients.form.nameHelp')">
             <UInput v-model="state.name" class="w-full" autofocus />
           </UFormField>
-          <UFormField label="Scope" name="scopes" help="Berikan hanya scope yang benar-benar dibutuhkan.">
-            <USelectMenu v-model="state.scopes" :items="scopeItems" value-key="value" multiple placeholder="Pilih scope" class="w-full" />
+          <UFormField :label="t('page.adminSolutionClients.form.scopesLabel')" name="scopes" :help="t('page.adminSolutionClients.form.scopesHelp')">
+            <USelectMenu v-model="state.scopes" :items="scopeItems" value-key="value" multiple :placeholder="t('page.adminSolutionClients.form.scopesPlaceholder')" class="w-full" />
           </UFormField>
           <UAlert
             v-if="state.scopes.includes('org:import')"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            title="org:import hanya selama migrasi"
-            description="Client ini dapat membuat company, akun, dan langganan lewat impor, serta menggabungkan data ke company yang dapat diaksesnya. Cabut scope ini setelah semua company selesai dipindah (impor completed)."
+            :title="t('page.adminSolutionClients.form.importTitle')"
+            :description="t('page.adminSolutionClients.form.importDescription')"
           />
           <div class="flex justify-end gap-2 pt-2">
-            <UButton color="neutral" variant="ghost" @click="showForm = false">Batal</UButton>
-            <UButton type="submit" :loading="saving">{{ editing ? 'Simpan' : 'Buat client' }}</UButton>
+            <UButton color="neutral" variant="ghost" @click="showForm = false">{{ t('common.cancel') }}</UButton>
+            <UButton type="submit" :loading="saving">{{ editing ? t('common.save') : t('page.adminSolutionClients.create') }}</UButton>
           </div>
         </UForm>
       </template>

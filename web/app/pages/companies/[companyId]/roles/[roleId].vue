@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RoleHolder, RoleResponse } from '~/types/api'
 
+const { t } = useI18n()
 const ctx = useCompanyContext()
 const route = useRoute()
 const api = useApi()
@@ -23,8 +24,8 @@ const isCustom = computed(() => role.value?.scope === 'company')
 const canManage = computed(() => isCustom.value && perms.can('role.manage')
   && (!perms.isConsoleSolution(role.value?.solution_id) || perms.isCompanyAdmin.value))
 const tabs = computed(() => [
-  { label: 'Permission', value: 'permissions', icon: 'i-lucide-key-round', badge: role.value?.permission_count },
-  { label: 'Pemegang', value: 'holders', icon: 'i-lucide-users', badge: role.value?.member_count },
+  { label: t('page.companyRole.tabs.permissions'), value: 'permissions', icon: 'i-lucide-key-round', badge: role.value?.permission_count },
+  { label: t('page.companyRole.tabs.holders'), value: 'holders', icon: 'i-lucide-users', badge: role.value?.member_count },
 ])
 
 async function load() {
@@ -35,7 +36,7 @@ async function load() {
     role.value = r.data
     holders.value = h.data
   } catch (err) {
-    error.value = (err as { message?: string }).message || 'Gagal memuat role'
+    error.value = (err as { message?: string }).message || t('page.companyRole.loadFailed')
   }
 }
 
@@ -44,16 +45,16 @@ watch(() => ctx.canAccess.value, ok => ok && load(), { immediate: true })
 async function remove() {
   if (!role.value) return
   const ok = await confirm({
-    title: `Hapus role ${role.value.name}?`,
-    description: `Role dicabut dari ${role.value.member_count} anggota. Tindakan ini tidak bisa dibatalkan.`,
-    confirmLabel: 'Hapus role',
+    title: t('page.companyRole.confirm.deleteTitle', { name: role.value.name }),
+    description: t('page.companyRole.confirm.deleteDescription', { n: role.value.member_count }, role.value.member_count),
+    confirmLabel: t('page.companyRole.delete'),
     danger: true,
     typeToConfirm: role.value.code,
   })
   if (!ok) return
   try {
     await api.del(`/api/v1/companies/${ctx.companyId.value}/roles/${role.value.id}`)
-    toast.add({ title: 'Role dihapus', color: 'success' })
+    toast.add({ title: t('page.companyRole.toast.deleted'), color: 'success' })
     await navigateTo(backTo.value)
   } catch (err) {
     toastError(err)
@@ -63,12 +64,12 @@ async function remove() {
 
 <template>
   <CompanyPage
-    :title="role?.name ?? 'Role'"
-    :section="{ label: 'Role', to: `${base}/roles` }"
+    :title="role?.name ?? t('nav.roles')"
+    :section="{ label: t('nav.roles'), to: `${base}/roles` }"
     :trail="role ? [{ label: role.name }] : []"
   >
     <template #title-trailing>
-      <UBadge v-if="role" variant="subtle" :color="isCustom ? 'primary' : 'neutral'">{{ isCustom ? 'custom' : 'global' }}</UBadge>
+      <UBadge v-if="role" variant="subtle" :color="isCustom ? 'primary' : 'neutral'">{{ isCustom ? t('page.companyRoles.badge.custom') : t('page.companyRoles.badge.global') }}</UBadge>
     </template>
     <template #description>
       <div v-if="role" class="space-y-1">
@@ -78,13 +79,13 @@ async function remove() {
     </template>
     <template #actions>
       <template v-if="canManage">
-        <UButton icon="i-lucide-pencil" color="neutral" variant="outline" @click="showEdit = true">Ubah</UButton>
-        <UButton icon="i-lucide-trash-2" color="error" variant="ghost" aria-label="Hapus role" @click="remove" />
+        <UButton icon="i-lucide-pencil" color="neutral" variant="outline" @click="showEdit = true">{{ t('common.edit') }}</UButton>
+        <UButton icon="i-lucide-trash-2" color="error" variant="ghost" :aria-label="t('page.companyRole.delete')" @click="remove" />
       </template>
     </template>
 
     <UAlert v-if="error" color="error" variant="subtle" :title="error"
-      :actions="[{ label: 'Kembali ke daftar role', color: 'neutral', variant: 'outline', to: backTo }]" />
+      :actions="[{ label: t('page.companyRole.backToList'), color: 'neutral', variant: 'outline', to: backTo }]" />
 
     <template v-else-if="role">
       <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
@@ -97,7 +98,7 @@ async function remove() {
       />
 
       <template v-else>
-        <UEmpty v-if="!holders.length" icon="i-lucide-users" title="Belum ada pemegang" description="Tambahkan role ini dari halaman detail anggota." variant="naked" />
+        <UEmpty v-if="!holders.length" icon="i-lucide-users" :title="t('page.companyRole.holders.empty')" :description="t('page.companyRole.holders.emptyHint')" variant="naked" />
         <ul v-else class="divide-y divide-default rounded-lg border border-default">
           <li v-for="h in holders" :key="h.assignment_id">
             <NuxtLink :to="`${base}/members/${h.user_id}`" class="flex items-center gap-3 px-4 py-3 hover:bg-elevated/40">
@@ -108,11 +109,11 @@ async function remove() {
               </span>
               <span class="flex items-center gap-1 text-xs text-muted">
                 <template v-if="!h.scopes.length">
-                  <UIcon name="i-lucide-building-2" class="size-3.5" /> Seluruh company
+                  <UIcon name="i-lucide-building-2" class="size-3.5" /> {{ t('page.companyRole.holders.wholeCompany') }}
                 </template>
                 <span v-for="sc in h.scopes" :key="sc.type" class="inline-flex items-center gap-1">
                   <UIcon :name="sc.type === 'branch' ? 'i-lucide-git-branch' : 'i-lucide-layers'" class="size-3.5" />
-                  {{ sc.type === 'branch' ? 'Cabang' : sc.type_name }}: {{ sc.name }}
+                  {{ sc.type === 'branch' ? t('nav.branches') : sc.type_name }}: {{ sc.name }}
                 </span>
               </span>
             </NuxtLink>
@@ -132,7 +133,7 @@ async function remove() {
       :role="role"
       create-path=""
       :update-path="(id: string) => `/api/v1/companies/${ctx.companyId.value}/roles/${id}`"
-      @saved="(r: RoleResponse) => { role = r; toast.add({ title: 'Role diperbarui', color: 'success' }) }"
+      @saved="(r: RoleResponse) => { role = r; toast.add({ title: t('page.companyRole.toast.updated'), color: 'success' }) }"
     />
   </CompanyPage>
 </template>

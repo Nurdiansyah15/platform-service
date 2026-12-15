@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RoleResponse } from '~/types/api'
 
+const { t } = useI18n()
 const ctx = useCompanyContext()
 const perms = useCompanyPermissions()
 const api = useApi()
@@ -17,11 +18,11 @@ const showCreate = ref(false)
 const base = computed(() => `/companies/${ctx.companyId.value}/roles`)
 // Role custom solution console (berisi permission platform) hanya untuk Admin company.
 const canCreate = computed(() => perms.can('role.manage') && (!perms.isConsoleSolution(solutionId.value) || perms.isCompanyAdmin.value))
-const kindItems = [
-  { label: 'Semua', value: 'all' },
-  { label: 'Global', value: 'global' },
-  { label: 'Custom', value: 'custom' },
-]
+const kindItems = computed(() => [
+  { label: t('page.companyRoles.kind.all'), value: 'all' },
+  { label: t('page.companyRoles.kind.global'), value: 'global' },
+  { label: t('page.companyRoles.kind.custom'), value: 'custom' },
+])
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -40,7 +41,7 @@ async function load() {
       `/api/v1/companies/${ctx.companyId.value}/solutions/${solutionId.value}/roles`, { query: { limit: 200 } },
     )).data
   } catch (err) {
-    toastError(err, 'Gagal memuat role')
+    toastError(err, t('page.companyRoles.toast.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -49,27 +50,26 @@ async function load() {
 watch([solutionId, () => ctx.canAccess.value], load)
 
 function onCreated(role: RoleResponse) {
-  toast.add({ title: `Role ${role.name} dibuat`, description: 'Atur permission-nya sekarang.', color: 'success' })
+  toast.add({ title: t('page.companyRoles.toast.created', { name: role.name }), description: t('page.companyRoles.toast.createdHint'), color: 'success' })
   navigateTo({ path: `${base.value}/${role.id}`, query: { solution: solutionId.value } })
 }
 </script>
 
 <template>
-  <CompanyPage title="Role" :section="{ label: 'Role', to: base }">
+  <CompanyPage :title="t('nav.roles')" :section="{ label: t('nav.roles'), to: base }">
     <template #actions>
-      <UButton v-if="canCreate" icon="i-lucide-plus" :disabled="!solutionId" @click="showCreate = true">Buat custom role</UButton>
+      <UButton v-if="canCreate" icon="i-lucide-plus" :disabled="!solutionId" @click="showCreate = true">{{ t('page.companyRoles.create') }}</UButton>
     </template>
 
     <template #description>
-      <p class="text-sm text-muted">
-        Role global disediakan solution untuk semua company. Buat <strong class="text-highlighted">custom role</strong>
-        bila company-mu butuh kombinasi permission sendiri.
-      </p>
+      <i18n-t scope="global" keypath="page.companyRoles.description" tag="p" class="text-sm text-muted">
+        <template #customRole><strong class="text-highlighted">{{ t('page.companyRoles.customRole') }}</strong></template>
+      </i18n-t>
     </template>
 
     <div class="flex flex-wrap items-center gap-2">
       <SolutionSelect v-model="solutionId" />
-      <UInput v-model="search" icon="i-lucide-search" placeholder="Cari role" class="w-full sm:w-56" />
+      <UInput v-model="search" icon="i-lucide-search" :placeholder="t('page.companyRoles.searchPlaceholder')" class="w-full sm:w-56" />
       <UTabs v-model="kind" :items="kindItems" :content="false" size="sm" class="w-full sm:w-auto" />
     </div>
 
@@ -79,9 +79,9 @@ function onCreated(role: RoleResponse) {
     <UEmpty
       v-else-if="!filtered.length"
       icon="i-lucide-shield"
-      :title="roles.length ? 'Tidak ada role yang cocok' : 'Belum ada role'"
-      :description="roles.length ? 'Coba ubah pencarian atau filter.' : 'Solution ini belum punya role. Buat custom role pertama.'"
-      :actions="roles.length || !canCreate ? [] : [{ label: 'Buat custom role', icon: 'i-lucide-plus', onClick: () => (showCreate = true) }]"
+      :title="roles.length ? t('page.companyRoles.empty.noMatch') : t('page.companyRoles.empty.none')"
+      :description="roles.length ? t('page.companyRoles.empty.noMatchHint') : t('page.companyRoles.empty.noneHint')"
+      :actions="roles.length || !canCreate ? [] : [{ label: t('page.companyRoles.create'), icon: 'i-lucide-plus', onClick: () => (showCreate = true) }]"
     />
     <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <UPageCard
@@ -98,13 +98,13 @@ function onCreated(role: RoleResponse) {
             <p class="truncate font-mono text-xs text-muted">{{ r.code }}</p>
           </div>
           <UBadge size="sm" variant="subtle" :color="r.scope === 'company' ? 'primary' : 'neutral'">
-            {{ r.scope === 'company' ? 'custom' : r.scope === 'system' ? 'sistem' : 'global' }}
+            {{ r.scope === 'company' ? t('page.companyRoles.badge.custom') : r.scope === 'system' ? t('page.companyRoles.badge.system') : t('page.companyRoles.badge.global') }}
           </UBadge>
         </div>
-        <p class="line-clamp-2 min-h-10 text-sm text-muted">{{ r.description || 'Tanpa deskripsi' }}</p>
+        <p class="line-clamp-2 min-h-10 text-sm text-muted">{{ r.description || t('page.companyRoles.noDescription') }}</p>
         <div class="flex gap-4 text-xs text-muted">
-          <span class="flex items-center gap-1"><UIcon name="i-lucide-key-round" class="size-3.5" />{{ r.permission_count }} permission</span>
-          <span class="flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ r.member_count }} anggota</span>
+          <span class="flex items-center gap-1"><UIcon name="i-lucide-key-round" class="size-3.5" />{{ t('page.companyRoles.permissionCount', { n: r.permission_count }, r.permission_count) }}</span>
+          <span class="flex items-center gap-1"><UIcon name="i-lucide-users" class="size-3.5" />{{ t('page.companyRoles.memberCount', { n: r.member_count }, r.member_count) }}</span>
         </div>
       </UPageCard>
     </div>

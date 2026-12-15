@@ -1,9 +1,11 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'admin' })
+
+const { t } = useI18n()
 </script>
 
 <template>
-  <AppPage title="Audit" description="Jejak audit seluruh platform, termasuk login gagal.">
+  <AppPage :title="t('nav.audit')" :description="t('page.adminAudit.description')">
     <AuditLogList path="/api/v1/admin/audit-logs" admin />
   </AppPage>
 </template>
