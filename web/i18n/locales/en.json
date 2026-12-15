@@ -300,10 +300,6 @@
   "listPagination": {
     "range": "{from}–{to} of {total}"
   },
-  "solutionSelect": {
-    "searchPlaceholder": "Search solution...",
-    "placeholder": "Select solution"
-  },
   "userPicker": {
     "placeholder": "Type a name, email, username, or full phone number",
     "minChars": "Type at least 3 characters",
@@ -2356,5 +2352,8 @@
     "toast": {
       "retried": "Delivery rescheduled"
     }
+  },
+  "solutionTabs": {
+    "label": "Choose solution"
   }
 }

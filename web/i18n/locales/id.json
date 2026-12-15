@@ -300,10 +300,6 @@
   "listPagination": {
     "range": "{from}–{to} dari {total}"
   },
-  "solutionSelect": {
-    "searchPlaceholder": "Cari solution...",
-    "placeholder": "Pilih solution"
-  },
   "userPicker": {
     "placeholder": "Ketik nama, email, username, atau nomor lengkap",
     "minChars": "Ketik minimal 3 huruf",
@@ -2356,5 +2352,8 @@
     "toast": {
       "retried": "Pengiriman dijadwalkan ulang"
     }
+  },
+  "solutionTabs": {
+    "label": "Pilih solution"
   }
 }

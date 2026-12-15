@@ -421,9 +421,9 @@ function scopeLabel(type: string, id: string) {
 
     <template v-if="!memberError">
       <!-- Pilih solution -->
-      <div class="flex flex-wrap items-center gap-3 rounded-lg border border-default bg-elevated/30 p-3">
-        <span class="text-sm text-muted">{{ t('page.companyMember.solutionPicker') }}</span>
-        <SolutionSelect v-model="solutionId" />
+      <div class="space-y-2">
+        <p class="text-sm text-muted">{{ t('page.companyMember.solutionPicker') }}</p>
+        <SolutionTabs v-model="solutionId" />
       </div>
 
       <div class="grid gap-6 lg:grid-cols-2">

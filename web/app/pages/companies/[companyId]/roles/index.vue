@@ -67,8 +67,9 @@ function onCreated(role: RoleResponse) {
       </i18n-t>
     </template>
 
+    <SolutionTabs v-model="solutionId" />
+
     <div class="flex flex-wrap items-center gap-2">
-      <SolutionSelect v-model="solutionId" />
       <UInput v-model="search" icon="i-lucide-search" :placeholder="t('page.companyRoles.searchPlaceholder')" class="w-full sm:w-56" />
       <UTabs v-model="kind" :items="kindItems" :content="false" size="sm" class="w-full sm:w-auto" />
     </div>
