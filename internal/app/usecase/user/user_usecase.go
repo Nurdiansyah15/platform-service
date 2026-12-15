@@ -253,7 +253,12 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 		}
 	}
 	var pending string
-	resp, err := uc.mutate(ctx, actor.UserID, event.TypeUserUpdated, func(ctx context.Context, u *entity.User, now time.Time) (bool, error) {
+	// Bahasa pilihan bukan data yang dibagikan ke solution: tanpa user.updated bila hanya itu yang diganti.
+	eventType := event.TypeUserUpdated
+	if req.OnlyLocale() {
+		eventType = ""
+	}
+	resp, err := uc.mutate(ctx, actor.UserID, eventType, func(ctx context.Context, u *entity.User, now time.Time) (bool, error) {
 		// Password yang diganti pihak lain setelah diperiksa membatalkan perubahan ini.
 		if sensitive && (!u.HasPassword() || *u.PasswordHash != verified) {
 			return false, domainerr.New(constant.CodeUserCurrentPasswordInvalid)
@@ -261,7 +266,12 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 		if err := u.Update(req.Name, now); err != nil {
 			return false, err
 		}
-		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Phone: req.Phone, Username: req.Username}, "", locale); err != nil {
+		if req.Locale != nil {
+			if err := u.SetLocale(*req.Locale, now); err != nil {
+				return false, err
+			}
+		}
+		if err := uc.deps.Accounts.ApplyIdentifiers(ctx, u, service.Change{Phone: req.Phone, Username: req.Username}, "", u.MailLocale(locale)); err != nil {
 			return false, err
 		}
 		if err := uc.applyPassword(ctx, u, hash, actor.SessionID, sessionevent.ReasonPasswordChanged, now); err != nil {
@@ -272,7 +282,7 @@ func (uc *UserUseCase) UpdateMe(ctx context.Context, actor *principal.Principal,
 		}
 		// Setelah applyPassword, yang membatalkan semua token.
 		var err error
-		pending, err = uc.deps.Accounts.RequestEmailChange(ctx, u, *req.Email, actor.SolutionCode, locale)
+		pending, err = uc.deps.Accounts.RequestEmailChange(ctx, u, *req.Email, actor.SolutionCode, u.MailLocale(locale))
 		return true, err
 	})
 	if err != nil {
@@ -354,8 +364,11 @@ func (uc *UserUseCase) mutate(ctx context.Context, id, eventType string,
 			if err := uc.deps.Repo.Save(ctx, u); err != nil {
 				return err
 			}
-			if err := uc.deps.Outbox.Append(ctx, Event(eventType, u)); err != nil {
-				return err
+			// eventType "" = disimpan tanpa event (perubahan yang tidak dibagikan ke solution).
+			if eventType != "" {
+				if err := uc.deps.Outbox.Append(ctx, Event(eventType, u)); err != nil {
+					return err
+				}
 			}
 		}
 		resp = ToUserResponse(u)

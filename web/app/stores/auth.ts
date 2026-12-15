@@ -105,6 +105,11 @@ export const useAuthStore = defineStore('auth', () => {
     return res.data
   }
 
+  /** Bahasa pilihan akun setelah disimpan lewat PATCH /users/me (tanpa memuat ulang /auth/me). */
+  function setUserLocale(locale: UserResponse['locale']) {
+    if (me.value) me.value = { ...me.value, user: { ...me.value.user, locale } }
+  }
+
   async function loadCompanies() {
     const res = await apiFetch<SelectableCompany[]>('/api/v1/auth/companies', {
       token: accessToken.value,
@@ -174,6 +179,7 @@ export const useAuthStore = defineStore('auth', () => {
     tryRefresh,
     bootstrap,
     loadMe,
+    setUserLocale,
     loadCompanies,
     switchCompany,
     loadBranches,

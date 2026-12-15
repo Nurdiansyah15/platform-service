@@ -3313,6 +3313,14 @@ definitions:
         maxLength: 255
         minLength: 1
         type: string
+      locale:
+        description: Locale — bahasa console & email (id | en); "" = dihapus. Tidak
+          memerlukan current_password.
+        enum:
+        - ""
+        - id
+        - en
+        type: string
       name:
         maxLength: 255
         type: string
@@ -3343,6 +3351,13 @@ definitions:
         type: string
       is_platform_admin:
         type: boolean
+      locale:
+        description: Locale — bahasa pilihan user (id | en); null = mengikuti bahasa
+          request (Accept-Language).
+        enum:
+        - id
+        - en
+        type: string
       name:
         type: string
       pending_email:
@@ -3727,6 +3742,13 @@ definitions:
         type: string
       is_platform_admin:
         type: boolean
+      locale:
+        description: Locale — bahasa pilihan user (id | en); null = mengikuti bahasa
+          request (Accept-Language).
+        enum:
+        - id
+        - en
+        type: string
       memberships:
         items:
           $ref: '#/definitions/dto.UserMembershipResponse'
@@ -3772,6 +3794,13 @@ definitions:
         type: string
       is_platform_admin:
         type: boolean
+      locale:
+        description: Locale — bahasa pilihan user (id | en); null = mengikuti bahasa
+          request (Accept-Language).
+        enum:
+        - id
+        - en
+        type: string
       name:
         type: string
       phone:
@@ -13088,8 +13117,10 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Ubah nama, telepon, username, email, atau password. Ganti password
-        / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.
+      description: Ubah nama, telepon, username, email, password, atau bahasa pilihan
+        (locale). Ganti password / email wajib menyertakan current_password; email
+        baru aktif setelah dikonfirmasi. Mengganti locale saja tidak memicu event
+        user.updated.
       parameters:
       - description: Profil
         in: body

@@ -3,10 +3,12 @@ package constant
 import domainerr "platform-service/internal/domain/errors"
 
 const (
-	CodeUserNotFound          domainerr.Code = "DOMAIN_USER_NOT_FOUND"
-	CodeUserEmailDuplicate    domainerr.Code = "DOMAIN_USER_EMAIL_DUPLICATE"
-	CodeUserEmailInvalid      domainerr.Code = "DOMAIN_USER_EMAIL_INVALID"
-	CodeUserNameInvalid       domainerr.Code = "DOMAIN_USER_NAME_INVALID"
+	CodeUserNotFound       domainerr.Code = "DOMAIN_USER_NOT_FOUND"
+	CodeUserEmailDuplicate domainerr.Code = "DOMAIN_USER_EMAIL_DUPLICATE"
+	CodeUserEmailInvalid   domainerr.Code = "DOMAIN_USER_EMAIL_INVALID"
+	CodeUserNameInvalid    domainerr.Code = "DOMAIN_USER_NAME_INVALID"
+	// CodeUserLocaleInvalid — bahasa pilihan bukan salah satu SupportedLocales.
+	CodeUserLocaleInvalid     domainerr.Code = "DOMAIN_USER_LOCALE_INVALID"
 	CodeUserPasswordInvalid   domainerr.Code = "DOMAIN_USER_PASSWORD_INVALID"
 	CodeUserPhoneDuplicate    domainerr.Code = "DOMAIN_USER_PHONE_DUPLICATE"
 	CodeUserPhoneInvalid      domainerr.Code = "DOMAIN_USER_PHONE_INVALID"
@@ -33,6 +35,9 @@ const (
 	CodeUserPersistenceFailed      domainerr.Code = "DOMAIN_USER_PERSISTENCE_FAILED"
 	CodeUserQueryFailed            domainerr.Code = "DOMAIN_USER_QUERY_FAILED"
 )
+
+// SupportedLocales — bahasa pilihan user (sama dengan CHECK users.locale dan locales/*.json).
+var SupportedLocales = []string{"id", "en"}
 
 const (
 	EmailMaxLength    = 255

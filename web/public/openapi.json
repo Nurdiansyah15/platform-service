@@ -14466,7 +14466,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Ubah nama, telepon, username, email, atau password. Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.",
+                "description": "Ubah nama, telepon, username, email, password, atau bahasa pilihan (locale). Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi. Mengganti locale saja tidak memicu event user.updated.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20041,6 +20041,15 @@
                     "maxLength": 255,
                     "minLength": 1
                 },
+                "locale": {
+                    "description": "Locale — bahasa console \u0026 email (id | en); \"\" = dihapus. Tidak memerlukan current_password.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "id",
+                        "en"
+                    ]
+                },
                 "name": {
                     "type": "string",
                     "maxLength": 255
@@ -20081,6 +20090,14 @@
                 },
                 "is_platform_admin": {
                     "type": "boolean"
+                },
+                "locale": {
+                    "description": "Locale — bahasa pilihan user (id | en); null = mengikuti bahasa request (Accept-Language).",
+                    "type": "string",
+                    "enum": [
+                        "id",
+                        "en"
+                    ]
                 },
                 "name": {
                     "type": "string"
@@ -20607,6 +20624,14 @@
                 "is_platform_admin": {
                     "type": "boolean"
                 },
+                "locale": {
+                    "description": "Locale — bahasa pilihan user (id | en); null = mengikuti bahasa request (Accept-Language).",
+                    "type": "string",
+                    "enum": [
+                        "id",
+                        "en"
+                    ]
+                },
                 "memberships": {
                     "type": "array",
                     "items": {
@@ -20674,6 +20699,14 @@
                 },
                 "is_platform_admin": {
                     "type": "boolean"
+                },
+                "locale": {
+                    "description": "Locale — bahasa pilihan user (id | en); null = mengikuti bahasa request (Accept-Language).",
+                    "type": "string",
+                    "enum": [
+                        "id",
+                        "en"
+                    ]
                 },
                 "name": {
                     "type": "string"

@@ -146,7 +146,7 @@ func (uc *RecoveryUseCase) notifyOldEmail(ctx context.Context, u *entity.User, o
 		return nil
 	}
 	return uc.deps.Mail.Enqueue(ctx, port.MailJob{
-		Kind: port.MailJobMessage, Locale: locale, Template: port.MailTemplateEmailChanged, To: old.Value(), Name: u.Name,
+		Kind: port.MailJobMessage, Locale: u.MailLocale(locale), Template: port.MailTemplateEmailChanged, To: old.Value(), Name: u.Name,
 		Link: uc.deps.ConsoleURL + "/login",
 	}, uc.now().Add(noticeTTL))
 }

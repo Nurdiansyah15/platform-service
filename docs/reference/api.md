@@ -73,7 +73,7 @@ Platform admin selalu memenuhi syarat Member. Parameter path ditulis dalam bentu
 | Method | Path | MVP | Akses | Catatan |
 |---|---|:-:|---|---|
 | GET | `/users/me` |  | User |  |
-| PATCH | `/users/me` |  | User | Ganti password wajib `current_password` |
+| PATCH | `/users/me` |  | User | Ganti password wajib `current_password`; `locale` (`id` \| `en`, `""` = hapus) tanpa event `user.updated` bila hanya itu yang diganti |
 | GET | `/users` |  | Platform admin |  |
 | POST | `/users` |  | Platform admin |  |
 | GET | `/users/{userId}` |  | Platform admin | Memuat keanggotaan company |

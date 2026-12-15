@@ -29,7 +29,8 @@
     "codeImmutable": "Code cannot be changed."
   },
   "locale": {
-    "label": "Language"
+    "label": "Language",
+    "saveFailed": "The language couldn't be saved to your account. Try again later."
   },
   "format": {
     "justNow": "just now"
@@ -577,6 +578,10 @@
         "light": "Light",
         "dark": "Dark",
         "system": "System"
+      },
+      "language": {
+        "title": "Language",
+        "description": "Language for the console and for emails sent to this account."
       }
     },
     "companyMembers": {

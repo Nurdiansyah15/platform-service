@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,8 +22,10 @@ type User struct {
 	IsPlatformAdmin bool
 	// EmailVerifiedAt — nil = email belum terbukti milik user.
 	EmailVerifiedAt *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// Locale — bahasa pilihan user (constant.SupportedLocales); nil = mengikuti bahasa request.
+	Locale    *string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type NewUserParams struct {
@@ -80,6 +83,29 @@ func (u *User) Update(name *string, now time.Time) error {
 	}
 	u.UpdatedAt = now.UTC()
 	return nil
+}
+
+// SetLocale mengganti bahasa pilihan; "" = dihapus (kembali mengikuti bahasa request).
+func (u *User) SetLocale(raw string, now time.Time) error {
+	if raw == "" {
+		u.Locale = nil
+	} else {
+		if !slices.Contains(constant.SupportedLocales, raw) {
+			return domainerr.New(constant.CodeUserLocaleInvalid)
+		}
+		u.Locale = &raw
+	}
+	u.UpdatedAt = now.UTC()
+	return nil
+}
+
+// MailLocale — bahasa email untuk user ini: pilihannya bila ada, selain itu fallback
+// (bahasa request, atau konfigurasi untuk worker).
+func (u *User) MailLocale(fallback string) string {
+	if u.Locale != nil {
+		return *u.Locale
+	}
+	return fallback
 }
 
 // MarkEmailVerified menandai email terbukti milik user.

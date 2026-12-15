@@ -547,7 +547,7 @@ func (uc *RecoveryUseCase) sendTokenTo(ctx context.Context, u *entity.User, emai
 	t := entity.NewUserToken(u.ID, purpose, hash, ttl, uc.now())
 	t.DeliveredVia, t.Email = entity.DeliveryEmail, &email
 	job := port.MailJob{
-		Kind: port.MailJobMessage, Locale: locale, Template: port.MailTemplatePasswordReset, To: email, Name: u.Name,
+		Kind: port.MailJobMessage, Locale: u.MailLocale(locale), Template: port.MailTemplatePasswordReset, To: email, Name: u.Name,
 		Link: uc.link(purpose, raw), Minutes: int(ttl.Minutes()),
 	}
 	switch purpose {

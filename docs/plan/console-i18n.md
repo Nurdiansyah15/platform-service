@@ -1,6 +1,6 @@
 # Plan Console Dua Bahasa (Indonesia & Inggris)
 
-Status: **berjalan** (I1–I4 selesai 2026-12-15) · Disusun 2026-12-15 · Dasar: `main` `0508134`
+Status: **berjalan** (I1–I5 selesai 2026-12-15; migrasi `add_user_locale` dijalankan manual) · Disusun 2026-12-15 · Dasar: `main` `0508134`
 
 Console (`web/`, backoffice platform admin dan pengelola company) dapat ditampilkan dalam bahasa Indonesia atau Inggris. Bahasa dipilih user dari menu avatar dan halaman login, tersimpan di peramban, dan diteruskan ke API sehingga pesan error dan email ikut memakai bahasa yang sama.
 
@@ -74,14 +74,16 @@ Tujuan: email yang tidak dipicu oleh penerimanya sendiri (undangan dari admin, p
 - Migrasi `add_user_locale`: `users.locale TEXT NULL CHECK (locale IN ('id','en'))`; dicatat di `docs/reference/database.md`.
 - `GET /auth/me` mengembalikan `locale`; `PATCH /auth/me` (atau endpoint profil yang sudah ada) menerimanya. Handler test sesuai §9.
 - Console: saat login, preferensi akun mengalahkan cookie; mengganti bahasa juga menyimpan ke akun.
-- Penyusun `MailJob`: bila penerima punya `locale`, pakai itu; selain itu bahasa request (atau konfigurasi untuk worker).
+- Penyusun `MailJob`: bila penerima punya `locale`, pakai itu (`entity.User.MailLocale`); selain itu bahasa request (atau konfigurasi untuk worker). Berlaku juga untuk email yang dipicu user sendiri (lupa password): pilihan akun menang atas bahasa halaman.
+- Mengganti `locale` saja tidak menulis event `user.updated` (bukan data yang dibagikan ke solution); payload event tidak berubah.
+- Console hanya menyimpan pilihan yang diganti user secara eksplisit; login pertama tidak menulis preferensi.
 - Perbarui `docs/reference/api.md` dan panduan integrasi bila `GET /auth/me` dipakai solution.
 
 ### I6 — Verifikasi
 - `make dev-web-i18n-check` dan `bun run typecheck` bersih.
 - Pencarian sisa teks langsung: grep kata Indonesia umum (`Simpan`, `Batal`, `Hapus`, `berhasil`, `gagal`, ...) di `web/app` tidak lagi menemukan teks UI.
 - Penelusuran manual kedua bahasa: login, beranda member, kelola company (member, role, langganan), seluruh menu platform admin, dialog konfirmasi, toast, error validasi dari API, tampilan tanggal dan mata uang.
-- Email: undangan dan pengingat trial memakai bahasa penerima; reset password memakai bahasa yang dipilih.
+- Email: undangan, reset password, dan pengingat trial memakai bahasa pilihan penerima; tanpa pilihan, bahasa request.
 
 ## 5. Risiko dan catatan
 

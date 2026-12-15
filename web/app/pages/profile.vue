@@ -7,6 +7,7 @@ const auth = useAuthStore()
 const api = useApi()
 const toast = useToast()
 const colorMode = useColorMode()
+const appLocale = useAppLocale()
 const { toastError, fieldErrors } = useApiError()
 const pwForm = useTemplateRef('pwForm')
 
@@ -194,6 +195,21 @@ async function savePassword(e: FormSubmitEvent<typeof pw>) {
           @click="colorMode.preference = theme.value"
         >
           {{ theme.label }}
+        </UButton>
+      </div>
+    </SectionCard>
+
+    <SectionCard :title="t('page.profile.language.title')" :description="t('page.profile.language.description')">
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          v-for="option in appLocale.options"
+          :key="option.code"
+          icon="i-lucide-languages"
+          :color="appLocale.locale.value === option.code ? 'primary' : 'neutral'"
+          :variant="appLocale.locale.value === option.code ? 'soft' : 'outline'"
+          @click="appLocale.setLocale(option.code)"
+        >
+          {{ option.label }}
         </UButton>
       </div>
     </SectionCard>

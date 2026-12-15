@@ -65,6 +65,8 @@ export interface UserResponse {
   updated_at: string
   /** null = email belum terverifikasi. */
   email_verified_at: string | null
+  /** Bahasa pilihan (console & email); null = mengikuti bahasa request. */
+  locale: 'id' | 'en' | null
 }
 
 export interface SolutionSummary {
@@ -511,6 +513,8 @@ export interface UpdateMeRequest {
   username?: string
   password?: string
   current_password?: string
+  /** Bahasa pilihan; '' = dihapus. */
+  locale?: 'id' | 'en' | ''
 }
 
 export interface UpdateMeResponse extends UserResponse {

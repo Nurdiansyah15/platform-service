@@ -90,7 +90,7 @@ func (uc *RecoveryUseCase) SendInvitation(ctx context.Context, u *entity.User, c
 		}
 	}
 	return uc.deps.Mail.Enqueue(ctx, port.MailJob{
-		Kind: port.MailJobMessage, Locale: locale, Template: port.MailTemplateInvitation, To: u.Email.Value(), Name: u.Name,
+		Kind: port.MailJobMessage, Locale: u.MailLocale(locale), Template: port.MailTemplateInvitation, To: u.Email.Value(), Name: u.Name,
 		App: companyName, Link: uc.deps.ConsoleURL + "/invitations",
 	}, uc.now().Add(noticeTTL))
 }

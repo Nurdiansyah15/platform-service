@@ -47,6 +47,7 @@
   "DOMAIN_USER_EMAIL_DUPLICATE": "Email is already registered.",
   "DOMAIN_USER_EMAIL_INVALID": "Invalid email address.",
   "DOMAIN_USER_NAME_INVALID": "Name is required (max 255 characters).",
+  "DOMAIN_USER_LOCALE_INVALID": "Unsupported language (id or en).",
   "DOMAIN_USER_PASSWORD_INVALID": "The password does not meet the rules: long enough, mixing letters with digits/symbols (or a passphrase of at least 20 characters), 72 bytes maximum.",
   "DOMAIN_USER_STATUS_INVALID": "User status must be active, inactive, or suspended.",
   "DOMAIN_USER_SELF_CHANGE_FORBIDDEN": "You cannot deactivate yourself or remove your own platform admin flag.",

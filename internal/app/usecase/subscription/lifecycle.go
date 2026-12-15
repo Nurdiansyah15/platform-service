@@ -339,7 +339,7 @@ func (l *Lifecycle) remind(ctx context.Context, s *entity.Subscription, now time
 			continue
 		}
 		if err := l.deps.Mail.Enqueue(ctx, port.MailJob{
-			Kind: port.MailJobMessage, Locale: l.deps.Locale, Template: port.MailTemplateTrialEnding, To: u.Email.Value(), Name: u.Name,
+			Kind: port.MailJobMessage, Locale: u.MailLocale(l.deps.Locale), Template: port.MailTemplateTrialEnding, To: u.Email.Value(), Name: u.Name,
 			App: sol.Name, Days: int((left + day - 1) / day), Link: l.deps.ConsoleURL + "/",
 		}, *s.TrialEndsAt); err != nil {
 			return sent, err

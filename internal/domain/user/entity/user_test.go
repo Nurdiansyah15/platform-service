@@ -56,3 +56,20 @@ func TestNewUser_Invalid(t *testing.T) {
 		})
 	}
 }
+
+func TestUser_SetLocale(t *testing.T) {
+	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	u := &entity.User{}
+	assert.Equal(t, "en", u.MailLocale("en"), "tanpa pilihan: fallback")
+
+	require.NoError(t, u.SetLocale("id", now))
+	require.NotNil(t, u.Locale)
+	assert.Equal(t, "id", u.MailLocale("en"))
+	assert.Equal(t, now, u.UpdatedAt)
+
+	testhelper.AssertDomainError(t, u.SetLocale("fr", now), constant.CodeUserLocaleInvalid)
+	assert.Equal(t, "id", *u.Locale, "nilai lama tetap")
+
+	require.NoError(t, u.SetLocale("", now))
+	assert.Nil(t, u.Locale)
+}

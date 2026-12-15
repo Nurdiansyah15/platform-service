@@ -20,13 +20,13 @@ func NewPostgresUserRepository(db *sql.DB) *PostgresUserRepository {
 	return &PostgresUserRepository{db: db}
 }
 
-const userColumns = `id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at, phone, username`
+const userColumns = `id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at, phone, username, locale`
 
 func (r *PostgresUserRepository) Save(ctx context.Context, u *entity.User) error {
 	const q = `
 		INSERT INTO users (id, email, name, password_hash, status, is_platform_admin, created_at, updated_at, email_verified_at,
-			phone, username)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			phone, username, locale)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (id) DO UPDATE SET
 			email = EXCLUDED.email,
 			name = EXCLUDED.name,
@@ -35,12 +35,13 @@ func (r *PostgresUserRepository) Save(ctx context.Context, u *entity.User) error
 			is_platform_admin = EXCLUDED.is_platform_admin,
 			email_verified_at = EXCLUDED.email_verified_at,
 			phone = EXCLUDED.phone,
-			username = EXCLUDED.username
+			username = EXCLUDED.username,
+			locale = EXCLUDED.locale
 		RETURNING created_at, updated_at`
 
 	err := execFromContext(ctx, r.db).QueryRowContext(ctx, q,
 		u.ID, u.Email.Ptr(), u.Name, u.PasswordHash, u.Status.String(), u.IsPlatformAdmin, u.CreatedAt, u.UpdatedAt, u.EmailVerifiedAt,
-		u.Phone.Ptr(), u.Username.Ptr(),
+		u.Phone.Ptr(), u.Username.Ptr(), u.Locale,
 	).Scan(&u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -144,7 +145,7 @@ func scanUser(row interface{ Scan(dest ...any) error }) (*entity.User, error) {
 		status                 string
 		email, phone, username *string
 	)
-	err := row.Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt, &phone, &username)
+	err := row.Scan(&u.ID, &email, &u.Name, &u.PasswordHash, &status, &u.IsPlatformAdmin, &u.CreatedAt, &u.UpdatedAt, &u.EmailVerifiedAt, &phone, &username, &u.Locale)
 	if err != nil {
 		return nil, err
 	}

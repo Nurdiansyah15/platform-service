@@ -374,3 +374,92 @@ func TestUser_UpdateMe_Success(t *testing.T) {
 	w = testSrv.POST("/api/v1/auth/login", map[string]any{"email": email, "password": "PasswordBaru123", "solution": code})
 	assert.Equal(t, 200, w.Code, w.Body.String())
 }
+
+// ── Bahasa pilihan (locale) ──────────────────────────────────────────────────
+
+type localeData struct {
+	Locale *string `json:"locale"`
+}
+
+func patchLocale(t *testing.T, h map[string]string, locale string) localeData {
+	t.Helper()
+	w := testSrv.PATCH("/api/v1/users/me", map[string]any{"locale": locale}, h)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var got localeData
+	testhelper.DecodeBody(t, w, &got)
+	return got
+}
+
+func TestUser_UpdateMe_Locale_Unauthenticated(t *testing.T) {
+	assert.Equal(t, 401, testSrv.PATCH("/api/v1/users/me", map[string]any{"locale": "en"}).Code)
+}
+
+func TestUser_UpdateMe_Locale_InvalidPayload(t *testing.T) {
+	tok, _, _ := mustLoginNewUser(t)
+	h := testhelper.BearerHeader(tok.AccessToken)
+	assert.Equal(t, 422, testSrv.PATCH("/api/v1/users/me", map[string]any{"locale": "fr"}, h).Code)
+	assert.Equal(t, 422, testSrv.PATCH("/api/v1/users/me", map[string]any{"locale": "EN"}, h).Code)
+}
+
+func TestUser_UpdateMe_Locale_Success(t *testing.T) {
+	tok, userID, _ := mustLoginNewUser(t)
+	h := testhelper.BearerHeader(tok.AccessToken)
+
+	got := patchLocale(t, h, "en")
+	require.NotNil(t, got.Locale)
+	assert.Equal(t, "en", *got.Locale)
+	var stored *string
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT locale FROM users WHERE id = $1`, userID).Scan(&stored))
+	require.NotNil(t, stored)
+	assert.Equal(t, "en", *stored)
+	// Bahasa pilihan tidak dibagikan ke solution: tanpa event user.updated.
+	assert.Equal(t, 0, countUserEvents(t, "user.updated", userID))
+
+	w := testSrv.GET("/api/v1/users/me", h)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var me localeData
+	testhelper.DecodeBody(t, w, &me)
+	require.NotNil(t, me.Locale)
+	assert.Equal(t, "en", *me.Locale)
+
+	// "" menghapus pilihan.
+	assert.Nil(t, patchLocale(t, h, "").Locale)
+	require.NoError(t, testSrv.DB.QueryRowContext(context.Background(), `SELECT locale FROM users WHERE id = $1`, userID).Scan(&stored))
+	assert.Nil(t, stored)
+}
+
+// Email untuk user memakai bahasa pilihannya, bukan bahasa request pemicunya (bawaan en).
+func TestUser_Locale_InvitationUsesRecipientLocale(t *testing.T) {
+	ownerH, _, companyID := mustCompanyOwner(t)
+	u := newInvitee(t)
+	patchLocale(t, u.h, "id")
+	runMail(t, "") // kosongkan antrean dari test lain
+
+	mustInvite(t, companyID, u.id, ownerH)
+	msgs := runMail(t, u.email)
+	require.Len(t, msgs, 1)
+	assert.Contains(t, msgs[0].Subject, "Undangan bergabung ke")
+}
+
+func TestUser_Locale_PasswordResetUsesRecipientLocale(t *testing.T) {
+	u := newLoginUser(t)
+	tok := mustLogin(t, u.email, u.code)
+	patchLocale(t, testhelper.BearerHeader(tok.AccessToken), "id")
+	runMail(t, "")
+
+	require.Equal(t, 202, forgot(u.email))
+	msgs := runMail(t, u.email)
+	require.Len(t, msgs, 1)
+	assert.Contains(t, msgs[0].Subject, "Reset password")
+	assert.NotContains(t, msgs[0].Subject, "Reset your")
+}
+
+func TestUser_Locale_FallbackToRequestLocale(t *testing.T) {
+	u := newLoginUser(t)
+	runMail(t, "")
+
+	require.Equal(t, 202, forgot(u.email))
+	msgs := runMail(t, u.email)
+	require.Len(t, msgs, 1)
+	assert.Contains(t, msgs[0].Subject, "Reset your", "tanpa pilihan: bahasa request (bawaan en)")
+}

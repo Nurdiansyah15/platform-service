@@ -148,6 +148,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 | `status` | `VARCHAR(30)` | NOT NULL DEFAULT 'active' |
 | `is_platform_admin` | `BOOLEAN` | NOT NULL DEFAULT FALSE |
 | `email_verified_at` | `TIMESTAMPTZ` | NULL = belum terverifikasi |
+| `locale` | `TEXT` | NULL = mengikuti bahasa request; bahasa console & email user |
 | `last_company_id` | `UUID` | NULL REFERENCES companies (id); saran, bukan hak akses |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT NOW() |
@@ -156,6 +157,7 @@ Nilai scope maksimal 150 karakter dan labelnya 255; `idempotency_key` 150; versi
 - `ck_users_email_lowercase`: `CHECK (email = LOWER(email))`
 - `ck_users_status`: `CHECK (status IN ('active', 'inactive', 'suspended'))`
 - `ck_users_identifier`: minimal satu dari `email`, `phone`, `username` terisi
+- `locale`: `CHECK (locale IN ('id', 'en'))`
 - `ck_users_phone`, `ck_users_username`: format
 
 ### `auth_sessions`

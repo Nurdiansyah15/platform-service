@@ -2,7 +2,12 @@
 import { en, id } from '@nuxt/ui/locale'
 
 const brand = useBrand()
-const { locale } = useAppLocale()
+const auth = useAuthStore()
+const { locale, apply } = useAppLocale()
+// Bahasa yang tersimpan di akun berlaku setelah login (mengalahkan cookie perangkat ini).
+watch(() => auth.user?.locale, (code) => {
+  if (isAppLocale(code) && code !== locale.value) apply(code)
+}, { immediate: true })
 // Teks bawaan komponen Nuxt UI (pagination, kalender, dsb.) mengikuti bahasa console.
 const uiLocale = computed(() => (locale.value === 'en' ? en : id))
 // Judul tab: "<halaman> · <brand>"; halaman mengisi `title` (AppPage otomatis dari judulnya).

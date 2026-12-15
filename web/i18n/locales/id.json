@@ -29,7 +29,8 @@
     "codeImmutable": "Kode tidak bisa diubah."
   },
   "locale": {
-    "label": "Bahasa"
+    "label": "Bahasa",
+    "saveFailed": "Bahasa belum tersimpan di akun. Coba lagi nanti."
   },
   "format": {
     "justNow": "baru saja"
@@ -577,6 +578,10 @@
         "light": "Terang",
         "dark": "Gelap",
         "system": "Sistem"
+      },
+      "language": {
+        "title": "Bahasa",
+        "description": "Bahasa tampilan console dan email yang dikirim ke akun ini."
       }
     },
     "companyMembers": {

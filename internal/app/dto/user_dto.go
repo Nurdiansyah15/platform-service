@@ -27,6 +27,8 @@ type UserResponse struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 	// EmailVerifiedAt — null = belum terverifikasi.
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	// Locale — bahasa pilihan user (id | en); null = mengikuti bahasa request (Accept-Language).
+	Locale *string `json:"locale" enums:"id,en"`
 }
 
 type UserIDParam struct {
@@ -65,6 +67,14 @@ type UpdateMeRequest struct {
 	Phone           *string `json:"phone" binding:"omitempty,max=30"`
 	Username        *string `json:"username" binding:"omitempty,max=50"`
 	CurrentPassword *string `json:"current_password" binding:"required_with=Password Email,omitempty,max=72"`
+	// Locale — bahasa console & email (id | en); "" = dihapus. Tidak memerlukan current_password.
+	Locale *string `json:"locale" binding:"omitempty,oneof='' id en"`
+}
+
+// OnlyLocale — permintaan hanya mengganti bahasa pilihan.
+func (r UpdateMeRequest) OnlyLocale() bool {
+	return r.Locale != nil && r.Name == nil && r.Password == nil && r.Email == nil && r.Phone == nil &&
+		r.Username == nil && r.CurrentPassword == nil
 }
 
 type UpdateMeResponse struct {

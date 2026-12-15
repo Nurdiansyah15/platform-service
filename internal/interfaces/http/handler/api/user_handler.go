@@ -188,7 +188,7 @@ func (h *UserHandler) Me(c *gin.Context) {
 // UpdateMe godoc
 //
 //	@Summary		Update my profile
-//	@Description	Ubah nama, telepon, username, email, atau password. Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi.
+//	@Description	Ubah nama, telepon, username, email, password, atau bahasa pilihan (locale). Ganti password / email wajib menyertakan current_password; email baru aktif setelah dikonfirmasi. Mengganti locale saja tidak memicu event user.updated.
 //	@Tags			Users
 //	@Security		BearerAuth
 //	@Accept			json

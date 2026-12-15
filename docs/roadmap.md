@@ -522,7 +522,7 @@ Pola sama: usecase + handler + handler test wajib.
 - [x] I2 — Kerangka dan halaman akun (2026-12-15)
 - [x] I3 — Kelola company (2026-12-15)
 - [x] I4 — Platform admin (2026-12-15)
-- [ ] I5 — Preferensi bahasa di akun (`users.locale`, email memakai bahasa penerima)
+- [x] I5 — Preferensi bahasa di akun (`users.locale`, email memakai bahasa penerima) (2026-12-15)
 - [ ] I6 — Verifikasi
 
 ### Endpoint pembantu UI console (bukan spec)

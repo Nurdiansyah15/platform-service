@@ -47,6 +47,7 @@
   "DOMAIN_USER_EMAIL_DUPLICATE": "Email sudah terdaftar.",
   "DOMAIN_USER_EMAIL_INVALID": "Alamat email tidak valid.",
   "DOMAIN_USER_NAME_INVALID": "Nama wajib diisi (maks 255 karakter).",
+  "DOMAIN_USER_LOCALE_INVALID": "Bahasa tidak didukung (id atau en).",
   "DOMAIN_USER_PASSWORD_INVALID": "Password belum memenuhi aturan: cukup panjang, gabungan huruf dan angka/simbol (atau frasa minimal 20 karakter), maksimal 72 byte.",
   "DOMAIN_USER_STATUS_INVALID": "Status user harus active, inactive, atau suspended.",
   "DOMAIN_USER_SELF_CHANGE_FORBIDDEN": "Anda tidak bisa menonaktifkan diri sendiri atau mencabut flag admin platform milik sendiri.",

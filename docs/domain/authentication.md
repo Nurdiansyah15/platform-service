@@ -102,6 +102,8 @@ Link selalu menuju `CONSOLE_URL` (tidak pernah dari request) dan membawa token d
 
 Aturan untuk link **diperiksa lagi saat dipakai**: link hangus bila pemilik akun bergabung ke company lain, dikeluarkan, naik menjadi pemegang role console/platform admin, atau memegang hak yang tidak (lagi) dipegang penerbit. Penerbit disimpan di `user_tokens.issued_by_user_id`; link dari platform admin atau pemegang seluruh permission platform tidak hangus karena hak target bertambah. Aturan yang sama berlaku untuk tautan aktivasi dan perubahan identifier. Reset memegang kunci baris user, sehingga membership baru menunggu.
 
+**Bahasa email** mengikuti `users.locale` penerima bila terisi (`entity.User.MailLocale`); selain itu bahasa request pemicunya (`Accept-Language`), atau bahasa konfigurasi untuk email dari worker (pengingat trial). Pendaftaran belum punya akun, jadi memakai bahasa request. User mengatur `locale` lewat `PATCH /users/me`; console menyimpannya saat bahasa diganti.
+
 **Email** dikirim worker dari `email_outbox` (isi terenkripsi, dihapus setelah selesai), maksimal 6 percobaan. Email kedaluwarsa tidak dikirim. Tanpa `SMTP_HOST` di luar production, email ditulis ke log worker. `MAIL_ENABLED=false` mematikan email; link dari admin tetap bisa.
 
 Urutan kunci di semua alur: **user → sesi**. Perubahan user selalu lewat `FindByIDForUpdate`, agar penyimpanan profil tidak menimpa password baru.

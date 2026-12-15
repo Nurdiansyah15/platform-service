@@ -30,7 +30,7 @@ func mapUserDomainError(err error) error {
 	case constant.CodeUserEmailDuplicate, constant.CodeUserPhoneDuplicate, constant.CodeUserUsernameDuplicate:
 		return apperror.Conflict(string(de.Code), err)
 	case constant.CodeUserPhoneInvalid, constant.CodeUserUsernameInvalid, constant.CodeUserIdentifierRequired, constant.CodeMailDisabled,
-		constant.CodeUserEmailInvalid, constant.CodeUserNameInvalid,
+		constant.CodeUserEmailInvalid, constant.CodeUserNameInvalid, constant.CodeUserLocaleInvalid,
 		constant.CodeUserPasswordInvalid, constant.CodeUserPasswordReused, constant.CodeUserStatusInvalid, constant.CodeUserCurrentPasswordInvalid:
 		return apperror.Unprocessable(string(de.Code), nil, err)
 	default:
@@ -57,6 +57,7 @@ func ToUserResponse(u *entity.User) dto.UserResponse {
 		CreatedAt:       u.CreatedAt,
 		UpdatedAt:       u.UpdatedAt,
 		EmailVerifiedAt: u.EmailVerifiedAt,
+		Locale:          u.Locale,
 	}
 }
 
