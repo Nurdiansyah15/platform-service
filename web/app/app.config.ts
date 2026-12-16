@@ -13,7 +13,7 @@ export default defineAppConfig({
     /** Logo untuk mode gelap; null → `logo`. */
     logoDark: '/brand/cms-logo-dark.png' as string | null,
     /** Ikon tab browser (path di public/). public/favicon.ico jadi cadangan. */
-    favicon: '/brand/cms-mark.png',
+    favicon: '/brand/cms-favicon.png',
     /** Ikon fallback bila `logo` kosong. */
     icon: 'i-lucide-hexagon',
     tagline: 'Satu platform. Setiap bisnis. Kendali penuh.',
