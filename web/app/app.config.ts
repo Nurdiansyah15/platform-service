@@ -9,11 +9,11 @@ export default defineAppConfig({
     vendor: 'By Yubi Technology',
     /** Logo penuh (path di public/); null → ikon + nama. Bila logo sudah memuat teks vendor,
      *  baris `vendor` tidak ditampilkan. */
-    logo: '/brand/kmotion-hub.png' as string | null,
+    logo: '/brand/cms-logo.png' as string | null,
     /** Logo untuk mode gelap; null → `logo`. */
-    logoDark: '/brand/kmotion-hub-dark.png' as string | null,
+    logoDark: '/brand/cms-logo-dark.png' as string | null,
     /** Ikon tab browser (path di public/). public/favicon.ico jadi cadangan. */
-    favicon: '/brand/favicon.png',
+    favicon: '/brand/cms-mark.png',
     /** Ikon fallback bila `logo` kosong. */
     icon: 'i-lucide-hexagon',
     tagline: 'Satu platform. Setiap bisnis. Kendali penuh.',

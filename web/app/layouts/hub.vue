@@ -3,6 +3,8 @@
 // atas latar canvas + footer brand. Administrasi company lewat menu akun.
 const brand = useBrand()
 const year = new Date().getFullYear()
+// Footer brand boleh sudah diawali "© <tahun>" (mis. dari env); buang agar tidak dobel.
+const footer = computed(() => brand.footer?.replace(/^\s*©\s*\d{0,4}\s*/, '') ?? '')
 </script>
 
 <template>
@@ -27,7 +29,7 @@ const year = new Date().getFullYear()
     </main>
 
     <footer class="py-6 text-center text-sm text-muted">
-      © {{ year }} {{ brand.footer }}
+      © {{ year }} {{ footer }}
     </footer>
   </div>
 </template>

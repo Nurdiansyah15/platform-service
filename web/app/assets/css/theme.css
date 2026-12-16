@@ -61,6 +61,7 @@
   --ui-primary: var(--ui-color-primary-600);
 
   --app-canvas: #FFFFFF;                              /* latar area konten */
+  --app-auth: var(--ui-color-neutral-100);            /* latar halaman login (kontras dg kartu putih) */
   --app-sidebar: var(--ui-bg);                        /* latar sidebar */
   --app-navbar: var(--ui-bg);                         /* latar navbar / header */
   --app-tile: var(--ui-color-secondary-100);          /* latar tile ikon */
@@ -97,6 +98,7 @@
   --ui-border-muted: #1C1C1C;
   --ui-border-accented: #2E2E2E;
   --app-canvas: #0A0A0A;                              /* latar area konten */
+  --app-auth: var(--app-canvas);                      /* latar halaman login */
   --app-sidebar: #0F0F0F;                             /* latar sidebar */
   --app-navbar: #0F0F0F;                              /* latar navbar / header */
 
@@ -124,9 +126,10 @@
   --ui-chart-6: var(--ui-color-neutral-500);
 }
 
-/* Utilitas Tailwind dari token di atas: bg-canvas, bg-sidebar, bg-navbar, bg-tile, text-tile-foreground, bg-nav-active. */
+/* Utilitas Tailwind dari token di atas: bg-canvas, bg-auth, bg-sidebar, bg-navbar, bg-tile, text-tile-foreground, bg-nav-active. */
 @theme inline {
   --color-canvas: var(--app-canvas);
+  --color-auth: var(--app-auth);
   --color-sidebar: var(--app-sidebar);
   --color-navbar: var(--app-navbar);
   --color-tile: var(--app-tile);

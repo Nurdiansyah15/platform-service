@@ -28,7 +28,7 @@ async function verify() {
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-6 sm:p-8' }">
+  <UCard class="shadow-lg" :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
       <h1 class="text-center text-xl font-semibold text-highlighted">{{ t('page.verifyEmail.title') }}</h1>
 

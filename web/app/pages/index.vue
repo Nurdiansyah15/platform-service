@@ -87,15 +87,15 @@ const shortcuts = computed(() => [
   <NuxtLayout v-else name="hub">
     <section class="mx-auto max-w-4xl text-center">
       <BrandLogo size="lg" />
-      <h1 class="mt-8 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">
+      <h1 class="mt-6 font-display text-2xl font-bold tracking-tight sm:text-3xl lg:whitespace-nowrap lg:text-4xl">
         <i18n-t keypath="page.home.welcome" tag="span" class="text-highlighted" scope="global">
           <template #brand><span class="text-hero">{{ brand.name }}</span></template>
         </i18n-t>
       </h1>
-      <p v-if="brand.tagline" class="mt-4 font-display text-xl font-medium text-default italic sm:text-3xl">
+      <p v-if="brand.tagline" class="mt-2 font-display text-base font-medium text-default italic sm:text-lg">
         {{ brand.tagline }}
       </p>
-      <p class="mt-4 text-base text-muted sm:text-xl">
+      <p class="mt-3 text-sm text-muted sm:text-base">
         {{ t('page.home.hubIntro', { name: auth.user?.name ?? '', company: auth.activeCompany?.name ?? t('page.home.activeCompanyFallback') }) }}
       </p>
     </section>

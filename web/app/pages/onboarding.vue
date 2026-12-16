@@ -50,7 +50,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-6 sm:p-8' }">
+  <UCard class="shadow-lg" :ui="{ body: 'p-6 sm:p-8' }">
     <div class="space-y-6">
       <div class="space-y-1 text-center">
         <h1 class="text-xl font-semibold text-highlighted">{{ t('page.onboarding.greeting', { name: auth.user?.name ?? '' }) }}</h1>
